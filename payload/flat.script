@@ -1,0 +1,50 @@
+/* One RWE PT_LOAD at vaddr 0, exactly the shape the proven 9090 probe used.
+ * GoldHEN maps vaddr 0 at 0x4000 and jumps to e_entry; it resolves nothing and
+ * relocates nothing, so every pointer slot is biased offline before sending. */
+OUTPUT_FORMAT("elf64-x86-64")
+OUTPUT_ARCH(i386:x86-64)
+ENTRY(_start)
+
+PHDRS {
+    all PT_LOAD FLAGS (0x7);
+}
+
+SECTIONS {
+    . = 0;
+
+    .text : {
+        . = 0x1000;
+        *(.text.start)
+        *(.text .text.*)
+    } :all
+
+    .plt : { *(.plt) } :all
+
+    .dynsym : { *(.dynsym) } :all
+    .gnu.hash : { *(.gnu.hash) } :all
+    .hash : { *(.hash) } :all
+    .dynstr : { *(.dynstr) } :all
+    .rela.dyn : { *(.rela.dyn) } :all
+    .data.rel.ro : { *(.data.rel.ro .data.rel.ro.*) } :all
+    .got : { *(.got .got.plt) } :all
+    .rodata : { *(.rodata .rodata.*) } :all
+
+    .data : ALIGN(16) { *(.data .data.*) } :all
+    .bss : {
+        __bss_start = .;
+        *(.bss .bss.*)
+        *(COMMON)
+        __bss_end = .;
+    } :all
+
+    .stack : ALIGN(16) { *(.stack) } :all
+
+    /DISCARD/ : {
+        *(.eh_frame_hdr)
+        *(.eh_frame)
+        *(.gcc_except_table*)
+        *(.comment)
+        *(.note*)
+        *(.debug*)
+    }
+}

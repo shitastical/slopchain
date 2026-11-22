@@ -1,0 +1,1951 @@
+/*
+ * Slopvisor console service.
+ *
+ * Runs as an elfldr payload on the PS4 and owns one TCP port (9099). One connection carries
+ * exactly one command. Every reply is plain text: "OK ...", "ERR NAME 0x...", or one of the
+ * WAIT outcomes. See ../../docs/slopvisor.md for the protocol and the reason for each command.
+ *
+ * The system libraries are loaded with dlopen/dlsym instead of link-time imports: a missing
+ * libSceAppInstUtil (or a firmware without one LncUtil symbol) must leave PING/LOGS/PUT usable
+ * instead of stopping the payload before main().
+ */
+#define _GNU_SOURCE
+
+#include <arpa/inet.h>
+#include <ctype.h>
+#include <dlfcn.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <unistd.h>
+
+#include <ps4/klog.h>
+#include <ps4/kernel.h>
+
+/* No link-time imports of sceNetInit/sceNetPoolCreate.
+ *
+ * Neither name is declared by any SDK header, and the SDK's libSceNet stub maps both to
+ * the same address (0x4720), so the imports this used to emit were guesses at NIDs that
+ * nothing had verified against the console. elfldr kills a payload on the first import it
+ * cannot resolve, which means dying before main() and leaving no boot marker at all --
+ * exactly the symptom we were chasing. Let socket() report its own errno instead. */
+
+#include "sha256.h"
+
+/* Host-absolute paths, not /data/...
+ *
+ * elfldr spawns the payload inside NPXS21016 (SceSpZeroConf), a VSH system app. klog shows
+ * the child exec `EXEC /system/vsh/app/NPXS21016/eboot.bin`, and in that sandbox /data does
+ * not resolve to /user/data, so every write to /data/... failed silently and looked like a
+ * loader failure. /user/data is the real mount and is visible to the FTP server too. */
+#ifndef SLOPVISOR_DATA
+#define SLOPVISOR_DATA "/user/data/slopvisor"
+#endif
+#ifndef SLOPVISOR_PORT
+#define SLOPVISOR_PORT 9099
+#endif
+#ifndef SLOPVISOR_CRASH_LOG
+#define SLOPVISOR_CRASH_LOG "/user/data/ps4-kit/crash.log"
+#endif
+#ifndef SLOPVISOR_BOOT_TRACE
+#define SLOPVISOR_BOOT_TRACE "/user/data/ps4-kit/boot-trace.log"
+#endif
+#ifndef SLOPVISOR_NX_LOG
+#define SLOPVISOR_NX_LOG "/user/data/nx.log"
+#endif
+
+#define DATA_DIR SLOPVISOR_DATA
+#define LOG_PATH DATA_DIR "/service.log"
+#define HEARTBEAT_PATH DATA_DIR "/heartbeat"
+#define BUILD "slopvisor-0.2.0"
+#define LOG_LINES 256
+#define LOG_CHARS 448
+#define IO_CHUNK 65536
+#define TITLE_LEN 9
+
+static uint64_t g_start_ms;
+static volatile int g_quit;
+static int g_log_fd = -1;
+static char g_log[LOG_LINES][LOG_CHARS];
+static int g_log_head, g_log_count;
+static pthread_mutex_t g_log_mu = PTHREAD_MUTEX_INITIALIZER;
+
+static pthread_mutex_t g_state_mu = PTHREAD_MUTEX_INITIALIZER;
+static char g_title[16];
+static int g_app_id;
+static int g_launcht_state;
+static uint64_t g_launch_ms;
+static long long g_crash_size;
+
+static uint64_t now_ms(void) {
+    struct timeval tv;
+    if (gettimeofday(&tv, NULL) != 0) return 0;
+    return (uint64_t)tv.tv_sec * 1000u + (uint64_t)tv.tv_usec / 1000u;
+}
+
+/* Written before anything that can hang or crash, so the host can tell a loader
+ * failure from a startup failure. GoldHEN's LaunchPad runs the ELF inside
+ * ScePartyDaemon, where /data is the writable mount and /user/data may not be;
+ * elfldr runs it inside NPXS21016, where /user/data is the real mount. Write
+ * both so either host leaves evidence. */
+static void boot_marker(const char *stage) {
+    char buf[128];
+    int n = snprintf(buf, sizeof(buf), "%s pid=%d errno=%d\n", stage, (int)getpid(), errno);
+    const char *paths[] = {"/data/slopvisor-boot.txt", "/user/data/slopvisor-boot.txt"};
+    for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+        int fd = open(paths[i], O_WRONLY | O_CREAT | O_TRUNC, 0666);
+        if (fd >= 0) {
+            (void)write(fd, buf, (size_t)n);
+            close(fd);
+        }
+    }
+}
+
+/* GoldHEN's PayLoader runs an ELF inside an existing system process
+ * (ScePartyDaemon), not a process of its own. That daemon starts with a
+ * restricted authid, so socket()/bind() and the system-service imports fail
+ * until its credentials are raised. Control4Free uses the same VDA authid and
+ * full capability mask from the same host, and restores them when it exits. */
+#define SLOPVISOR_AUTHID_VDA 0x3800000000010003ULL
+
+/* The flat payload links no kernel SDK object. The known-good 9090 build
+ * answered PING/LOGS without raising credentials, so keep that behaviour as
+ * the default. A dynamic/PRX build may set this to 1 and link kernel.c. */
+#ifndef SLOPVISOR_RAISE_CREDENTIALS
+#define SLOPVISOR_RAISE_CREDENTIALS 0
+#endif
+
+#if SLOPVISOR_RAISE_CREDENTIALS
+extern int __kernel_init(void);
+static pid_t g_host_pid;
+static uint64_t g_saved_authid;
+static uint8_t g_saved_caps[16];
+static int g_creds_saved;
+
+static void restore_credentials(void) {
+    if (!g_creds_saved) return;
+    if (kernel_set_ucred_authid(g_host_pid, g_saved_authid) != 0)
+        boot_marker("creds-restore-authid-failed");
+    if (kernel_set_ucred_caps(g_host_pid, g_saved_caps) != 0)
+        boot_marker("creds-restore-caps-failed");
+    g_creds_saved = 0;
+    boot_marker("creds-restored");
+}
+
+static int raise_credentials(void) {
+    if (__kernel_init() != 0) {
+        boot_marker("kernel-init-failed");
+        return -1;
+    }
+    g_host_pid = getpid();
+    g_saved_authid = kernel_get_ucred_authid(g_host_pid);
+    if (g_saved_authid == 0 ||
+        kernel_get_ucred_caps(g_host_pid, g_saved_caps) != 0) {
+        boot_marker("creds-save-failed");
+        return -1;
+    }
+    g_creds_saved = 1;
+
+    uint8_t caps[16];
+    memset(caps, 0xff, sizeof(caps));
+    int authid_rc = kernel_set_ucred_authid(g_host_pid, SLOPVISOR_AUTHID_VDA);
+    int caps_rc = kernel_set_ucred_caps(g_host_pid, caps);
+    if (authid_rc != 0 || caps_rc != 0) {
+        boot_marker(authid_rc != 0 ? "creds-set-authid-failed" : "creds-set-caps-failed");
+        restore_credentials();
+        return -1;
+    }
+    boot_marker("creds-raised");
+    return 0;
+}
+#else
+static void restore_credentials(void) { }
+static int raise_credentials(void) { return 0; }
+#endif
+
+static void slog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void slog(const char *fmt, ...) {
+    char text[LOG_CHARS];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(text, sizeof(text), fmt, ap);
+    va_end(ap);
+
+    char line[LOG_CHARS];
+    snprintf(line, sizeof(line), "[%8llu] %s", (unsigned long long)(now_ms() - g_start_ms), text);
+
+    pthread_mutex_lock(&g_log_mu);
+    snprintf(g_log[g_log_head], LOG_CHARS, "%s", line);
+    g_log_head = (g_log_head + 1) % LOG_LINES;
+    if (g_log_count < LOG_LINES) g_log_count++;
+    if (g_log_fd >= 0) {
+        size_t n = strlen(line);
+        (void)write(g_log_fd, line, n);
+        (void)write(g_log_fd, "\n", 1);
+    }
+    pthread_mutex_unlock(&g_log_mu);
+}
+
+long slopvisor_last_syscall_raw(void);
+int slopvisor_last_syscall_cf(void);
+
+static int mkdir_one(const char *path) {
+    errno = 0;
+    int rc = mkdir(path, 0777);
+    const long raw = slopvisor_last_syscall_raw();
+    const int saved_errno = errno;
+    if (rc == 0) return 0;
+
+    struct stat st;
+    const int is_dir = stat(path, &st) == 0 && (st.st_mode & 0170000) == 0040000;
+    slog("mkdir %s rc=%d raw=%ld errno=%d is_dir=%d", path, rc, raw, saved_errno, is_dir);
+    if (is_dir) return 0;  /* EEXIST (or a stale errno) still means the directory is usable. */
+    errno = saved_errno;
+    return -1;
+}
+
+static int mkdir_p(const char *path) {
+    char tmp[512];
+    const size_t len = strlen(path);
+    if (len == 0 || len >= sizeof(tmp)) return -1;
+    memcpy(tmp, path, len + 1);
+    for (char *p = tmp + 1; *p; p++) {
+        if (*p != '/') continue;
+        *p = 0;
+        if (mkdir_one(tmp) != 0) return -1;
+        *p = '/';
+    }
+    if (mkdir_one(tmp) != 0) return -1;
+    return 0;
+}
+
+static int mkdir_parent(const char *path) {
+    char dir[512];
+    const size_t len = strlen(path);
+    if (len >= sizeof(dir)) return -1;
+    memcpy(dir, path, len + 1);
+    char *slash = strrchr(dir, '/');
+    if (slash == NULL || slash == dir) return 0;
+    *slash = 0;
+    return mkdir_p(dir);
+}
+
+static long long file_size(const char *path) {
+    struct stat st;
+    if (stat(path, &st) != 0) return -1;
+    return (long long)st.st_size;
+}
+
+static uint64_t file_stamp(const char *path) {
+    struct stat st;
+    if (stat(path, &st) != 0) return 0;
+    return ((uint64_t)st.st_mtime << 32) ^ (uint64_t)st.st_size;
+}
+
+static int safe_path(const char *path) {
+    if (path[0] != '/') return 0;
+    if (strncmp(path, "/data/", 6) != 0 && strncmp(path, "/user/data/", 11) != 0 &&
+        strncmp(path, "/tmp/", 5) != 0)
+        return 0;
+    if (strstr(path, "..") != NULL) return 0;
+    for (const char *p = path; *p; p++) {
+        if (*p == '\n' || *p == '\r') return 0;
+    }
+    return 1;
+}
+
+static int title_ok(const char *title) {
+    if (title == NULL || strlen(title) != TITLE_LEN) return 0;
+    for (int i = 0; i < TITLE_LEN; i++) {
+        if (!isupper((unsigned char)title[i]) && !isdigit((unsigned char)title[i])) return 0;
+    }
+    return 1;
+}
+
+static void install_path(const char *path, char *out, size_t cap) {
+    if (strncmp(path, "/data/", 6) == 0)
+        snprintf(out, cap, "/user%s", path);
+    else
+        snprintf(out, cap, "%s", path);
+}
+
+/* ---- transport ------------------------------------------------------------------------- */
+
+typedef struct {
+    int fd;
+    size_t pos, len;
+    unsigned char buf[16384];
+} reader_t;
+
+static int reader_fill(reader_t *r) {
+    for (;;) {
+        ssize_t n = recv(r->fd, r->buf, sizeof(r->buf), 0);
+        if (n > 0) {
+            r->pos = 0;
+            r->len = (size_t)n;
+            return (int)n;
+        }
+        if (n == 0) return 0;
+        if (errno == EINTR) continue;
+        return -1;
+    }
+}
+
+static int read_line(reader_t *r, char *out, size_t cap) {
+    size_t i = 0;
+    int overflow = 0;
+    for (;;) {
+        if (r->pos == r->len) {
+            int n = reader_fill(r);
+            if (n <= 0) return -1;
+        }
+        unsigned char c = r->buf[r->pos++];
+        if (c == '\n') {
+            if (i > 0 && out[i - 1] == '\r') i--;
+            out[i] = 0;
+            return overflow ? -2 : 0;
+        }
+        if (i + 1 < cap)
+            out[i++] = (char)c;
+        else
+            overflow = 1;
+    }
+}
+
+static int read_exact(reader_t *r, void *dst, size_t n) {
+    unsigned char *p = (unsigned char *)dst;
+    while (n > 0) {
+        if (r->pos == r->len) {
+            int got = reader_fill(r);
+            if (got <= 0) return -1;
+        }
+        size_t take = r->len - r->pos;
+        if (take > n) take = n;
+        memcpy(p, r->buf + r->pos, take);
+        r->pos += take;
+        p += take;
+        n -= take;
+    }
+    return 0;
+}
+
+static int send_all(int fd, const void *data, size_t n) {
+    const unsigned char *p = (const unsigned char *)data;
+    while (n > 0) {
+        ssize_t w = send(fd, p, n, 0);
+        if (w < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        if (w == 0) return -1;
+        p += (size_t)w;
+        n -= (size_t)w;
+    }
+    return 0;
+}
+
+static void reply(int fd, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+static void reply(int fd, const char *fmt, ...) {
+    char buf[2048];
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    if (n < 0) return;
+    if ((size_t)n >= sizeof(buf)) n = (int)sizeof(buf) - 1;
+    (void)send_all(fd, buf, (size_t)n);
+    (void)send_all(fd, "\n", 1);
+    slog("-> %s", buf);
+}
+
+static void err_reply(int fd, const char *name, int code) {
+    reply(fd, "ERR %s 0x%08x", name, (unsigned)code);
+}
+
+static void set_socket_timeout(int fd, int seconds) {
+    struct timeval tv;
+    tv.tv_sec = seconds;
+    tv.tv_usec = 0;
+    (void)setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    (void)setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+}
+
+/* ---- system APIs ----------------------------------------------------------------------- */
+
+/* Export offsets in the console's libSceSystemService.sprx
+ * (331,624 bytes, SHA-256 49f675b6ba31fcc75187d5fd63fcb03b643f79b86ea46c5ae425e2e121ec5688).
+ * The module exports the LNC entry points from its libSceLncUtil group, but not
+ * by their sceLncUtil* names, so the offsets recover them after the name lookup
+ * fails. */
+#define SS_LAUNCH_APP_OFFSET 0x4600u
+#define LNC_INIT_OFFSET 0x5890u
+#define LNC_LAUNCH_OFFSET 0x58b0u
+#define LNC_KILL_OFFSET 0x58d0u
+
+typedef struct {
+    void *h;
+    int (*lnc_initialize)(void);
+    int (*get_app_id)(const char *);
+    int (*is_launched)(const char *, bool *);
+    int (*lnc_kill_app)(int);
+    int (*lnc_launch_app)(const char *, const char **, void *);
+    int (*big_app_id)(void);
+    int (*system_kill_app)(uint32_t, int, int, int);
+    int (*system_launch_app)(const char *, const char **, void *);
+} sys_api;
+
+typedef struct {
+    void *h;
+    int (*initialize)(void *);
+    int (*initial_user)(int32_t *);
+    int (*foreground_user)(int32_t *);
+} user_api;
+
+typedef struct {
+    void *h;
+    int (*initialize)(void);
+    int (*get_title)(const char *, char *, int32_t *);
+    int (*prepare)(const char *);
+    int (*install)(const char *, void *);
+    int (*uninstall)(const char *);
+} appinst_api;
+
+typedef struct {
+    void *h;
+    int (*create)(uintptr_t *, const void *, void *(*)(void *), void *, const char *);
+    int (*join)(uintptr_t, void **);
+} thread_api;
+
+static sys_api g_sys;
+static user_api g_user;
+static appinst_api g_app;
+static thread_api g_thread;
+static pthread_mutex_t g_api_mu = PTHREAD_MUTEX_INITIALIZER;
+static int g_sys_loaded;
+static int g_user_loaded;
+static int g_app_loaded;
+static int g_thread_loaded;
+static int g_lnc_init_done;
+static int g_lnc_init_rc;
+
+static void *open_sprx(const char *name) {
+    const char *dirs[] = {"/system/common/lib/", "/system/priv/lib/", ""};
+    char path[256];
+    for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
+        snprintf(path, sizeof(path), "%s%s", dirs[i], name);
+        void *h = dlopen(path, RTLD_LAZY);
+        if (h != NULL) {
+            slog("api: loaded %s", path);
+            return h;
+        }
+    }
+    slog("api: cannot load %s: %s", name, dlerror() ? dlerror() : "unknown");
+    return NULL;
+}
+
+static void load_fn(void *h, const char *name, void *target, size_t target_size) {
+    void *p = dlsym(h, name);
+    if (p == NULL) {
+        const char *why = dlerror();
+        slog("api: missing %s (%s)", name, why != NULL ? why : "no dlerror");
+        memset(target, 0, target_size);
+        return;
+    }
+    memcpy(target, &p, target_size);
+}
+
+static void *load_nid(void *h, const char *nid, const char *name) {
+    (void)dlerror();
+    void *p = dlsym(h, nid);
+    if (p == NULL) {
+        const char *why = dlerror();
+        slog("api: NID %s (%s) missing (%s)", nid, name,
+             why != NULL ? why : "no dlerror");
+    } else {
+        slog("api: NID %s (%s) = %p", nid, name, p);
+    }
+    return p;
+}
+
+static void set_fn_addr(void *target, size_t target_size, uintptr_t addr) {
+    memset(target, 0, target_size);
+    memcpy(target, &addr, target_size);
+}
+
+static void load_sys(void) {
+    void *sys = open_sprx("libSceSystemService.sprx");
+    g_sys.h = sys;
+    if (sys == NULL) return;
+    load_fn(sys, "sceSystemServiceGetAppIdOfBigApp", &g_sys.big_app_id,
+            sizeof(g_sys.big_app_id));
+    load_fn(sys, "sceSystemServiceKillApp", &g_sys.system_kill_app,
+            sizeof(g_sys.system_kill_app));
+    load_fn(sys, "sceSystemServiceLaunchApp", &g_sys.system_launch_app,
+            sizeof(g_sys.system_launch_app));
+
+    /* The name lookup for the LNC entry points fails with EPERM because the
+     * module exports them only under their NID group. Try the NIDs first; if
+     * the kernel does not support NID dlsym here, use the export table offsets
+     * recovered from the same module. */
+    void *nid_init = load_nid(sys, "f-Q8Nd33FBc", "sceLncUtilInitialize");
+    void *nid_launch = load_nid(sys, "+nRJUD-7qCk", "sceLncUtilLaunchApp");
+    void *nid_kill = load_nid(sys, "SZ2uH5Abws8", "sceLncUtilKillApp");
+
+    if (g_sys.system_launch_app == NULL) {
+        void *p = load_nid(sys, "l4FB3wNa-Ac", "sceSystemServiceLaunchApp");
+        if (p != NULL) memcpy(&g_sys.system_launch_app, &p, sizeof(p));
+    }
+
+    uintptr_t base = 0;
+    if (g_sys.system_launch_app != NULL) {
+        base = (uintptr_t)g_sys.system_launch_app - SS_LAUNCH_APP_OFFSET;
+        slog("api: SystemService launch=0x%lx base=0x%lx",
+             (unsigned long)(uintptr_t)g_sys.system_launch_app, (unsigned long)base);
+    }
+
+    if (nid_init != NULL && nid_launch != NULL) {
+        memcpy(&g_sys.lnc_initialize, &nid_init, sizeof(nid_init));
+        memcpy(&g_sys.lnc_launch_app, &nid_launch, sizeof(nid_launch));
+        if (nid_kill != NULL) memcpy(&g_sys.lnc_kill_app, &nid_kill, sizeof(nid_kill));
+        slog("lnc: resolved by NID init=%p launch=%p kill=%p", nid_init, nid_launch,
+             nid_kill);
+        return;
+    }
+
+    if (base != 0 && (base & 0xfffu) == 0) {
+        set_fn_addr(&g_sys.lnc_initialize, sizeof(g_sys.lnc_initialize),
+                    base + LNC_INIT_OFFSET);
+        set_fn_addr(&g_sys.lnc_launch_app, sizeof(g_sys.lnc_launch_app),
+                    base + LNC_LAUNCH_OFFSET);
+        set_fn_addr(&g_sys.lnc_kill_app, sizeof(g_sys.lnc_kill_app),
+                    base + LNC_KILL_OFFSET);
+        slog("lnc: export-table init=0x%lx launch=0x%lx kill=0x%lx",
+             (unsigned long)(base + LNC_INIT_OFFSET),
+             (unsigned long)(base + LNC_LAUNCH_OFFSET),
+             (unsigned long)(base + LNC_KILL_OFFSET));
+    } else {
+        slog("lnc: no NID pair and no valid export-table base=0x%lx",
+             (unsigned long)base);
+    }
+}
+
+static void load_user(void) {
+    g_user.h = open_sprx("libSceUserService.sprx");
+    if (g_user.h == NULL) return;
+    load_fn(g_user.h, "sceUserServiceInitialize", &g_user.initialize, sizeof(g_user.initialize));
+    load_fn(g_user.h, "sceUserServiceGetInitialUser", &g_user.initial_user,
+            sizeof(g_user.initial_user));
+    load_fn(g_user.h, "sceUserServiceGetForegroundUser", &g_user.foreground_user,
+            sizeof(g_user.foreground_user));
+}
+
+static void load_appinst(void) {
+    g_app.h = open_sprx("libSceAppInstUtil.sprx");
+    if (g_app.h == NULL) return;
+    load_fn(g_app.h, "sceAppInstUtilInitialize", &g_app.initialize, sizeof(g_app.initialize));
+    load_fn(g_app.h, "sceAppInstUtilGetTitleIdFromPkg", &g_app.get_title, sizeof(g_app.get_title));
+    load_fn(g_app.h, "sceAppInstUtilAppPrepareOverwritePkg", &g_app.prepare,
+            sizeof(g_app.prepare));
+    load_fn(g_app.h, "sceAppInstUtilAppInstallPkg", &g_app.install, sizeof(g_app.install));
+    load_fn(g_app.h, "sceAppInstUtilAppUnInstall", &g_app.uninstall, sizeof(g_app.uninstall));
+}
+
+static void ensure_sys(void) {
+    pthread_mutex_lock(&g_api_mu);
+    if (!g_sys_loaded) {
+        load_sys();
+        g_sys_loaded = 1;
+    }
+    pthread_mutex_unlock(&g_api_mu);
+}
+
+static void ensure_user(void) {
+    pthread_mutex_lock(&g_api_mu);
+    if (!g_user_loaded) {
+        load_user();
+        g_user_loaded = 1;
+    }
+    pthread_mutex_unlock(&g_api_mu);
+}
+
+static void load_thread_api(void) {
+    /* libkernel_web exports the real pthread entry points. The name lookup is
+     * tried first; NID lookup and an export-table offset are the fallbacks. */
+    void *h = open_sprx("libkernel_web.sprx");
+    if (h == NULL) h = open_sprx("libkernel.sprx");
+    g_thread.h = h;
+    if (h == NULL) return;
+
+    load_fn(h, "scePthreadCreate", &g_thread.create, sizeof(g_thread.create));
+    if (g_thread.create == NULL) {
+        void *p = load_nid(h, "6UgtwV+0zb4", "scePthreadCreate");
+        if (p != NULL) memcpy(&g_thread.create, &p, sizeof(p));
+    }
+    load_fn(h, "scePthreadJoin", &g_thread.join, sizeof(g_thread.join));
+    if (g_thread.join == NULL) {
+        void *p = load_nid(h, "onNY9Byn-W8", "scePthreadJoin");
+        if (p != NULL) memcpy(&g_thread.join, &p, sizeof(p));
+    }
+    if (g_thread.create == NULL) {
+        void *p = dlsym(RTLD_DEFAULT, "scePthreadCreate");
+        if (p == NULL) p = dlsym(RTLD_DEFAULT, "6UgtwV+0zb4");
+        if (p != NULL) memcpy(&g_thread.create, &p, sizeof(p));
+    }
+    slog("pthread: create=%p join=%p handle=%p", (void *)g_thread.create,
+         (void *)g_thread.join, h);
+}
+
+static void ensure_thread_api(void) {
+    pthread_mutex_lock(&g_api_mu);
+    if (!g_thread_loaded) {
+        load_thread_api();
+        g_thread_loaded = 1;
+    }
+    pthread_mutex_unlock(&g_api_mu);
+}
+
+static void ensure_appinst(void) {
+    pthread_mutex_lock(&g_api_mu);
+    if (!g_app_loaded) {
+        load_appinst();
+        g_app_loaded = 1;
+    }
+    pthread_mutex_unlock(&g_api_mu);
+}
+
+static int app_id_of(const char *title) {
+    if (g_sys.get_app_id != NULL) {
+        int id = g_sys.get_app_id(title);
+        if (id > 0) return id;
+    }
+    if (g_sys.big_app_id != NULL) return g_sys.big_app_id();
+    return 0;
+}
+
+static int app_is_launched(const char *title, bool *launched) {
+    if (g_sys.is_launched == NULL) return -1;
+    *launched = false;
+    return g_sys.is_launched(title, launched);
+}
+
+/* ---- crash detection ------------------------------------------------------------------- */
+
+static int crash_signal(long long baseline) {
+    const long long size = file_size(SLOPVISOR_CRASH_LOG);
+    if (size < 0 || size == baseline) return -1;
+
+    int fd = open(SLOPVISOR_CRASH_LOG, O_RDONLY);
+    if (fd < 0) return 0;
+    char buf[8192];
+    long long start = size > (long long)sizeof(buf) ? size - (long long)sizeof(buf) : 0;
+    if (baseline >= 0 && baseline < start) start = baseline;
+    if (start < 0) start = 0;
+    if (lseek(fd, (off_t)start, SEEK_SET) < 0) {
+        close(fd);
+        return 0;
+    }
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0) return 0;
+    buf[n] = 0;
+
+    int last = 0;
+    for (char *p = buf; (p = strstr(p, "signal ")) != NULL; p += 7) {
+        int v = atoi(p + 7);
+        if (v > 0) last = v;
+    }
+    return last;
+}
+
+static uint64_t progress_stamp(void) {
+    return file_stamp(SLOPVISOR_BOOT_TRACE) ^ (file_stamp(SLOPVISOR_NX_LOG) << 1);
+}
+
+/* ---- commands -------------------------------------------------------------------------- */
+
+typedef struct {
+    uint32_t sz;
+    uint32_t user_id;
+    uint32_t app_opt;
+    uint64_t crash_report;
+    uint32_t check_flag;
+} lnc_param;
+
+static volatile int g_launcht_thread_done;
+static volatile int g_launcht_thread_rc;
+static char g_launcht_thread_title[16];
+static lnc_param g_launcht_thread_param;
+
+static void *launcht_thread_main(void *arg) {
+    (void)arg;
+    g_launcht_thread_rc = g_sys.lnc_launch_app(g_launcht_thread_title, NULL,
+                                               &g_launcht_thread_param);
+    g_launcht_thread_done = 1;
+    return NULL;
+}
+
+static void cmd_ping(int fd) {
+    reply(fd, "OK %s %llu %d", BUILD, (unsigned long long)(now_ms() - g_start_ms), (int)getpid());
+}
+
+static void cmd_put(int fd, reader_t *r, const char *path, unsigned long long size) {
+    if (!safe_path(path)) {
+        reply(fd, "ERR BAD_PATH");
+        return;
+    }
+    if (mkdir_parent(path) != 0) {
+        err_reply(fd, "MKDIR_FAILED", errno);
+        return;
+    }
+
+    char tmp[540];
+    snprintf(tmp, sizeof(tmp), "%s.part", path);
+    int out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (out < 0) {
+        err_reply(fd, "OPEN_FAILED", errno);
+        return;
+    }
+
+    sha256_ctx sha;
+    sha256_init(&sha);
+    unsigned char buf[IO_CHUNK];
+    unsigned long long left = size;
+    int failed = 0;
+    while (left > 0) {
+        size_t want = left > sizeof(buf) ? sizeof(buf) : (size_t)left;
+        if (read_exact(r, buf, want) != 0) {
+            failed = 1;
+            err_reply(fd, "SHORT_UPLOAD", 1);
+            break;
+        }
+        size_t off = 0;
+        while (off < want) {
+            ssize_t w = write(out, buf + off, want - off);
+            if (w < 0) {
+                if (errno == EINTR) continue;
+                failed = 1;
+                err_reply(fd, "WRITE_FAILED", errno);
+                break;
+            }
+            off += (size_t)w;
+        }
+        if (failed) break;
+        sha256_update(&sha, buf, want);
+        left -= want;
+    }
+    (void)fsync(out);
+    close(out);
+    if (failed) {
+        unlink(tmp);
+        return;
+    }
+
+    if (rename(tmp, path) != 0) {
+        unlink(path);
+        if (rename(tmp, path) != 0) {
+            err_reply(fd, "RENAME_FAILED", errno);
+            unlink(tmp);
+            return;
+        }
+    }
+
+    uint8_t digest[32];
+    char hex[65];
+    sha256_final(&sha, digest);
+    sha256_hex(digest, hex);
+    slog("put %s (%llu bytes) sha256 %s", path, size, hex);
+    reply(fd, "OK %s", hex);
+}
+
+static void cmd_logs(int fd, int count) {
+    if (count <= 0 || count > LOG_LINES) count = 100;
+    pthread_mutex_lock(&g_log_mu);
+    int n = g_log_count < count ? g_log_count : count;
+    int start = (g_log_head - n + LOG_LINES) % LOG_LINES;
+    reply(fd, "OK %d", n);
+    for (int i = 0; i < n; i++) {
+        int idx = (start + i) % LOG_LINES;
+        (void)send_all(fd, g_log[idx], strlen(g_log[idx]));
+        (void)send_all(fd, "\n", 1);
+    }
+    (void)send_all(fd, ".\n", 2);
+    pthread_mutex_unlock(&g_log_mu);
+}
+
+static int parse_appid_arg(const char *s, int *out) {
+    if (s == NULL || out == NULL || *s == 0) return -1;
+    int base = 10;
+    if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
+        base = 16;
+        s += 2;
+    }
+    if (*s == 0) return -1;
+    unsigned long value = 0;
+    for (; *s; s++) {
+        int digit;
+        if (*s >= '0' && *s <= '9') digit = *s - '0';
+        else if (base == 16 && *s >= 'a' && *s <= 'f') digit = *s - 'a' + 10;
+        else if (base == 16 && *s >= 'A' && *s <= 'F') digit = *s - 'A' + 10;
+        else return -1;
+        if (value > (0x7ffffffful - (unsigned)digit) / (unsigned)base) return -1;
+        value = value * (unsigned)base + (unsigned)digit;
+    }
+    if (value == 0 || value > 0x7ffffffful) return -1;
+    *out = (int)value;
+    return 0;
+}
+
+static void clear_state(void) {
+    pthread_mutex_lock(&g_state_mu);
+    g_title[0] = 0;
+    g_app_id = 0;
+    g_launcht_state = 0;
+    g_launch_ms = 0;
+    g_crash_size = -1;
+    pthread_mutex_unlock(&g_state_mu);
+}
+
+static void remember_launch(const char *title, int appid, int launcht) {
+    pthread_mutex_lock(&g_state_mu);
+    snprintf(g_title, sizeof(g_title), "%s", title);
+    g_app_id = appid;
+    g_launcht_state = launcht;
+    g_launch_ms = now_ms();
+    g_crash_size = file_size(SLOPVISOR_CRASH_LOG);
+    pthread_mutex_unlock(&g_state_mu);
+}
+
+/* Launch as the user at the controller, not the login-screen user.
+ *
+ * The old order asked GetInitialUser first and only fell back to
+ * GetForegroundUser when it returned 0. On this console the initial user
+ * lookup can succeed with an ID nobody is signed in as, which is a
+ * plausible cause of LAUNCH_FAILED 0x80940001. Try the foreground user
+ * first and log every raw return, so the next failure names its step. */
+static int32_t resolve_user(void) {
+    int32_t user = 0;
+    if (g_user.initialize != NULL) {
+        int rc = g_user.initialize(NULL);
+        slog("user: initialize rc=0x%08x", (unsigned)rc);
+    }
+    if (g_user.foreground_user != NULL) {
+        int rc = g_user.foreground_user(&user);
+        slog("user: foreground rc=0x%08x id=0x%08x", (unsigned)rc, (unsigned)user);
+        if (rc != 0) user = 0;
+    }
+    if (user == 0 && g_user.initial_user != NULL) {
+        int rc = g_user.initial_user(&user);
+        slog("user: initial rc=0x%08x id=0x%08x", (unsigned)rc, (unsigned)user);
+        if (rc != 0) user = 0;
+    }
+    return user;
+}
+
+static void cmd_launch(int fd, const char *title) {
+    if (!title_ok(title)) {
+        reply(fd, "ERR BAD_TITLE");
+        return;
+    }
+    ensure_sys();
+    ensure_user();
+    if (g_sys.lnc_launch_app == NULL && g_sys.system_launch_app == NULL) {
+        reply(fd, "ERR LAUNCH_UNAVAILABLE");
+        return;
+    }
+
+    int32_t user = resolve_user();
+
+    if (g_sys.lnc_initialize != NULL) {
+        if (!g_lnc_init_done) {
+            g_lnc_init_done = 1;
+            g_lnc_init_rc = g_sys.lnc_initialize();
+            slog("lnc: initialize raw rc=0x%08x", (unsigned)g_lnc_init_rc);
+        } else {
+            slog("lnc: initialize already called rc=0x%08x", (unsigned)g_lnc_init_rc);
+        }
+    } else {
+        slog("lnc: initialize unavailable");
+    }
+
+    lnc_param param;
+    memset(&param, 0, sizeof(param));
+    param.sz = (uint32_t)sizeof(param);
+    param.user_id = (uint32_t)user;
+    /* SkipLaunchCheck: the shell sets this for its own launches; without it
+     * SystemService rejects an installed-from-PKG title with 0x80940005. */
+    param.check_flag = 1;
+    slog("launch %s param sz=%u user=0x%08x check=%u", title, (unsigned)param.sz,
+         (unsigned)param.user_id, (unsigned)param.check_flag);
+
+    int appid = 0;
+    int lnc_rc = 0;
+    int sys_rc = 0;
+    int tried_lnc = 0;
+    int tried_sys = 0;
+    if (g_sys.lnc_launch_app != NULL) {
+        tried_lnc = 1;
+        lnc_rc = g_sys.lnc_launch_app(title, NULL, &param);
+        slog("launch %s attempt 1 via LNC rc=0x%08x", title, (unsigned)lnc_rc);
+        if (lnc_rc > 0) appid = lnc_rc;
+    }
+    if (appid <= 0 && g_sys.system_launch_app != NULL) {
+        tried_sys = 1;
+        sys_rc = g_sys.system_launch_app(title, NULL, &param);
+        slog("launch %s attempt 2 via SystemService rc=0x%08x", title, (unsigned)sys_rc);
+        if (sys_rc >= 0) {
+            for (int i = 0; i < 10 && appid <= 0; i++) {
+                appid = app_id_of(title);
+                if (appid <= 0) usleep(100000);
+            }
+        }
+    }
+    /* LncUtil returns the app id; SystemService returns 0 on success. */
+    if (appid <= 0 && !(tried_sys && sys_rc >= 0)) {
+        int fail_rc = tried_sys ? sys_rc : (tried_lnc ? lnc_rc : -1);
+        slog("launch %s failed lnc=0x%08x system=0x%08x", title, (unsigned)lnc_rc,
+             (unsigned)sys_rc);
+        err_reply(fd, "LAUNCH_FAILED", fail_rc);
+        return;
+    }
+    remember_launch(title, appid, 0);
+
+    slog("launch %s appid=%d user=0x%x", title, appid, (unsigned)user);
+    reply(fd, "OK %d", appid);
+}
+
+static void cmd_launcht(int fd, const char *title, unsigned check_flag, int thread_mode) {
+    if (!title_ok(title) || check_flag > 1u) {
+        reply(fd, "ERR BAD_REQUEST");
+        return;
+    }
+    ensure_sys();
+    ensure_user();
+    if (g_sys.lnc_launch_app == NULL) {
+        reply(fd, "ERR LAUNCHT_UNAVAILABLE");
+        return;
+    }
+
+    int32_t user = resolve_user();
+
+    if (g_sys.lnc_initialize != NULL) {
+        if (!g_lnc_init_done) {
+            g_lnc_init_done = 1;
+            g_lnc_init_rc = g_sys.lnc_initialize();
+            slog("lnc: initialize raw rc=0x%08x", (unsigned)g_lnc_init_rc);
+        } else {
+            slog("lnc: initialize already called rc=0x%08x", (unsigned)g_lnc_init_rc);
+        }
+    } else {
+        slog("lnc: initialize unavailable");
+    }
+
+    lnc_param param;
+    memset(&param, 0, sizeof(param));
+    param.sz = (uint32_t)sizeof(param);
+    param.user_id = (uint32_t)user;
+    param.check_flag = check_flag;
+    slog("launcht %s param sz=%u user=0x%08x check=%u thread=%d", title,
+         (unsigned)param.sz, (unsigned)param.user_id, (unsigned)param.check_flag,
+         thread_mode);
+
+    if (!thread_mode) {
+        int rc = g_sys.lnc_launch_app(title, NULL, &param);
+        slog("launcht %s direct LNC raw rc=0x%08x", title, (unsigned)rc);
+        if (rc > 0) remember_launch(title, rc, 1);
+        reply(fd, "OK LAUNCHT 0x%08x", (unsigned)rc);
+        return;
+    }
+
+    ensure_thread_api();
+    if (g_thread.create == NULL) {
+        reply(fd, "ERR LAUNCHT_THREAD_UNAVAILABLE");
+        return;
+    }
+
+    snprintf(g_launcht_thread_title, sizeof(g_launcht_thread_title), "%s", title);
+    g_launcht_thread_param = param;
+    g_launcht_thread_rc = 0;
+    g_launcht_thread_done = 0;
+
+    uintptr_t thread = 0;
+    int create_rc = g_thread.create(&thread, NULL, launcht_thread_main, NULL,
+                                    "slopvisor-launcht");
+    slog("launcht %s thread create raw rc=0x%08x handle=0x%lx", title,
+         (unsigned)create_rc, (unsigned long)thread);
+    if (create_rc != 0) {
+        err_reply(fd, "LAUNCHT_THREAD_CREATE", create_rc);
+        return;
+    }
+
+    for (int i = 0; i < 2000 && !g_launcht_thread_done; i++) usleep(10000);
+    if (!g_launcht_thread_done) {
+        slog("launcht %s thread timed out", title);
+        reply(fd, "ERR LAUNCHT_THREAD_TIMEOUT");
+        return;
+    }
+
+    int rc = g_launcht_thread_rc;
+    slog("launcht %s threaded LNC raw rc=0x%08x", title, (unsigned)rc);
+    if (rc > 0) remember_launch(title, rc, 1);
+    if (g_thread.join != NULL) {
+        int join_rc = g_thread.join(thread, NULL);
+        slog("launcht %s thread join raw rc=0x%08x", title, (unsigned)join_rc);
+    }
+    reply(fd, "OK LAUNCHT 0x%08x thread=1", (unsigned)rc);
+}
+
+static void cmd_kill(int fd, const char *title) {
+    if (!title_ok(title)) {
+        reply(fd, "ERR BAD_TITLE");
+        return;
+    }
+    ensure_sys();
+    int appid = app_id_of(title);
+    if (appid <= 0) {
+        pthread_mutex_lock(&g_state_mu);
+        if (strcmp(g_title, title) == 0) appid = g_app_id;
+        pthread_mutex_unlock(&g_state_mu);
+    }
+    if (appid <= 0) {
+        clear_state();
+        reply(fd, "OK 0");
+        return;
+    }
+
+    int rc = -1;
+    if (g_sys.lnc_kill_app != NULL) {
+        rc = g_sys.lnc_kill_app(appid);
+        slog("kill %s appid=%d via LNC rc=0x%08x", title, appid, (unsigned)rc);
+    }
+    if (rc != 0 && g_sys.system_kill_app != NULL) {
+        rc = g_sys.system_kill_app((uint32_t)appid, -1, 0, 0);
+        slog("kill %s appid=%d via SystemService rc=0x%08x", title, appid, (unsigned)rc);
+    }
+    if (rc != 0) {
+        slog("kill %s appid=%d failed rc=0x%08x", title, appid, (unsigned)rc);
+        err_reply(fd, "KILL_FAILED", rc);
+        return;
+    }
+    clear_state();
+    slog("kill %s appid=%d", title, appid);
+    reply(fd, "OK %d", appid);
+}
+
+static void cmd_killid(int fd, int appid) {
+    if (appid <= 0) {
+        reply(fd, "ERR BAD_APPID");
+        return;
+    }
+    ensure_sys();
+    int rc = -1;
+    if (g_sys.lnc_kill_app != NULL) {
+        rc = g_sys.lnc_kill_app(appid);
+        slog("killid appid=%d via LNC rc=0x%08x", appid, (unsigned)rc);
+    }
+    if (rc != 0 && g_sys.system_kill_app != NULL) {
+        rc = g_sys.system_kill_app((uint32_t)appid, -1, 0, 0);
+        slog("killid appid=%d via SystemService rc=0x%08x", appid, (unsigned)rc);
+    }
+    if (rc != 0) {
+        slog("killid appid=%d failed rc=0x%08x", appid, (unsigned)rc);
+        err_reply(fd, "KILL_FAILED", rc);
+        return;
+    }
+    clear_state();
+    slog("killid appid=%d", appid);
+    reply(fd, "OK %d", appid);
+}
+
+static void cmd_uninstall(int fd, const char *title) {
+    if (!title_ok(title)) {
+        reply(fd, "ERR BAD_TITLE");
+        return;
+    }
+    ensure_appinst();
+    if (g_app.uninstall == NULL) {
+        reply(fd, "ERR UNINSTALL_UNAVAILABLE");
+        return;
+    }
+    if (g_app.initialize != NULL) {
+        int init_rc = g_app.initialize();
+        slog("appinst init (uninstall) rc=0x%08x", (unsigned)init_rc);
+    }
+    int rc = g_app.uninstall(title);
+    if (rc == 0) {
+        slog("uninstall %s", title);
+        reply(fd, "OK");
+    } else {
+        slog("uninstall %s rc=0x%08x", title, (unsigned)rc);
+        err_reply(fd, "UNINSTALL_FAILED", rc);
+    }
+}
+
+static void cmd_install(int fd, const char *path) {
+    if (!safe_path(path)) {
+        reply(fd, "ERR BAD_PATH");
+        return;
+    }
+    char ipath[512];
+    install_path(path, ipath, sizeof(ipath));
+    if (file_size(ipath) <= 0) {
+        reply(fd, "ERR NO_PACKAGE");
+        return;
+    }
+    ensure_appinst();
+    if (g_app.install == NULL) {
+        reply(fd, "ERR INSTALL_UNAVAILABLE");
+        return;
+    }
+
+    if (g_app.initialize != NULL) {
+        int rc = g_app.initialize();
+        slog("appinst init rc=0x%08x", (unsigned)rc);
+    }
+
+    char title[16];
+    memset(title, 0, sizeof(title));
+    int32_t is_app = 0;
+    int rc = -1;
+    if (g_app.get_title != NULL) rc = g_app.get_title(ipath, title, &is_app);
+    if (rc != 0 && strcmp(ipath, path) != 0) {
+        rc = g_app.get_title ? g_app.get_title(path, title, &is_app) : -1;
+        if (rc == 0) snprintf(ipath, sizeof(ipath), "%s", path);
+    }
+    if (rc != 0) {
+        slog("pkg title %s failed rc=0x%08x", path, (unsigned)rc);
+        err_reply(fd, "INSTALL_BAD_PKG", rc);
+        return;
+    }
+    title[15] = 0;
+    if (!title_ok(title)) {
+        slog("pkg title is not a title id: %s", title);
+        reply(fd, "ERR INSTALL_BAD_TITLE");
+        return;
+    }
+
+    if (g_app.uninstall != NULL) {
+        int urc = g_app.uninstall(title);
+        slog("install: uninstall %s rc=0x%08x", title, (unsigned)urc);
+    }
+    if (g_app.prepare != NULL) {
+        int prc = g_app.prepare(ipath);
+        slog("install: prepare %s rc=0x%08x", ipath, (unsigned)prc);
+    }
+
+    slog("install: %s title %s", ipath, title);
+    rc = g_app.install(ipath, NULL);
+    if (rc == 0) {
+        slog("install: %s complete", title);
+        reply(fd, "OK %s", title);
+    } else {
+        slog("install: %s failed rc=0x%08x", title, (unsigned)rc);
+        err_reply(fd, "INSTALL_FAILED", rc);
+    }
+}
+
+static void cmd_status(int fd, const char *title) {
+    if (!title_ok(title)) {
+        reply(fd, "ERR BAD_TITLE");
+        return;
+    }
+    ensure_sys();
+    bool launched = false;
+    int appid = 0;
+    int rc = app_is_launched(title, &launched);
+    if (rc == 0) {
+        appid = app_id_of(title);
+    } else if (g_sys.big_app_id != NULL) {
+        pthread_mutex_lock(&g_state_mu);
+        int expected = g_app_id;
+        bool launcht_state = g_launcht_state != 0 && expected > 0 &&
+                             strcmp(g_title, title) == 0;
+        pthread_mutex_unlock(&g_state_mu);
+        int big = g_sys.big_app_id();
+        launched = big > 0 && expected > 0 && big == expected;
+        if (!launched && launcht_state) {
+            launched = true;
+            appid = expected;
+        } else {
+            appid = launched ? big : 0;
+        }
+    } else {
+        err_reply(fd, "STATUS_UNAVAILABLE", rc);
+        return;
+    }
+    if (!launched) {
+        reply(fd, "OK STOPPED");
+        return;
+    }
+    pthread_mutex_lock(&g_state_mu);
+    uint64_t started = g_launch_ms;
+    pthread_mutex_unlock(&g_state_mu);
+    reply(fd, "OK RUNNING %d %llu", appid,
+          (unsigned long long)(started ? now_ms() - started : 0));
+}
+
+static void cmd_wait(int fd, const char *title, int timeout_ms) {
+    if (!title_ok(title)) {
+        reply(fd, "ERR BAD_TITLE");
+        return;
+    }
+    ensure_sys();
+    if (g_sys.is_launched == NULL && g_sys.big_app_id == NULL) {
+        reply(fd, "ERR WAIT_UNAVAILABLE");
+        return;
+    }
+    if (timeout_ms < 1000) timeout_ms = 1000;
+    if (timeout_ms > 600000) timeout_ms = 600000;
+
+    long long baseline;
+    pthread_mutex_lock(&g_state_mu);
+    baseline = g_crash_size;
+    if (strcmp(g_title, title) != 0) baseline = file_size(SLOPVISOR_CRASH_LOG);
+    pthread_mutex_unlock(&g_state_mu);
+    if (baseline < 0) baseline = file_size(SLOPVISOR_CRASH_LOG);
+
+    const uint64_t started = now_ms();
+    uint64_t last_progress = started;
+    uint64_t stamp = progress_stamp();
+    bool seen = false;
+
+    for (;;) {
+        bool launched = false;
+        int rc = app_is_launched(title, &launched);
+        if (rc != 0) {
+            pthread_mutex_lock(&g_state_mu);
+            int expected = g_app_id;
+            bool launcht_state = g_launcht_state != 0 && expected > 0 &&
+                                 strcmp(g_title, title) == 0;
+            pthread_mutex_unlock(&g_state_mu);
+            if (g_sys.big_app_id != NULL) {
+                int big = g_sys.big_app_id();
+                launched = big > 0 && expected > 0 && big == expected;
+            }
+            if (!launched && launcht_state) launched = true;
+            if (!launched && g_sys.big_app_id == NULL) {
+                err_reply(fd, "WAIT_UNAVAILABLE", rc);
+                return;
+            }
+        }
+        if (launched) seen = true;
+
+        int sig = crash_signal(baseline);
+        if (sig >= 0) {
+            slog("wait %s: crash signal %d", title, sig);
+            reply(fd, "CRASHED %d", sig);
+            return;
+        }
+        if (seen && !launched) {
+            slog("wait %s: exited", title);
+            reply(fd, "EXITED 0");
+            return;
+        }
+
+        uint64_t now_stamp = progress_stamp();
+        if (now_stamp != stamp) {
+            stamp = now_stamp;
+            last_progress = now_ms();
+        }
+        const uint64_t now = now_ms();
+        if (seen && now - last_progress > 15000) {
+            slog("wait %s: no progress for %llu ms", title,
+                 (unsigned long long)(now - last_progress));
+            reply(fd, "HANG %llu", (unsigned long long)(now - last_progress));
+            return;
+        }
+        if (now - started >= (uint64_t)timeout_ms) {
+            slog("wait %s: timeout", title);
+            reply(fd, "TIMEOUT");
+            return;
+        }
+        usleep(200000);
+    }
+}
+
+/* ---- virtual controller ---------------------------------------------------------------- */
+
+/* Sony's virtual-device API lives in libScePad and is backed by libSceMbus.
+ * Mbus must be loaded first and globally, because libScePad resolves its
+ * symbols at load time. Input injected here is real system input: it reaches
+ * the home screen, system dialogs and games, unlike a game-only plugin. */
+typedef struct {
+    uint16_t x, y;
+    uint8_t finger, pad[3];
+} pad_touch;
+
+typedef struct {
+    uint8_t fingers, pad1[3];
+    uint32_t pad2;
+    pad_touch touch[2];
+} pad_touch_data;
+
+typedef struct {
+    uint32_t buttons;
+    uint8_t lx, ly, rx, ry;
+    uint8_t l2, r2;
+    uint16_t padding;
+    float quat[4];
+    float accel[3];
+    float gyro[3];
+    pad_touch_data touch;
+    uint8_t connected;
+    uint8_t align[3];
+    uint64_t timestamp;
+    uint8_t ext[16];
+    uint8_t count;
+    uint8_t unknown[15];
+} pad_data;
+
+typedef struct {
+    int32_t size;
+    int32_t user_id;
+    int32_t reserved[6];
+} pad_add_param;
+
+_Static_assert(sizeof(pad_data) == 120, "ScePadData must be 120 bytes");
+
+#define PAD_BUTTON_SHARE 0x00080000u
+#define PAD_HOLD_MS 1300
+
+typedef struct {
+    int (*init)(void);
+    int (*set_privilege)(int32_t);
+    int (*add)(void *, int32_t);
+    int (*del)(int32_t);
+    int (*insert)(int32_t, const void *);
+} pad_api;
+
+typedef struct {
+    uint32_t buttons;
+    uint8_t lx, ly, rx, ry, l2, r2;
+} pad_state;
+
+/* The flat libc has no strtoul, and importing one would leave a relocation in
+ * an image the loader does not relocate. Parse the few integer fields here. */
+static int parse_u32_text(const char *s, uint32_t *out) {
+    if (s == NULL || *s == 0 || out == NULL) return -1;
+    int base = 10;
+    if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
+        base = 16;
+        s += 2;
+    }
+    if (*s == 0) return -1;
+    uint64_t value = 0;
+    for (; *s; s++) {
+        int digit;
+        if (*s >= '0' && *s <= '9') digit = *s - '0';
+        else if (base == 16 && *s >= 'a' && *s <= 'f') digit = *s - 'a' + 10;
+        else if (base == 16 && *s >= 'A' && *s <= 'F') digit = *s - 'A' + 10;
+        else return -1;
+        value = value * (uint64_t)base + (uint64_t)digit;
+        if (value > 0xffffffffull) return -1;
+    }
+    *out = (uint32_t)value;
+    return 0;
+}
+
+static pad_api g_pad_api;
+static int g_pad_loaded;
+static int g_pad_handle = -1;
+static int g_pad_user = 1;
+static pthread_mutex_t g_pad_mu = PTHREAD_MUTEX_INITIALIZER;
+static pad_state g_pad_state = {0, 128, 128, 128, 128, 0, 0};
+static uint8_t g_pad_count;
+static uint64_t g_pad_log_next;
+
+static int pad_load(void) {
+    if (g_pad_loaded) return 0;
+    /* Credentials are needed for VDA, but not for PING/install/launch. Raise
+     * them here, on first pad use, and restore them when the pad goes away. */
+    if (raise_credentials() != 0) {
+        slog("pad: credentials unavailable");
+        return -1;
+    }
+
+    void *mbus = dlopen("libSceMbus.sprx", RTLD_NOW | RTLD_GLOBAL);
+    if (mbus == NULL) {
+        slog("pad: libSceMbus unavailable");
+        restore_credentials();
+        return -1;
+    }
+    void *pad = dlopen("libScePad.sprx", RTLD_NOW | RTLD_GLOBAL);
+    if (pad == NULL) {
+        slog("pad: libScePad unavailable");
+        restore_credentials();
+        return -1;
+    }
+    *(void **)(&g_pad_api.init) = dlsym(pad, "scePadInit");
+    *(void **)(&g_pad_api.set_privilege) = dlsym(pad, "scePadSetProcessPrivilege");
+    *(void **)(&g_pad_api.add) = dlsym(pad, "scePadVirtualDeviceAddDevice");
+    *(void **)(&g_pad_api.del) = dlsym(pad, "scePadVirtualDeviceDeleteDevice");
+    *(void **)(&g_pad_api.insert) = dlsym(pad, "scePadVirtualDeviceInsertData");
+    if (g_pad_api.init == NULL || g_pad_api.set_privilege == NULL ||
+        g_pad_api.add == NULL || g_pad_api.del == NULL || g_pad_api.insert == NULL) {
+        slog("pad: one or more VDA symbols are missing");
+        restore_credentials();
+        return -1;
+    }
+    int rc = g_pad_api.init();
+    slog("pad: scePadInit rc=0x%08x", (unsigned)rc);
+    if (rc != 0) {
+        restore_credentials();
+        return -1;
+    }
+    rc = g_pad_api.set_privilege(1);
+    slog("pad: set privilege rc=0x%08x", (unsigned)rc);
+    g_pad_loaded = 1;
+    return 0;
+}
+
+/* AddDevice does not return the handle. The Mbus event that carries it goes to
+ * /dev/klog, which is single-reader, so open it *before* adding the device and
+ * drain whatever was already queued. A failure here is reported to the caller
+ * instead of leaving an unaddressable controller attached. */
+static int pad_wait_for_handle(int kfd, unsigned timeout_ms, int *out) {
+    char window[2048];
+    size_t used = 0;
+    const uint64_t deadline = now_ms() + timeout_ms;
+    while (now_ms() < deadline) {
+        char chunk[512];
+        ssize_t n = read(kfd, chunk, sizeof(chunk));
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            if (errno != EAGAIN && errno != EWOULDBLOCK) break;
+            n = 0;
+        }
+        if (n > 0) {
+            if (used + (size_t)n >= sizeof(window)) used = 0;
+            memcpy(window + used, chunk, (size_t)n);
+            used += (size_t)n;
+            window[used] = 0;
+            char *event = strstr(window, "SCE_MBUS_EVENT_DEVICE_ADDED");
+            while (event != NULL) {
+                char *sub = strstr(event, "subType:2");
+                char *id = strstr(event, "DeviceId:0x");
+                if (sub != NULL && id != NULL && id < sub) {
+                    uint32_t handle = 0;
+                    if (parse_u32_text(id + 11, &handle) == 0) {
+                        *out = (int)handle;
+                        return 0;
+                    }
+                }
+                event = strstr(event + 1, "SCE_MBUS_EVENT_DEVICE_ADDED");
+            }
+        }
+        usleep(20000);
+    }
+    return -1;
+}
+
+/* The flat payload links a deliberately single-threaded libc (mini.c), so all
+ * pad injection happens on the command thread. That is the safe design here:
+ * there is no shared-state race, no thread that can die silently, and a slow
+ * console call cannot starve a keepalive thread. Caller holds g_pad_mu. */
+static void pad_send_locked(void) {
+    if (g_pad_handle < 0 || g_pad_api.insert == NULL) return;
+
+    pad_data data;
+    memset(&data, 0, sizeof(data));
+    data.buttons = g_pad_state.buttons;
+    data.lx = g_pad_state.lx;
+    data.ly = g_pad_state.ly;
+    data.rx = g_pad_state.rx;
+    data.ry = g_pad_state.ry;
+    data.l2 = g_pad_state.l2;
+    data.r2 = g_pad_state.r2;
+    data.quat[3] = 1.0f;
+    data.connected = 1;
+    data.timestamp = now_ms() * 1000u;
+    data.count = ++g_pad_count;
+
+    int rc = g_pad_api.insert(g_pad_handle, &data);
+    if (rc != 0 && now_ms() >= g_pad_log_next) {
+        g_pad_log_next = now_ms() + 5000;
+        slog("pad: insert failed handle=0x%x rc=0x%08x",
+             (unsigned)g_pad_handle, (unsigned)rc);
+    }
+}
+
+static void pad_tick(void) {
+    pthread_mutex_lock(&g_pad_mu);
+    pad_send_locked();
+    pthread_mutex_unlock(&g_pad_mu);
+}
+
+/* Hold a mask for a bounded time, sending at ~60 Hz. Runs synchronously: the
+ * service is single-threaded, so the duration is clamped and the loop always
+ * terminates even if the pad API starts failing. */
+static void pad_hold(uint32_t mask, int duration_ms) {
+    pthread_mutex_lock(&g_pad_mu);
+    uint32_t previous = g_pad_state.buttons;
+    g_pad_state.buttons = previous | mask;
+    pthread_mutex_unlock(&g_pad_mu);
+
+    const uint64_t deadline = now_ms() + (uint64_t)duration_ms;
+    do {
+        pad_tick();
+        usleep(16000);
+    } while (now_ms() < deadline);
+
+    pthread_mutex_lock(&g_pad_mu);
+    g_pad_state.buttons = previous;
+    pthread_mutex_unlock(&g_pad_mu);
+    pad_tick();
+}
+
+static void pad_run(int duration_ms) {
+    const uint64_t deadline = now_ms() + (uint64_t)duration_ms;
+    do {
+        pad_tick();
+        usleep(16000);
+    } while (now_ms() < deadline);
+}
+
+/* Caller holds g_pad_mu. */
+static int pad_connect_locked(int user) {
+    if (g_pad_handle >= 0) return 0;
+    if (pad_load() != 0) return -1;
+
+    int kfd = open("/dev/klog", O_RDONLY | O_NONBLOCK);
+    if (kfd < 0) {
+        slog("pad: open /dev/klog failed errno=%d", errno);
+        restore_credentials();
+        return -1;
+    }
+    char drain[1024];
+    while (read(kfd, drain, sizeof(drain)) > 0) { }
+
+    pad_add_param param;
+    memset(&param, 0, sizeof(param));
+    param.size = (int32_t)sizeof(param);
+    param.user_id = user;
+    for (int i = 0; i < 6; i++) param.reserved[i] = (int32_t)0xdeadbeef;
+    int rc = g_pad_api.add(&param, 3);
+    slog("pad: add user=%d rc=0x%08x", user, (unsigned)rc);
+
+    int handle = -1;
+    int found = pad_wait_for_handle(kfd, 5000, &handle);
+    close(kfd);
+    if (found != 0 || handle < 0) {
+        /* AddDevice returned a success but gave us no addressable handle. Do
+         * not call DeleteDevice with -1; log it and leave cleanup to the next
+         * reboot rather than risk an invalid handle in a system service. */
+        slog("pad: no Mbus handle in klog (add rc=0x%08x)", (unsigned)rc);
+        restore_credentials();
+        return -1;
+    }
+
+    g_pad_handle = handle;
+    g_pad_user = user;
+    memset(&g_pad_state, 0, sizeof(g_pad_state));
+    g_pad_state.lx = g_pad_state.ly = g_pad_state.rx = g_pad_state.ry = 128;
+    pad_send_locked();
+    slog("pad: connected handle=0x%x user=%d", (unsigned)handle, user);
+    return 0;
+}
+
+static void pad_disconnect(void) {
+    pthread_mutex_lock(&g_pad_mu);
+    if (g_pad_handle < 0) {
+        pthread_mutex_unlock(&g_pad_mu);
+        restore_credentials();
+        return;
+    }
+    int handle = g_pad_handle;
+    g_pad_handle = -1;
+    pthread_mutex_unlock(&g_pad_mu);
+
+    (void)g_pad_api.del(handle);
+    slog("pad: disconnected handle=0x%x", (unsigned)handle);
+    restore_credentials();
+}
+
+static int pad_ensure(void) {
+    pthread_mutex_lock(&g_pad_mu);
+    int rc = pad_connect_locked(g_pad_user > 0 ? g_pad_user : 1);
+    pthread_mutex_unlock(&g_pad_mu);
+    return rc;
+}
+
+static void cmd_pad(int fd, const char *line) {
+    char sub[16] = {0};
+    if (sscanf(line, "PAD %15s", sub) != 1) {
+        reply(fd, "ERR BAD_REQUEST");
+        return;
+    }
+    if (strcmp(sub, "CONNECT") == 0) {
+        int user = 1;
+        (void)sscanf(line, "PAD CONNECT %d", &user);
+        if (user < 0 || user > 15) user = 1;
+        if (pad_ensure() != 0) {
+            reply(fd, "ERR PAD_UNAVAILABLE");
+            return;
+        }
+        pthread_mutex_lock(&g_pad_mu);
+        int handle = g_pad_handle;
+        pthread_mutex_unlock(&g_pad_mu);
+        reply(fd, "OK handle=0x%x user=%d", (unsigned)handle, g_pad_user);
+        return;
+    }
+    if (strcmp(sub, "DISCONNECT") == 0) {
+        pad_disconnect();
+        reply(fd, "OK");
+        return;
+    }
+    if (strcmp(sub, "STATUS") == 0) {
+        pthread_mutex_lock(&g_pad_mu);
+        int handle = g_pad_handle;
+        uint32_t buttons = g_pad_state.buttons;
+        pthread_mutex_unlock(&g_pad_mu);
+        reply(fd, "OK handle=0x%x user=%d buttons=0x%08x connected=%d",
+              (unsigned)handle, g_pad_user, (unsigned)buttons, handle >= 0);
+        return;
+    }
+    if (strcmp(sub, "NEUTRAL") == 0) {
+        pthread_mutex_lock(&g_pad_mu);
+        memset(&g_pad_state, 0, sizeof(g_pad_state));
+        g_pad_state.lx = g_pad_state.ly = g_pad_state.rx = g_pad_state.ry = 128;
+        pthread_mutex_unlock(&g_pad_mu);
+        /* No background thread: send one neutral packet so a held button is
+         * actually released instead of remaining latched at the console. */
+        pad_tick();
+        reply(fd, "OK");
+        return;
+    }
+    if (strcmp(sub, "SET") == 0) {
+        char mask_text[32];
+        int lx, ly, rx, ry, l2, r2;
+        if (sscanf(line, "PAD SET %31s %d %d %d %d %d %d", mask_text, &lx, &ly,
+                   &rx, &ry, &l2, &r2) != 7) {
+            reply(fd, "ERR BAD_REQUEST");
+            return;
+        }
+        uint32_t mask = 0;
+        if (parse_u32_text(mask_text, &mask) != 0 ||
+            lx < 0 || lx > 255 || ly < 0 || ly > 255 ||
+            rx < 0 || rx > 255 || ry < 0 || ry > 255 ||
+            l2 < 0 || l2 > 255 || r2 < 0 || r2 > 255) {
+            reply(fd, "ERR BAD_ARGUMENT");
+            return;
+        }
+        if (pad_ensure() != 0) {
+            reply(fd, "ERR PAD_UNAVAILABLE");
+            return;
+        }
+        pthread_mutex_lock(&g_pad_mu);
+        g_pad_state.buttons = (uint32_t)mask;
+        g_pad_state.lx = (uint8_t)lx; g_pad_state.ly = (uint8_t)ly;
+        g_pad_state.rx = (uint8_t)rx; g_pad_state.ry = (uint8_t)ry;
+        g_pad_state.l2 = (uint8_t)l2; g_pad_state.r2 = (uint8_t)r2;
+        pthread_mutex_unlock(&g_pad_mu);
+        reply(fd, "OK");
+        return;
+    }
+    if (strcmp(sub, "TAP") == 0) {
+        char mask_text[32];
+        int duration = 150;
+        if (sscanf(line, "PAD TAP %31s %d", mask_text, &duration) < 1) {
+            reply(fd, "ERR BAD_REQUEST");
+            return;
+        }
+        uint32_t mask = 0;
+        if (parse_u32_text(mask_text, &mask) != 0) {
+            reply(fd, "ERR BAD_ARGUMENT");
+            return;
+        }
+        if (duration < 20) duration = 20;
+        if (duration > 10000) duration = 10000;
+        if (pad_ensure() != 0) {
+            reply(fd, "ERR PAD_UNAVAILABLE");
+            return;
+        }
+        pad_hold((uint32_t)mask, duration);
+        reply(fd, "OK");
+        return;
+    }
+    if (strcmp(sub, "RUN") == 0) {
+        int duration = 0;
+        if (sscanf(line, "PAD RUN %d", &duration) != 1 || duration < 20 || duration > 60000) {
+            reply(fd, "ERR BAD_ARGUMENT");
+            return;
+        }
+        if (pad_ensure() != 0) {
+            reply(fd, "ERR PAD_UNAVAILABLE");
+            return;
+        }
+        pad_run(duration);
+        reply(fd, "OK");
+        return;
+    }
+    reply(fd, "ERR UNKNOWN_COMMAND 0x1");
+}
+
+static void cmd_shot(int fd) {
+    if (pad_ensure() != 0) {
+        reply(fd, "ERR PAD_UNAVAILABLE");
+        return;
+    }
+    pad_hold(PAD_BUTTON_SHARE, PAD_HOLD_MS);
+    usleep(300000);
+    slog("shot: share held %d ms", PAD_HOLD_MS);
+    reply(fd, "OK SHOT %d", PAD_HOLD_MS);
+}
+
+/* ---- client ---------------------------------------------------------------------------- */
+
+static void *client_thread(void *arg) {
+    const int fd = (int)(intptr_t)arg;
+    set_socket_timeout(fd, 60);
+
+    reader_t reader;
+    memset(&reader, 0, sizeof(reader));
+    reader.fd = fd;
+
+    char line[1024];
+    int got = read_line(&reader, line, sizeof(line));
+    if (got != 0) {
+        reply(fd, "ERR BAD_REQUEST");
+        close(fd);
+        return NULL;
+    }
+    slog("<- %s", line);
+
+    char cmd[32];
+    if (sscanf(line, "%31s", cmd) != 1) {
+        reply(fd, "ERR BAD_REQUEST");
+        close(fd);
+        return NULL;
+    }
+
+    if (strcmp(cmd, "PING") == 0) {
+        cmd_ping(fd);
+    } else if (strcmp(cmd, "CAPS") == 0) {
+        reply(fd, "OK core,pad,shot,install,launch,wait,logs,put");
+    } else if (strcmp(cmd, "PAD") == 0) {
+        cmd_pad(fd, line);
+    } else if (strcmp(cmd, "SHOT") == 0) {
+        cmd_shot(fd);
+    } else if (strcmp(cmd, "QUIT") == 0) {
+        /* Stop only this listener. The service runs inside GoldHEN's injected
+         * ScePartyDaemon; exit() or returning from main kills that host and
+         * wedges the payload loader. The main loop closes the listener and
+         * parks instead. */
+        g_quit = 1;
+        reply(fd, "OK");
+    } else if (strcmp(cmd, "LOGS") == 0) {
+        int count = 100;
+        (void)sscanf(line, "LOGS %d", &count);
+        cmd_logs(fd, count);
+    } else if (strcmp(cmd, "PUT") == 0) {
+        char path[512];
+        unsigned long long size = 0;
+        if (sscanf(line, "PUT %511s %llu", path, &size) != 2) {
+            reply(fd, "ERR BAD_REQUEST");
+        } else {
+            cmd_put(fd, &reader, path, size);
+        }
+    } else if (strcmp(cmd, "KILL") == 0) {
+        char title[16] = {0};
+        if (sscanf(line, "KILL %15s", title) != 1)
+            reply(fd, "ERR BAD_REQUEST");
+        else
+            cmd_kill(fd, title);
+    } else if (strcmp(cmd, "KILLID") == 0) {
+        char arg[32] = {0};
+        int appid = 0;
+        if (sscanf(line, "KILLID %31s", arg) != 1 || parse_appid_arg(arg, &appid) != 0)
+            reply(fd, "ERR BAD_APPID");
+        else
+            cmd_killid(fd, appid);
+    } else if (strcmp(cmd, "UNINSTALL") == 0) {
+        char title[16] = {0};
+        if (sscanf(line, "UNINSTALL %15s", title) != 1)
+            reply(fd, "ERR BAD_REQUEST");
+        else
+            cmd_uninstall(fd, title);
+    } else if (strcmp(cmd, "INSTALL") == 0) {
+        char path[512] = {0};
+        if (sscanf(line, "INSTALL %511s", path) != 1)
+            reply(fd, "ERR BAD_REQUEST");
+        else
+            cmd_install(fd, path);
+    } else if (strcmp(cmd, "LAUNCH") == 0) {
+        char title[16] = {0};
+        if (sscanf(line, "LAUNCH %15s", title) != 1)
+            reply(fd, "ERR BAD_REQUEST");
+        else
+            cmd_launch(fd, title);
+    } else if (strcmp(cmd, "LAUNCHT") == 0) {
+        char title[16] = {0};
+        char mode[8] = {0};
+        unsigned check_flag = 0;
+        int n = sscanf(line, "LAUNCHT %15s %u %7s", title, &check_flag, mode);
+        if (n < 2 || (n == 3 && strcmp(mode, "thread") != 0))
+            reply(fd, "ERR BAD_REQUEST");
+        else
+            cmd_launcht(fd, title, check_flag, n == 3);
+    } else if (strcmp(cmd, "STATUS") == 0) {
+        char title[16] = {0};
+        if (sscanf(line, "STATUS %15s", title) != 1)
+            reply(fd, "ERR BAD_REQUEST");
+        else
+            cmd_status(fd, title);
+    } else if (strcmp(cmd, "WAIT") == 0) {
+        char title[16] = {0};
+        int timeout_ms = 60000;
+        if (sscanf(line, "WAIT %15s %d", title, &timeout_ms) < 1)
+            reply(fd, "ERR BAD_REQUEST");
+        else
+            cmd_wait(fd, title, timeout_ms);
+    } else {
+        reply(fd, "ERR UNKNOWN_COMMAND 0x1");
+    }
+
+    close(fd);
+    return NULL;
+}
+
+static void park_forever(void) {
+    for (;;) sleep(60);
+}
+
+static int sha_selftest(void) {
+    sha256_ctx ctx;
+    uint8_t digest[32];
+    char hex[65];
+    sha256_init(&ctx);
+    sha256_update(&ctx, "abc", 3);
+    sha256_final(&ctx, digest);
+    sha256_hex(digest, hex);
+    return strcmp(hex, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") == 0;
+}
+
+/* The 9090 loader injects into an already-running ScePartyDaemon. The previous
+ * service's listener can survive in that process, so binding the requested
+ * port may be refused. Fail and park in that case; silently binding 9100 or
+ * 9101 would make the host talk to the wrong service. Log the raw syscall
+ * return plus the carry flag: without both, the refusal cannot be told apart
+ * from an ordinary EADDRINUSE. */
+static int bind_one(int fd, int port) {
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    addr.sin_port = htons((uint16_t)port);
+
+    errno = 0;
+    int rc = bind(fd, (struct sockaddr *)&addr, sizeof(addr));
+    const long raw = slopvisor_last_syscall_raw();
+    const int cf = slopvisor_last_syscall_cf();
+    const int saved_errno = errno;
+    if (rc != 0)
+        slog("bind port=%d rc=%d raw=%ld cf=%d errno=%d", port, rc, raw, cf, saved_errno);
+    return rc;
+}
+
+static int open_listener(int *bound_port) {
+    const int port = SLOPVISOR_PORT;
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) {
+        const long raw = slopvisor_last_syscall_raw();
+        const int cf = slopvisor_last_syscall_cf();
+        const int saved_errno = errno;
+        slog("socket rc=-1 raw=%ld cf=%d errno=%d", raw, cf, saved_errno);
+        return -1;
+    }
+    int one = 1;
+    (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+    if (bind_one(fd, port) == 0) {
+        *bound_port = port;
+        slog("listener bound port=%d fd=%d", port, fd);
+        return fd;
+    }
+    close(fd);
+    return -1;
+}
+
+int main(void) {
+    g_start_ms = now_ms();
+    boot_marker("entry");
+    signal(SIGPIPE, SIG_IGN);
+    /* Credentials are raised only when the pad is first used, and restored on
+     * disconnect/quit. Launch, install and logs keep the process's original
+     * credentials, so a pad failure cannot take the core service with it. */
+    boot_marker("main");
+    klog_printf("slopvisor: main pid=%d\n", (int)getpid());
+
+    if (mkdir_p(DATA_DIR) != 0) {
+        klog_perror("slopvisor: mkdir");
+        boot_marker("mkdir-failed");
+    } else {
+        (void)chmod(DATA_DIR, 0777);
+    }
+    g_log_fd = open(LOG_PATH, O_WRONLY | O_CREAT | O_APPEND, 0666);
+    (void)chmod(LOG_PATH, 0666);
+    klog_printf("slopvisor: log fd=%d dir=%s\n", g_log_fd, DATA_DIR);
+    boot_marker("dir");
+    slog("%s starting pid=%d port=%d", BUILD, (int)getpid(), SLOPVISOR_PORT);
+    slog("sha256 selftest: %s", sha_selftest() ? "ok" : "FAILED");
+
+    /* The system SPRXs are loaded on first use, after the socket is listening.
+     * A missing or hanging service library must not take PING/LOGS/PUT down. */
+
+    int bound_port = 0;
+    int server = open_listener(&bound_port);
+    if (server < 0) {
+        klog_perror("slopvisor: listener");
+        slog("listener: no port available (%d, %d, %d)", SLOPVISOR_PORT, 9100, 9101);
+        boot_marker("bind-failed");
+        restore_credentials();
+        park_forever();
+    }
+    klog_printf("slopvisor: socket=%d port=%d\n", server, bound_port);
+    boot_marker("bind");
+    int one = 1;
+    if (listen(server, 16) != 0) {
+        klog_perror("slopvisor: listen");
+        slog("listen: %s", strerror(errno));
+        boot_marker("listen-failed");
+        close(server);
+        restore_credentials();
+        park_forever();
+    }
+    klog_printf("slopvisor: listening on 0.0.0.0:%d\n", bound_port);
+    boot_marker("listening");
+    slog("listening on 0.0.0.0:%d", bound_port);
+
+    for (;;) {
+        struct sockaddr_in peer;
+        socklen_t peer_len = sizeof(peer);
+        int fd = accept(server, (struct sockaddr *)&peer, &peer_len);
+        if (fd < 0) {
+            if (errno == EINTR) continue;
+            slog("accept: %s", strerror(errno));
+            sleep(1);
+            continue;
+        }
+        (void)setsockopt(fd, SOL_SOCKET, 0x1022 /* SO_NOSIGPIPE */, &one, sizeof(one));
+        (void)client_thread((void *)(intptr_t)fd);
+        if (g_quit) break;
+    }
+
+    /* Free the port for the next redeploy, but never exit the host process. */
+    close(server);
+    slog("listener stopped");
+    boot_marker("stopped");
+    pad_disconnect();
+    restore_credentials();
+    park_forever();
+}

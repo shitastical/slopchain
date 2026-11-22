@@ -1,0 +1,77 @@
+# Using slopvisor from an AI agent
+
+The MCP tools are intentionally small and composable. Prefer one
+`ps4_sequence` over a dozen separate round trips when the steps are known.
+
+## First contact
+
+1. `ps4_info` — confirm the build and that `pad` and `shot` are present.
+2. `ps4_pad_status` — see whether a virtual pad already exists.
+3. `ps4_pad_connect` once. It attaches the pad and, by default, taps Cross to
+   answer the console's controller-assignment prompt. Do not connect again on
+   every step. If a game is already running, pass `assign: false`; the default
+   tap is a real Cross press.
+
+If `ps4_info` returns `Unreachable`, the console is off, GoldHEN has not started
+the payload, or `PS4_HOST` is wrong. Do not retry in a tight loop.
+
+## Input
+
+- Use `ps4_pad_tap` for menus and one-shot actions. `cross`, `circle`,
+  `options`, `up`/`down`/`left`/`right` are the common ones.
+- Use `ps4_pad_set` then `ps4_pad_run` to hold a direction or trigger. The
+  duration is capped at 60 seconds.
+- Always call `ps4_pad_neutral` before finishing a run that set a held state.
+- `ps4_pad_tap` blocks the service for the hold duration. Keep holds short
+  unless the game needs a long press.
+- The virtual pad is a real system controller. A stray Cross can select
+  something in the game. Check the screen before blind input.
+
+## Seeing the result
+
+`ps4_screenshot` returns an image content block. It triggers the system SHARE
+shortcut, waits for the file, and fetches it over FTP. If it errors:
+
+- `PAD_UNAVAILABLE`: deploy the 0.2 payload and check the log.
+- `no screenshot appeared`: run `ps4_pad_connect`, verify the console's SHARE
+  shortcut, and check that FTP is enabled on 2121.
+
+A screenshot is a fresh capture, not a cached frame. Do not call it in a tight
+poll loop; wait for the action to settle first.
+
+## Logs and files
+
+- `ps4_logs` is the service's ring buffer; it shows what slopvisor did.
+- `ps4_klog` is the kernel/system stream from GoldHEN (port 3232). Use it for
+  loader failures and crashes. It is a bounded one-shot read; do not poll it.
+- `ps4_list` and `ps4_download` use FTP. Download app logs/configs directly;
+  text comes back inline. Pass `save_to` for binaries.
+
+## Install and launch
+
+- `ps4_install` uploads and installs in one call. Pass `launch: true` to launch
+  the title returned by the installer, or a title id string for a title already
+  installed.
+- The upload is SHA-256 verified by the service. A mismatch is an error; do not
+  launch anyway.
+- `ps4_wait` is chunked by the host, but it still occupies the service for up
+  to 10 seconds at a time. Do not run it and then try to tap in parallel.
+- `ps4_kill` with no title or app id is an error by design.
+
+## Suggested port loop
+
+1. `ps4_info`, `ps4_pad_connect`.
+2. `ps4_sequence`: install + launch + a short wait + screenshot.
+3. Inspect the screenshot.
+4. Send only the inputs the screen calls for; screenshot again.
+5. On a crash, `ps4_logs` and `ps4_status`; relaunch.
+6. Finish with `ps4_kill` (or leave the game running if the user asked) and
+   `ps4_pad_disconnect`.
+
+## Safety
+
+- This server has no authentication. Never expose it to the internet.
+- Do not uninstall titles or overwrite console files unless the user asked.
+- `/data/acnh` is user data and is not part of slopvisor. Do not delete it.
+- Treat console paths as absolute (`/data/...`, `/user/data/...`), not host
+  paths. The host and console filesystems are different.

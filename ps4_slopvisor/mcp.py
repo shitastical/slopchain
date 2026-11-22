@@ -1,0 +1,500 @@
+#!/usr/bin/env python3
+"""Dependency-free MCP server for ps4-slopvisor.
+
+Run directly (``python3 ps4_slopvisor/mcp.py``) or through the installed
+``ps4-slopvisor mcp`` command. Protocol messages go to stdout; diagnostics go
+to stderr, because stdout is the JSON-RPC channel.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import sys
+import traceback
+from pathlib import Path
+from typing import Any
+
+try:
+    from .console import Console, button_mask
+    from .client import SlopvisorError
+except ImportError:  # direct script execution
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from ps4_slopvisor.console import Console, button_mask
+    from ps4_slopvisor.client import SlopvisorError
+
+SERVER_NAME = "ps4-slopvisor"
+SERVER_VERSION = "0.2.0"
+LATEST_PROTOCOL = "2024-11-05"
+
+
+def _schema(properties: dict, required: list[str] | None = None) -> dict:
+    return {"type": "object", "properties": properties,
+            "required": required or [], "additionalProperties": False}
+
+
+TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "ps4_info",
+        "description": "Ping the console service and report its build, uptime, PID and capabilities. Use this first.",
+        "inputSchema": _schema({}),
+    },
+    {
+        "name": "ps4_launch",
+        "description": "Launch an installed PS4 application by title id (for example CUSA12345).",
+        "inputSchema": _schema({
+            "title_id": {"type": "string", "description": "9-character title id"},
+            "threaded": {"type": "boolean", "default": False,
+                         "description": "Ask the service to launch without waiting for LNC to return"},
+        }, ["title_id"]),
+    },
+    {
+        "name": "ps4_kill",
+        "description": "Kill a running PS4 application by title id or app id.",
+        "inputSchema": _schema({
+            "title_id": {"type": "string"},
+            "app_id": {"type": "integer"},
+        }),
+    },
+    {
+        "name": "ps4_status",
+        "description": "Report whether a title is running, its app id and uptime.",
+        "inputSchema": _schema({"title_id": {"type": "string"}}, ["title_id"]),
+    },
+    {
+        "name": "ps4_wait",
+        "description": "Wait for a title to exit, crash, stall, or for the timeout. Bounded to 5 minutes.",
+        "inputSchema": _schema({
+            "title_id": {"type": "string"},
+            "timeout_seconds": {"type": "number", "default": 60, "minimum": 1, "maximum": 300},
+        }, ["title_id"]),
+    },
+    {
+        "name": "ps4_install",
+        "description": "Upload a .pkg over FTP and install it. Optionally launch the installed title and wait. One call for the whole install workflow.",
+        "inputSchema": _schema({
+            "local_path": {"type": "string", "description": "Path to the .pkg on this machine"},
+            "remote_path": {"type": "string", "description": "Console path; defaults to /data/pkg/<filename>"},
+            "launch": {"type": ["boolean", "string"],
+                       "description": "true to launch the installed title, or a title id string"},
+            "wait_seconds": {"type": "number", "default": 0, "minimum": 0, "maximum": 300},
+            "skip_upload": {"type": "boolean", "default": False,
+                            "description": "Skip upload when remote_path is already present"},
+        }, ["local_path"]),
+    },
+    {
+        "name": "ps4_uninstall",
+        "description": "Uninstall an installed title by title id.",
+        "inputSchema": _schema({"title_id": {"type": "string"}}, ["title_id"]),
+    },
+    {
+        "name": "ps4_upload",
+        "description": "Upload a local file to the console over the service connection and verify its SHA-256.",
+        "inputSchema": _schema({
+            "local_path": {"type": "string"},
+            "remote_path": {"type": "string", "description": "Absolute console path"},
+        }, ["local_path", "remote_path"]),
+    },
+    {
+        "name": "ps4_logs",
+        "description": "Read the slopvisor service's in-memory log, including launch, install, pad and screenshot events.",
+        "inputSchema": _schema({
+            "lines": {"type": "integer", "default": 100, "minimum": 1, "maximum": 256},
+        }),
+    },
+    {
+        "name": "ps4_klog",
+        "description": "Read the console kernel/system log from GoldHEN's klog stream (default port 3232). Use for boot and loader errors, crashes, and system messages. One bounded read; GoldHEN allows one klog reader at a time.",
+        "inputSchema": _schema({
+            "max_bytes": {"type": "integer", "default": 65536, "minimum": 1024,
+                          "maximum": 1048576},
+            "timeout_seconds": {"type": "number", "default": 2, "minimum": 0.2,
+                                "maximum": 10},
+        }),
+    },
+    {
+        "name": "ps4_list",
+        "description": "List a console directory over GoldHEN FTP. Use this to find app logs, configs, install files, or homebrew data.",
+        "inputSchema": _schema({
+            "remote_path": {"type": "string", "default": "/data"},
+            "limit": {"type": "integer", "default": 500, "minimum": 1, "maximum": 5000},
+        }),
+    },
+    {
+        "name": "ps4_download",
+        "description": "Download any readable console file over FTP. Text logs and configs are returned inline (up to 64 KiB); pass save_to for binary files. For app logs, point remote_path at the app's log file.",
+        "inputSchema": _schema({
+            "remote_path": {"type": "string", "description": "Absolute console path"},
+            "save_to": {"type": "string", "description": "Optional local file or directory"},
+            "max_bytes": {"type": "integer", "default": 1048576, "minimum": 1,
+                          "maximum": 16777216},
+        }, ["remote_path"]),
+    },
+    {
+        "name": "ps4_pad_connect",
+        "description": "Attach a Sony virtual DualShock 4. By default it also taps Cross to answer the console's 'Who's using this controller?' prompt; set assign=false if no prompt is expected.",
+        "inputSchema": _schema({
+            "user_id": {"type": "integer", "default": 1, "minimum": 0, "maximum": 15},
+            "assign": {"type": "boolean", "default": True},
+        }),
+    },
+    {
+        "name": "ps4_pad_disconnect",
+        "description": "Remove the virtual controller and free its device handle.",
+        "inputSchema": _schema({}),
+    },
+    {
+        "name": "ps4_pad_status",
+        "description": "Report the virtual controller's handle, user and current button mask.",
+        "inputSchema": _schema({}),
+    },
+    {
+        "name": "ps4_pad_tap",
+        "description": "Press a button or chord for a bounded time. Button names: cross, circle, square, triangle, up, down, left, right, l1, r1, l2, r2, l3, r3, options, share, ps, touchpad. Combine with '+' or use a hex mask.",
+        "inputSchema": _schema({
+            "buttons": {"type": "string", "default": "cross"},
+            "duration_ms": {"type": "integer", "default": 150, "minimum": 20, "maximum": 10000},
+        }, ["buttons"]),
+    },
+    {
+        "name": "ps4_pad_set",
+        "description": "Set the persistent virtual pad state. Use ps4_pad_run to keep sending it while the stick or button is held.",
+        "inputSchema": _schema({
+            "buttons": {"type": "string", "default": "none"},
+            "left_stick_x": {"type": "integer", "default": 128, "minimum": 0, "maximum": 255},
+            "left_stick_y": {"type": "integer", "default": 128, "minimum": 0, "maximum": 255},
+            "right_stick_x": {"type": "integer", "default": 128, "minimum": 0, "maximum": 255},
+            "right_stick_y": {"type": "integer", "default": 128, "minimum": 0, "maximum": 255},
+            "l2": {"type": "integer", "default": 0, "minimum": 0, "maximum": 255},
+            "r2": {"type": "integer", "default": 0, "minimum": 0, "maximum": 255},
+        }),
+    },
+    {
+        "name": "ps4_pad_run",
+        "description": "Keep the current pad state (or a supplied state) active for a duration, sending at about 60 Hz. Use this to hold a direction or trigger in a game.",
+        "inputSchema": _schema({
+            "duration_ms": {"type": "integer", "minimum": 20, "maximum": 60000},
+            "buttons": {"type": "string"},
+            "left_stick_x": {"type": "integer", "minimum": 0, "maximum": 255},
+            "left_stick_y": {"type": "integer", "minimum": 0, "maximum": 255},
+            "right_stick_x": {"type": "integer", "minimum": 0, "maximum": 255},
+            "right_stick_y": {"type": "integer", "minimum": 0, "maximum": 255},
+            "l2": {"type": "integer", "minimum": 0, "maximum": 255},
+            "r2": {"type": "integer", "minimum": 0, "maximum": 255},
+        }, ["duration_ms"]),
+    },
+    {
+        "name": "ps4_pad_neutral",
+        "description": "Release every button and center both sticks.",
+        "inputSchema": _schema({}),
+    },
+    {
+        "name": "ps4_screenshot",
+        "description": "Take a screenshot with the system SHARE shortcut and return it as an image. Saves to save_to if supplied. The virtual pad is attached automatically.",
+        "inputSchema": _schema({
+            "save_to": {"type": "string", "description": "Optional local PNG path or directory"},
+        }),
+    },
+    {
+        "name": "ps4_sequence",
+        "description": "Run up to 50 tool calls in one MCP round trip. Steps are {tool, arguments, stop_on_error}. Use this for fast launch/input/screenshot chains; nested sequences are rejected.",
+        "inputSchema": _schema({
+            "steps": {
+                "type": "array", "minItems": 1, "maxItems": 50,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "tool": {"type": "string"},
+                        "arguments": {"type": "object"},
+                        "stop_on_error": {"type": "boolean", "default": True},
+                    },
+                    "required": ["tool"],
+                    "additionalProperties": False,
+                },
+            },
+        }, ["steps"]),
+    },
+]
+
+
+def _text(payload: Any, is_error: bool = False) -> dict:
+    text = payload if isinstance(payload, str) else json.dumps(payload, indent=2, sort_keys=True)
+    return {"content": [{"type": "text", "text": text}], "isError": is_error}
+
+
+def _shot_result(shot) -> dict:
+    meta = {"path": shot.path, "bytes": len(shot.data), "mime": shot.mime}
+    return {"content": [
+        {"type": "text", "text": json.dumps(meta, sort_keys=True)},
+        {"type": "image", "data": base64.b64encode(shot.data).decode("ascii"),
+         "mimeType": shot.mime},
+    ], "isError": False}
+
+
+def _state_args(args: dict) -> dict:
+    allowed = ("buttons", "left_stick_x", "left_stick_y", "right_stick_x",
+               "right_stick_y", "l2", "r2")
+    return {key: args[key] for key in allowed if key in args}
+
+
+TOOL_NAMES = {tool["name"] for tool in TOOLS}
+
+
+def execute_tool(console: Console, name: str, arguments: dict | None = None) -> dict:
+    """Execute one tool and always return an MCP content result, never an exception."""
+    args = arguments or {}
+    if not isinstance(args, dict):
+        return _text("arguments must be an object", True)
+    if name not in TOOL_NAMES:
+        return _text(f"unknown tool: {name}", True)
+    try:
+        if name == "ps4_info":
+            return _text(console.info())
+        if name == "ps4_launch":
+            app_id = console.launch(str(args["title_id"]), bool(args.get("threaded", False)))
+            return _text({"title_id": args["title_id"], "app_id": app_id, "running": True})
+        if name == "ps4_kill":
+            app_id = args.get("app_id")
+            title = args.get("title_id")
+            if app_id is None and not title:
+                raise SlopvisorError("ps4_kill needs title_id or app_id")
+            return _text(console.kill(title, int(app_id) if app_id is not None else None))
+        if name == "ps4_status":
+            return _text(console.status(str(args["title_id"])))
+        if name == "ps4_wait":
+            return _text(console.wait(str(args["title_id"]),
+                                      float(args.get("timeout_seconds", 60))))
+        if name == "ps4_install":
+            local = Path(str(args["local_path"])).expanduser()
+            launch_arg = args.get("launch")
+            if launch_arg is False:
+                launch_arg = None
+            result = console.install(
+                local, args.get("remote_path"), launch_arg,
+                float(args.get("wait_seconds", 0)), bool(args.get("skip_upload", False)))
+            return _text(result)
+        if name == "ps4_uninstall":
+            return _text(console.uninstall(str(args["title_id"])))
+        if name == "ps4_upload":
+            return _text(console.upload(str(args["local_path"]), str(args["remote_path"])))
+        if name == "ps4_logs":
+            return _text(console.logs(int(args.get("lines", 100))))
+        if name == "ps4_klog":
+            return _text(console.klog(int(args.get("max_bytes", 65536)),
+                                      float(args.get("timeout_seconds", 2))))
+        if name == "ps4_list":
+            return _text(console.listdir(str(args.get("remote_path", "/data")),
+                                         int(args.get("limit", 500))))
+        if name == "ps4_download":
+            return _text(console.download(
+                str(args["remote_path"]), args.get("save_to"),
+                int(args.get("max_bytes", 1024 * 1024))))
+        if name == "ps4_pad_connect":
+            return _text(console.pad_connect(int(args.get("user_id", 1)),
+                                             bool(args.get("assign", True))))
+        if name == "ps4_pad_disconnect":
+            return _text(console.pad_disconnect())
+        if name == "ps4_pad_status":
+            return _text(console.pad_status())
+        if name == "ps4_pad_tap":
+            return _text(console.pad_tap(args.get("buttons", "cross"),
+                                         int(args.get("duration_ms", 150))))
+        if name == "ps4_pad_set":
+            return _text(console.pad_set(**{
+                key: args[key] for key in (
+                    "buttons", "left_stick_x", "left_stick_y", "right_stick_x",
+                    "right_stick_y", "l2", "r2") if key in args}))
+        if name == "ps4_pad_run":
+            if any(key in args for key in ("buttons", "left_stick_x", "left_stick_y",
+                                           "right_stick_x", "right_stick_y", "l2", "r2")):
+                state = console.pad_set(**{
+                    key: args[key] for key in (
+                        "buttons", "left_stick_x", "left_stick_y", "right_stick_x",
+                        "right_stick_y", "l2", "r2") if key in args})
+            else:
+                state = {}
+            duration = int(args["duration_ms"])
+            console.pad_run(duration)
+            return _text({**state, "duration_ms": duration})
+        if name == "ps4_pad_neutral":
+            return _text(console.pad_neutral())
+        if name == "ps4_screenshot":
+            save_to = args.get("save_to") or os.environ.get("PS4_SCREENSHOT_SAVE_DIR")
+            save_dir = None
+            if save_to:
+                candidate = Path(str(save_to)).expanduser()
+                if candidate.is_dir():
+                    save_dir = candidate
+                else:
+                    save_to = str(candidate)
+            shot = console.screenshot(None if save_dir else save_to)
+            if save_dir:
+                target = save_dir / Path(shot.path).name
+                shot.save(target)
+                result = _shot_result(shot)
+                result["content"][0]["text"] = json.dumps(
+                    {"path": shot.path, "bytes": len(shot.data), "mime": shot.mime,
+                     "saved_to": str(target.resolve())}, sort_keys=True)
+                return result
+            return _shot_result(shot)
+        if name == "ps4_sequence":
+            return _run_sequence(console, args)
+        raise SlopvisorError(f"tool is listed but has no handler: {name}")
+    except Exception as exc:  # a tool error must never kill the MCP loop
+        if os.environ.get("SLOPVISOR_MCP_DEBUG"):
+            traceback.print_exc(file=sys.stderr)
+        return _text(f"{type(exc).__name__}: {exc}", True)
+
+
+def _run_sequence(console: Console, args: dict) -> dict:
+    steps = args.get("steps")
+    if not isinstance(steps, list) or not steps:
+        raise SlopvisorError("steps must be a non-empty array")
+    if len(steps) > 50:
+        raise SlopvisorError("a sequence may contain at most 50 steps")
+    summary = []
+    images = []
+    for index, step in enumerate(steps):
+        if not isinstance(step, dict):
+            raise SlopvisorError(f"step {index} is not an object")
+        tool = str(step.get("tool", ""))
+        if tool == "ps4_sequence":
+            raise SlopvisorError("nested ps4_sequence is not allowed")
+        result = execute_tool(console, tool, step.get("arguments") or {})
+        text = next((item["text"] for item in result.get("content", [])
+                     if item.get("type") == "text"), "")
+        summary.append({"index": index, "tool": tool, "isError": bool(result.get("isError")),
+                        "text": text[:1000]})
+        images.extend(item for item in result.get("content", [])
+                      if item.get("type") == "image")
+        if result.get("isError") and step.get("stop_on_error", True):
+            summary.append({"stopped": True, "index": index})
+            break
+    return {"content": [{"type": "text",
+                         "text": json.dumps({"steps": summary}, indent=2, sort_keys=True)}]
+            + images,
+            "isError": any(step["isError"] for step in summary if "isError" in step)}
+
+
+_CONSOLE: Console | None = None
+
+
+def get_console() -> Console:
+    global _CONSOLE
+    if _CONSOLE is None:
+        _CONSOLE = Console.from_env()
+    return _CONSOLE
+
+
+def handle_message(message: Any) -> dict | None:
+    if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+        return {"jsonrpc": "2.0", "id": None,
+                "error": {"code": -32600, "message": "invalid JSON-RPC request"}}
+    method = message.get("method")
+    request_id = message.get("id")
+    params = message.get("params") or {}
+
+    if request_id is None:
+        return None  # notification, including notifications/initialized
+
+    def ok(result: Any) -> dict:
+        return {"jsonrpc": "2.0", "id": request_id, "result": result}
+
+    def err(code: int, text: str) -> dict:
+        return {"jsonrpc": "2.0", "id": request_id,
+                "error": {"code": code, "message": text}}
+
+    if method == "initialize":
+        requested = params.get("protocolVersion") if isinstance(params, dict) else None
+        return ok({
+            "protocolVersion": requested or LATEST_PROTOCOL,
+            "capabilities": {"tools": {"listChanged": False},
+                             "resources": {"subscribe": False, "listChanged": False}},
+            "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
+            "instructions": "Control a PS4 on the local network. Start with ps4_info. "
+                            "Use ps4_logs for the service log, ps4_klog for the kernel/system "
+                            "log, and ps4_download for app log files. Use ps4_sequence for "
+                            "fast chains. Screenshots are returned as images.",
+        })
+    if method == "ping":
+        return ok({})
+    if method == "tools/list":
+        return ok({"tools": TOOLS})
+    if method == "tools/call":
+        if not isinstance(params, dict):
+            return err(-32602, "params must be an object")
+        name = params.get("name")
+        if name not in TOOL_NAMES:
+            return err(-32602, f"unknown tool: {name}")
+        try:
+            console = get_console()
+        except Exception as exc:
+            return ok(_text(f"{type(exc).__name__}: {exc}", True))
+        return ok(execute_tool(console, str(name), params.get("arguments") or {}))
+    if method == "resources/list":
+        return ok({"resources": [{
+            "uri": "ps4://screen",
+            "name": "Current PS4 screen",
+            "description": "Takes a fresh screenshot via the system shortcut",
+            "mimeType": "image/png",
+        }]})
+    if method == "resources/read":
+        uri = params.get("uri") if isinstance(params, dict) else None
+        if uri != "ps4://screen":
+            return err(-32602, f"unknown resource: {uri}")
+        try:
+            shot = get_console().screenshot()
+        except Exception as exc:
+            return err(-32603, f"{type(exc).__name__}: {exc}")
+        return ok({"contents": [{
+            "uri": "ps4://screen",
+            "mimeType": shot.mime,
+            "blob": base64.b64encode(shot.data).decode("ascii"),
+        }]})
+    return err(-32601, f"method not found: {method}")
+
+
+def serve(stdin=None, stdout=None) -> None:
+    stdin = stdin or sys.stdin
+    stdout = stdout or sys.stdout
+    for line in stdin:
+        if not line.strip():
+            continue
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError as exc:
+            response = {"jsonrpc": "2.0", "id": None,
+                        "error": {"code": -32700, "message": f"parse error: {exc}"}}
+            stdout.write(json.dumps(response) + "\n")
+            stdout.flush()
+            continue
+        if isinstance(message, list):
+            responses = [result for result in (handle_message(item) for item in message)
+                         if result is not None]
+            if responses:
+                stdout.write(json.dumps(responses) + "\n")
+                stdout.flush()
+            continue
+        response = handle_message(message)
+        if response is not None:
+            stdout.write(json.dumps(response) + "\n")
+            stdout.flush()
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+    if os.environ.get("SLOPVISOR_MCP_DEBUG"):
+        print(f"{SERVER_NAME} {SERVER_VERSION} ready on stdio", file=sys.stderr)
+    try:
+        serve()
+    except BrokenPipeError:
+        return 0
+    except KeyboardInterrupt:
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
