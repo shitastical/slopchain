@@ -357,6 +357,48 @@ class ConsoleFTP:
         finally:
             ftp.close()
 
+    def delete_file(self, path: str) -> None:
+        ftp = self._connect()
+        try:
+            try:
+                ftp.delete(path)
+            except ftplib.error_perm as exc:
+                if str(exc).startswith("550"):
+                    raise MissingFile(path) from exc
+                raise ProtocolError(f"FTP DELE {path}: {exc}") from exc
+            except ftplib.Error as exc:
+                raise ProtocolError(f"FTP DELE {path}: {exc}") from exc
+        finally:
+            ftp.close()
+
+    def rmdir(self, path: str) -> None:
+        ftp = self._connect()
+        try:
+            try:
+                ftp.rmd(path)
+            except ftplib.error_perm as exc:
+                if str(exc).startswith("550"):
+                    raise MissingFile(path) from exc
+                raise ProtocolError(f"FTP RMD {path}: {exc}") from exc
+            except ftplib.Error as exc:
+                raise ProtocolError(f"FTP RMD {path}: {exc}") from exc
+        finally:
+            ftp.close()
+
+    def rename(self, source: str, destination: str) -> None:
+        ftp = self._connect()
+        try:
+            try:
+                ftp.rename(source, destination)
+            except ftplib.error_perm as exc:
+                if str(exc).startswith("550"):
+                    raise MissingFile(source) from exc
+                raise ProtocolError(f"FTP RNFR {source}: {exc}") from exc
+            except ftplib.Error as exc:
+                raise ProtocolError(f"FTP RNFR {source}: {exc}") from exc
+        finally:
+            ftp.close()
+
     def ensure_dir(self, path: str) -> None:
         """Create path (and missing parents) and verify it is a directory."""
         ftp = self._connect()

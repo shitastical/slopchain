@@ -132,6 +132,37 @@ TOOLS: list[dict[str, Any]] = [
         }, ["remote_path"]),
     },
     {
+        "name": "ps4_mkdir",
+        "description": "Create a console directory and any missing parents over FTP. Absolute paths only; /data/acnh is protected.",
+        "inputSchema": _schema({
+            "remote_path": {"type": "string", "description": "Absolute console directory"},
+        }, ["remote_path"]),
+    },
+    {
+        "name": "ps4_move",
+        "description": "Rename or move a console file/directory over FTP. Absolute paths only; /data/acnh is protected.",
+        "inputSchema": _schema({
+            "source": {"type": "string"},
+            "destination": {"type": "string"},
+        }, ["source", "destination"]),
+    },
+    {
+        "name": "ps4_rmdir",
+        "description": "Remove one empty console directory over FTP. Absolute path only, /data/acnh is protected, and confirm must be true.",
+        "inputSchema": _schema({
+            "remote_path": {"type": "string"},
+            "confirm": {"type": "boolean", "description": "Must be true; the call is rejected otherwise"},
+        }, ["remote_path", "confirm"]),
+    },
+    {
+        "name": "ps4_delete",
+        "description": "Delete one file (not a directory) over FTP. Absolute path only, /data/acnh is protected, and confirm must be true. Use ps4_list first.",
+        "inputSchema": _schema({
+            "remote_path": {"type": "string"},
+            "confirm": {"type": "boolean", "description": "Must be true; the call is rejected otherwise"},
+        }, ["remote_path", "confirm"]),
+    },
+    {
         "name": "ps4_pad_connect",
         "description": "Attach a Sony virtual DualShock 4. By default it also taps Cross to answer the console's 'Who's using this controller?' prompt; set assign=false if no prompt is expected.",
         "inputSchema": _schema({
@@ -290,6 +321,18 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
             return _text(console.download(
                 str(args["remote_path"]), args.get("save_to"),
                 int(args.get("max_bytes", 1024 * 1024))))
+        if name == "ps4_mkdir":
+            return _text(console.mkdir(str(args["remote_path"])))
+        if name == "ps4_move":
+            return _text(console.move(str(args["source"]), str(args["destination"])))
+        if name == "ps4_rmdir":
+            if args.get("confirm") is not True:
+                raise SlopvisorError("ps4_rmdir requires confirm=true")
+            return _text(console.rmdir(str(args["remote_path"])))
+        if name == "ps4_delete":
+            if args.get("confirm") is not True:
+                raise SlopvisorError("ps4_delete requires confirm=true")
+            return _text(console.delete(str(args["remote_path"])))
         if name == "ps4_pad_connect":
             return _text(console.pad_connect(int(args.get("user_id", 1)),
                                              bool(args.get("assign", True))))
@@ -414,8 +457,10 @@ def handle_message(message: Any) -> dict | None:
             "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
             "instructions": "Control a PS4 on the local network. Start with ps4_info. "
                             "Use ps4_logs for the service log, ps4_klog for the kernel/system "
-                            "log, and ps4_download for app log files. Use ps4_sequence for "
-                            "fast chains. Screenshots are returned as images.",
+                            "log, and ps4_download for app log files. File mutations "
+                            "(ps4_mkdir, ps4_move, ps4_delete, ps4_rmdir) are for the console's FTP "
+                            "filesystem; /data/acnh is protected. Use ps4_sequence for fast "
+                            "chains. Screenshots are returned as images.",
         })
     if method == "ping":
         return ok({})

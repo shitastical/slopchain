@@ -36,6 +36,7 @@ class TestKlog(unittest.TestCase):
 class StubFTP:
     def __init__(self, data=b"hello\n"):
         self.data = data
+        self.calls = []
 
     def listdir(self, directory):
         return [RemoteFile(directory + "/b.log", "b.log", 6, 1),
@@ -45,6 +46,18 @@ class StubFTP:
         if max_bytes is not None and len(self.data) > max_bytes:
             raise SlopvisorError("file too large")
         return self.data
+
+    def ensure_dir(self, path):
+        self.calls.append(("mkdir", path))
+
+    def delete_file(self, path):
+        self.calls.append(("delete", path))
+
+    def rename(self, source, destination):
+        self.calls.append(("rename", source, destination))
+
+    def rmdir(self, path):
+        self.calls.append(("rmdir", path))
 
 
 class TestConsoleFiles(unittest.TestCase):
@@ -66,6 +79,27 @@ class TestConsoleFiles(unittest.TestCase):
         console = self.console(StubFTP(b"\x00\x01"))
         with self.assertRaises(SlopvisorError):
             console.download("/data/logs/app.bin")
+
+    def test_file_mutations(self):
+        ftp = StubFTP()
+        console = self.console(ftp)
+        console.mkdir("/data/pkg/new")
+        console.move("/data/pkg/a.pkg", "/data/pkg/b.pkg")
+        console.delete("/data/pkg/b.pkg")
+        console.rmdir("/data/pkg/new")
+        self.assertEqual(ftp.calls, [("mkdir", "/data/pkg/new"),
+                                     ("rename", "/data/pkg/a.pkg", "/data/pkg/b.pkg"),
+                                     ("delete", "/data/pkg/b.pkg"),
+                                     ("rmdir", "/data/pkg/new")])
+
+    def test_protected_acnh_paths_are_rejected(self):
+        console = self.console(StubFTP())
+        for path in ("/data/acnh/save.dat", "/user/data/acnh/save.dat",
+                     "/data/acnh/../acnh/save.dat"):
+            with self.assertRaises(SlopvisorError):
+                console.download(path)
+        with self.assertRaises(SlopvisorError):
+            console.upload("/tmp/x", "/data/acnh/x")
 
 
 if __name__ == "__main__":

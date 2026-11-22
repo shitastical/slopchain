@@ -46,6 +46,9 @@ poll loop; wait for the action to settle first.
   loader failures and crashes. It is a bounded one-shot read; do not poll it.
 - `ps4_list` and `ps4_download` use FTP. Download app logs/configs directly;
   text comes back inline. Pass `save_to` for binaries.
+- `ps4_mkdir`, `ps4_move`, `ps4_delete` and `ps4_rmdir` manage build staging.
+  Destructive calls need `confirm: true`; delete is file-only and rmdir is
+  empty-directory-only. The shared path guard denies `/data/acnh`.
 
 ## Install and launch
 

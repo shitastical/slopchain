@@ -44,6 +44,22 @@ BUTTON_ALIASES = {
 }
 
 
+PROTECTED_PATHS = ("/data/acnh", "/user/data/acnh")
+
+
+def checked_remote(path: str) -> str:
+    """Normalize an absolute console path and reject the protected ACNH tree."""
+    text = str(PurePosixPath(str(path)))
+    if not text.startswith("/"):
+        raise SlopvisorError(f"console path must be absolute: {path}")
+    text = "/" + text.lstrip("/")
+    lowered = text.lower()
+    for prefix in PROTECTED_PATHS:
+        if lowered == prefix or lowered.startswith(prefix + "/"):
+            raise SlopvisorError(f"refusing protected console path: {path}")
+    return text
+
+
 def button_mask(value: str | int | None) -> int:
     if value is None or value == "":
         return 0
@@ -172,6 +188,7 @@ class Console:
                 "text": text}
 
     def listdir(self, remote: str = "/data", limit: int = 500) -> dict:
+        remote = checked_remote(remote)
         entries = sorted(self._ftp.listdir(remote), key=lambda entry: entry.name.lower())
         shown = entries[:max(1, limit)]
         return {"remote": remote, "count": len(entries), "truncated": len(entries) > len(shown),
@@ -180,6 +197,7 @@ class Console:
 
     def download(self, remote: str, save_to: str | Path | None = None,
                  max_bytes: int = 1024 * 1024) -> dict:
+        remote = checked_remote(remote)
         data = self._ftp.download(remote, max_bytes=max_bytes)
         result: dict = {"remote": remote, "bytes": len(data),
                         "sha256": hashlib.sha256(data).hexdigest()}
@@ -208,11 +226,32 @@ class Console:
             result["truncated"] = len(text) > 65536
         return result
 
+    def mkdir(self, remote: str) -> dict:
+        remote = checked_remote(remote)
+        self._ftp.ensure_dir(remote)
+        return {"remote": remote, "created": True}
+
+    def delete(self, remote: str) -> dict:
+        remote = checked_remote(remote)
+        self._ftp.delete_file(remote)
+        return {"remote": remote, "deleted": True}
+
+    def rmdir(self, remote: str) -> dict:
+        remote = checked_remote(remote)
+        self._ftp.rmdir(remote)
+        return {"remote": remote, "removed": True}
+
+    def move(self, source: str, destination: str) -> dict:
+        source = checked_remote(source)
+        destination = checked_remote(destination)
+        self._ftp.rename(source, destination)
+        return {"source": source, "destination": destination, "moved": True}
+
     def upload(self, local: str | Path, remote: str | None = None) -> dict:
         path = Path(local).expanduser()
+        remote = checked_remote(remote or str(PurePosixPath("/data/pkg") / path.name))
         if not path.is_file():
             raise SlopvisorError(f"local file not found: {path}")
-        remote = remote or str(PurePosixPath("/data/pkg") / path.name)
         started = time.monotonic()
         digest = self.client.put(remote, path, timeout=self.config.transfer_timeout)
         return {"remote": remote, "bytes": path.stat().st_size, "sha256": digest,
@@ -222,7 +261,7 @@ class Console:
                 launch: str | bool | None = None, wait_seconds: float = 0,
                 skip_upload: bool = False) -> dict:
         path = Path(local).expanduser()
-        remote = remote or str(PurePosixPath("/data/pkg") / path.name)
+        remote = checked_remote(remote or str(PurePosixPath("/data/pkg") / path.name))
         result: dict = {"package": str(path), "remote": remote}
         if not skip_upload:
             result["upload"] = self.upload(path, remote)

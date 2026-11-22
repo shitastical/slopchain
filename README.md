@@ -148,6 +148,10 @@ Then use `"command": "ps4-slopvisor", "args": ["mcp"]` in the MCP config.
 | `ps4_klog` | Read the kernel/system log via GoldHEN klog |
 | `ps4_list` | List any console directory over FTP |
 | `ps4_download` | Download any readable console file; text inline |
+| `ps4_mkdir` | Create a directory, including missing parents |
+| `ps4_move` | Rename or move a file/directory |
+| `ps4_delete` | Delete one file; requires `confirm: true` |
+| `ps4_rmdir` | Remove one empty directory; requires `confirm: true` |
 | `ps4_pad_connect` | Attach and assign the virtual DualShock 4 |
 | `ps4_pad_disconnect` | Remove it |
 | `ps4_pad_status` | Handle, user and current mask |
@@ -183,6 +187,10 @@ Example sequence:
   bounded one-shot read for boot failures, loader errors and crashes.
 - `ps4_list` and `ps4_download` use FTP. Point `ps4_download` at an app's log or
   config file to read it inline; pass `save_to` for binaries.
+- `ps4_mkdir`, `ps4_move`, `ps4_delete` and `ps4_rmdir` use FTP for build
+  staging and cleanup. Paths are absolute, destructive calls require
+  `confirm: true`, and every file tool rejects `/data/acnh` and
+  `/user/data/acnh` so a stray agent command cannot touch that tree.
 
 ## Stability
 
@@ -208,6 +216,10 @@ The console side is deliberately conservative:
 - **Host-side errors are contained.** Every MCP tool catches its own exception;
   a bad path, unreachable console, or missing FTP returns `isError` instead of
   terminating the server.
+- **Destructive tools are explicit.** Delete is file-only and rmdir is
+  empty-directory-only; both need `confirm: true`. The ACNH tree is denied in
+  the shared path guard used by upload, install, list, download, mkdir, move,
+  delete and rmdir.
 
 No software can guarantee that an arbitrary homebrew title will not crash the
 console; that is outside this layer's control. The goal here is that slopvisor
