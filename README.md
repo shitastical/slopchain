@@ -228,8 +228,10 @@ itself does not add a new freeze path.
 ## Limitations
 
 - Input and screenshots were added against firmware 10.01 and are **not yet
-  hardware-verified on this console**. The new payload has not been deployed;
-  the live 9103 service is still 0.1.0 and remains untouched.
+  hardware-verified on this console**. The 0.2 payload is installed at
+  `/data/payloads/slopvisor.elf` with AutoRun migrated to it, but the live 9103
+  process remains 0.1.0 until the next reboot. The old 0.1.0 ELF and
+  `/data/GoldHEN/payloads.ini.bak-ps4-slopvisor` are retained for rollback.
 - Screenshot capture depends on the console's SHARE shortcut. If a game or
   system setting changes it, `SHOT` will not produce a file. The host returns a
   clear error rather than hanging.
