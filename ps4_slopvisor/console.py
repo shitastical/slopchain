@@ -12,6 +12,7 @@ from typing import Callable
 from .client import (ConsoleFTP, KlogClient, NoReply, ProtocolError, RemoteFile,
                      ScreenshotError, ServerError, ServiceClient, SlopvisorError,
                      Unreachable)
+from .discovery import discover_console
 
 BUTTONS = {
     "l3": 0x00000002,
@@ -110,6 +111,7 @@ class Config:
     payload_dir: str = "/data/payloads"
     klog_port: int = 3232
     klog_timeout: float = 2.0
+    auto_host: bool = False
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Config":
@@ -117,10 +119,19 @@ class Config:
         host = env.get("PS4_HOST", "").strip()
         if not host:
             raise SlopvisorError(
-                "PS4_HOST is not set. Add it to the MCP server environment, for example "
-                '"PS4_HOST": "192.168.0.3".')
+                "PS4_HOST is not set. Set it to 'auto' to discover the console on the "
+                'local subnet, or to a fixed address such as "192.168.0.4".')
+        auto = host.lower() in ("auto", "discover")
+        if auto:
+            found = discover_console()
+            if found is None:
+                raise SlopvisorError(
+                    "PS4_HOST=auto found no console on the local /24. Check that the "
+                    "console is on the same network, or set PS4_HOST to its address.")
+            host = found.host
         return cls(
             host=host,
+            auto_host=auto,
             port=int(env.get("SLOPVISOR_PORT") or env.get("PS4_PORT") or 9103),
             ftp_port=int(env.get("PS4_FTP_PORT") or 2121),
             ftp_user=env.get("PS4_FTP_USER") or "anonymous",
@@ -153,6 +164,7 @@ class Console:
     client: ServiceClient | None = None
     ftp_factory: Callable[..., ConsoleFTP] = ConsoleFTP
     _ftp: ConsoleFTP | None = field(default=None, init=False, repr=False)
+    _last_discovery: float = field(default=0.0, init=False, repr=False)
 
     def __post_init__(self) -> None:
         if self.client is None:
@@ -161,10 +173,29 @@ class Console:
         if self._ftp is None:
             self._ftp = self.ftp_factory(self.config.host, self.config.ftp_port,
                                          self.config.ftp_user, self.config.ftp_password)
+        self._last_discovery = time.monotonic()
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Console":
         return cls(Config.from_env(env))
+
+    def refresh_host(self, interval: float = 60.0) -> bool:
+        """Re-scan when PS4_HOST=auto, and rebuild clients if the address moved."""
+        if not self.config.auto_host:
+            return False
+        now = time.monotonic()
+        if now - self._last_discovery < interval:
+            return False
+        self._last_discovery = now
+        found = discover_console(use_cache=False)
+        if found is None or found.host == self.config.host:
+            return False
+        self.config.host = found.host
+        self.client = ServiceClient(self.config.host, self.config.port,
+                                    self.config.timeout)
+        self._ftp = self.ftp_factory(self.config.host, self.config.ftp_port,
+                                     self.config.ftp_user, self.config.ftp_password)
+        return True
 
     # -- basics -------------------------------------------------------------------------
     def info(self) -> dict:

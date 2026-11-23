@@ -11,6 +11,7 @@ from pathlib import Path
 from . import __version__
 from .client import SlopvisorError
 from .console import Console, button_mask
+from .discovery import discover_console
 
 
 def _print(value, pretty: bool) -> None:
@@ -70,6 +71,16 @@ def cmd_doctor(args) -> int:
             print(f"[{'ok' if check['ok'] else '!!'}] {check['check']}: {check['detail']}")
         print("\nSet PS4_HOST to the console address and run `ps4-slopvisor doctor` again.")
     return code
+
+
+def cmd_discover(args) -> int:
+    found = discover_console(use_cache=False)
+    if found is None:
+        _print({"found": False}, args.pretty)
+        return 1
+    _print({"found": True, "host": found.host, "ping": found.ping,
+            "ftp": found.ftp, "klog": found.klog}, args.pretty)
+    return 0
 
 
 def cmd_mcp(args) -> int:
@@ -193,6 +204,8 @@ def build_parser() -> argparse.ArgumentParser:
     doctor.add_argument("--json", action="store_true")
     doctor.set_defaults(func=cmd_doctor)
 
+    sub.add_parser("discover", help="scan the local /24 for the console").set_defaults(
+        func=cmd_discover)
     sub.add_parser("mcp", help="serve MCP over stdio").set_defaults(func=cmd_mcp)
     sub.add_parser("info", help="ping and capabilities").set_defaults(func=cmd_info)
 

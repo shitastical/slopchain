@@ -25,7 +25,7 @@ except ImportError:  # direct script execution
     from ps4_slopvisor.client import SlopvisorError
 
 SERVER_NAME = "ps4-slopvisor"
-SERVER_VERSION = "0.2.0"
+SERVER_VERSION = "0.2.1"
 LATEST_PROTOCOL = "2024-11-05"
 
 
@@ -427,6 +427,11 @@ def get_console() -> Console:
     global _CONSOLE
     if _CONSOLE is None:
         _CONSOLE = Console.from_env()
+    else:
+        try:
+            _CONSOLE.refresh_host()
+        except Exception:
+            pass
     return _CONSOLE
 
 

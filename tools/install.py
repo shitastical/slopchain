@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from ps4_slopvisor.client import ConsoleFTP, ProtocolError, SlopvisorError  # noqa: E402
+from ps4_slopvisor.discovery import discover_console  # noqa: E402
 
 PAYLOAD_NAME = "slopvisor.elf"
 PAYLOAD_DIR = "/data/payloads"
@@ -130,7 +131,8 @@ def add_autorun_line(text: str, target: str = AUTORUN_PATH) -> tuple[str, bool]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--host", required=True, help="console IP address")
+    parser.add_argument("--host", required=True,
+                        help="console IP address, or 'auto' to scan the local /24")
     parser.add_argument("--ftp-port", type=int, default=2121)
     parser.add_argument("--ftp-user", default="anonymous")
     parser.add_argument("--ftp-password", default="")
@@ -143,6 +145,16 @@ def main(argv: list[str] | None = None) -> int:
                         help="check files and print the plan without writing")
     args = parser.parse_args(argv)
 
+    host = args.host.strip()
+    if host.lower() in ("auto", "discover"):
+        found = discover_console()
+        if found is None:
+            print("error: no PS4 found on the local /24; pass --host <address>",
+                  file=sys.stderr)
+            return 1
+        host = found.host
+        print(f"discovered console at {host}")
+
     payload = Path(args.payload).expanduser()
     if not payload.is_file():
         print(f"error: payload not found: {payload}", file=sys.stderr)
@@ -153,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {payload} is unexpectedly large for a flat payload", file=sys.stderr)
         return 1
 
-    ftp = ConsoleFTP(args.host, args.ftp_port, args.ftp_user, args.ftp_password)
+    ftp = ConsoleFTP(host, args.ftp_port, args.ftp_user, args.ftp_password)
     text = None
     target = AUTORUN_PATH
     existing: list[str] = []
@@ -232,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     print("\nDone. Reboot the PS4 (or run the payload once from GoldHEN's payload menu).")
-    print(f"Then on this machine: PS4_HOST={args.host} ps4-slopvisor doctor")
+    print(f"Then on this machine: PS4_HOST={host} ps4-slopvisor doctor")
     return 0
 
 

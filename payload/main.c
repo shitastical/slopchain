@@ -69,7 +69,7 @@
 #define DATA_DIR SLOPVISOR_DATA
 #define LOG_PATH DATA_DIR "/service.log"
 #define HEARTBEAT_PATH DATA_DIR "/heartbeat"
-#define BUILD "slopvisor-0.2.0"
+#define BUILD "slopvisor-0.2.1"
 #define LOG_LINES 256
 #define LOG_CHARS 448
 #define IO_CHUNK 65536
@@ -77,6 +77,7 @@
 
 static uint64_t g_start_ms;
 static volatile int g_quit;
+static volatile int g_main_started;
 static int g_log_fd = -1;
 static char g_log[LOG_LINES][LOG_CHARS];
 static int g_log_head, g_log_count;
@@ -145,6 +146,7 @@ static void restore_credentials(void) {
 }
 
 static int raise_credentials(void) {
+    if (g_creds_saved) return 0;
     if (__kernel_init() != 0) {
         boot_marker("kernel-init-failed");
         return -1;
@@ -1367,8 +1369,8 @@ static uint64_t g_pad_log_next;
 
 static int pad_load(void) {
     if (g_pad_loaded) return 0;
-    /* Credentials are needed for VDA, but not for PING/install/launch. Raise
-     * them here, on first pad use, and restore them when the pad goes away. */
+    /* The service raises credentials at startup. This is idempotent and keeps
+     * the listener alive after a pad failure or disconnect. */
     if (raise_credentials() != 0) {
         slog("pad: credentials unavailable");
         return -1;
@@ -1377,13 +1379,11 @@ static int pad_load(void) {
     void *mbus = dlopen("libSceMbus.sprx", RTLD_NOW | RTLD_GLOBAL);
     if (mbus == NULL) {
         slog("pad: libSceMbus unavailable");
-        restore_credentials();
         return -1;
     }
     void *pad = dlopen("libScePad.sprx", RTLD_NOW | RTLD_GLOBAL);
     if (pad == NULL) {
         slog("pad: libScePad unavailable");
-        restore_credentials();
         return -1;
     }
     *(void **)(&g_pad_api.init) = dlsym(pad, "scePadInit");
@@ -1394,13 +1394,11 @@ static int pad_load(void) {
     if (g_pad_api.init == NULL || g_pad_api.set_privilege == NULL ||
         g_pad_api.add == NULL || g_pad_api.del == NULL || g_pad_api.insert == NULL) {
         slog("pad: one or more VDA symbols are missing");
-        restore_credentials();
         return -1;
     }
     int rc = g_pad_api.init();
     slog("pad: scePadInit rc=0x%08x", (unsigned)rc);
     if (rc != 0) {
-        restore_credentials();
         return -1;
     }
     rc = g_pad_api.set_privilege(1);
@@ -1521,7 +1519,6 @@ static int pad_connect_locked(int user) {
     int kfd = open("/dev/klog", O_RDONLY | O_NONBLOCK);
     if (kfd < 0) {
         slog("pad: open /dev/klog failed errno=%d", errno);
-        restore_credentials();
         return -1;
     }
     char drain[1024];
@@ -1543,7 +1540,6 @@ static int pad_connect_locked(int user) {
          * not call DeleteDevice with -1; log it and leave cleanup to the next
          * reboot rather than risk an invalid handle in a system service. */
         slog("pad: no Mbus handle in klog (add rc=0x%08x)", (unsigned)rc);
-        restore_credentials();
         return -1;
     }
 
@@ -1560,7 +1556,6 @@ static void pad_disconnect(void) {
     pthread_mutex_lock(&g_pad_mu);
     if (g_pad_handle < 0) {
         pthread_mutex_unlock(&g_pad_mu);
-        restore_credentials();
         return;
     }
     int handle = g_pad_handle;
@@ -1569,7 +1564,6 @@ static void pad_disconnect(void) {
 
     (void)g_pad_api.del(handle);
     slog("pad: disconnected handle=0x%x", (unsigned)handle);
-    restore_credentials();
 }
 
 static int pad_ensure(void) {
@@ -1865,8 +1859,6 @@ static int open_listener(int *bound_port) {
         slog("socket rc=-1 raw=%ld cf=%d errno=%d", raw, cf, saved_errno);
         return -1;
     }
-    int one = 1;
-    (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
     if (bind_one(fd, port) == 0) {
         *bound_port = port;
         slog("listener bound port=%d fd=%d", port, fd);
@@ -1877,14 +1869,26 @@ static int open_listener(int *bound_port) {
 }
 
 int main(void) {
+    if (__sync_lock_test_and_set(&g_main_started, 1)) {
+        boot_marker("duplicate-main");
+        park_forever();
+    }
     g_start_ms = now_ms();
     boot_marker("entry");
     signal(SIGPIPE, SIG_IGN);
-    /* Credentials are raised only when the pad is first used, and restored on
-     * disconnect/quit. Launch, install and logs keep the process's original
-     * credentials, so a pad failure cannot take the core service with it. */
     boot_marker("main");
     klog_printf("slopvisor: main pid=%d\n", (int)getpid());
+
+    /* AutoRun/elfldr starts us in a VSH process whose original authid may not
+     * be allowed to accept() on the listener. Raise the service credentials
+     * once, before accepting, and keep them until QUIT. */
+    if (raise_credentials() != 0) {
+        boot_marker("service-creds-failed");
+        slog("service: credentials unavailable; accept may fail");
+    } else {
+        boot_marker("service-creds-raised");
+        slog("service: credentials raised");
+    }
 
     if (mkdir_p(DATA_DIR) != 0) {
         klog_perror("slopvisor: mkdir");
@@ -1925,6 +1929,7 @@ int main(void) {
     klog_printf("slopvisor: listening on 0.0.0.0:%d\n", bound_port);
     boot_marker("listening");
     slog("listening on 0.0.0.0:%d", bound_port);
+    slog("accept waiting");
 
     for (;;) {
         struct sockaddr_in peer;

@@ -34,8 +34,8 @@ tied to Animal Crossing; that port is just the first workload.
 ## Install on the console
 
 ```bash
-python3 tools/install.py --host 192.168.0.3 --dry-run
-python3 tools/install.py --host 192.168.0.3
+python3 tools/install.py --host auto --dry-run
+python3 tools/install.py --host auto
 ```
 
 The installer:
@@ -61,12 +61,18 @@ automatically through AutoRun.
 Check it:
 
 ```bash
-PS4_HOST=192.168.0.3 python3 -m ps4_slopvisor doctor
+PS4_HOST=auto python3 -m ps4_slopvisor doctor
 ```
 
 `doctor` checks the service, `pad`/`shot` capabilities, FTP, and the local
 payload file. If the console has an older payload, `CAPS` will not include
 `pad` or `shot`; deploy the new ELF.
+
+`PS4_HOST=auto` scans the local IPv4 `/24` for the service on 9103 plus
+GoldHEN's FTP (2121) or klog (3232) port, then verifies with `PING` when the
+service answers. It re-scans every 60 seconds while the MCP server is running,
+so a DHCP address change does not require editing the config. You can run the
+scan directly with `ps4-slopvisor discover`.
 
 ## MCP setup
 
@@ -81,7 +87,7 @@ Use the absolute path to this checkout.
     "ps4": {
       "command": "python3",
       "args": ["/ABSOLUTE/PATH/ps4-slopvisor/ps4_slopvisor/mcp.py"],
-      "env": { "PS4_HOST": "192.168.0.3" }
+      "env": { "PS4_HOST": "auto" }
     }
   }
 }
@@ -95,7 +101,7 @@ Use the absolute path to this checkout.
     "ps4": {
       "type": "local",
       "command": ["python3", "/ABSOLUTE/PATH/ps4-slopvisor/ps4_slopvisor/mcp.py"],
-      "environment": { "PS4_HOST": "192.168.0.3" },
+      "environment": { "PS4_HOST": "auto" },
       "enabled": true
     }
   }
@@ -112,7 +118,7 @@ Optional environment:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PS4_HOST` | required | Console address |
+| `PS4_HOST` | required | Console address, or `auto` to scan the local `/24` |
 | `SLOPVISOR_PORT` | `9103` | Service port |
 | `PS4_FTP_PORT` | `2121` | GoldHEN FTP port |
 | `PS4_FTP_USER` / `PS4_FTP_PASSWORD` | `anonymous` / empty | FTP credentials |
@@ -127,7 +133,7 @@ You can also install the command:
 
 ```bash
 python3 -m pip install -e .
-ps4-slopvisor --host 192.168.0.3 doctor
+ps4-slopvisor --host auto doctor
 ```
 
 Then use `"command": "ps4-slopvisor", "args": ["mcp"]` in the MCP config.
@@ -228,10 +234,10 @@ itself does not add a new freeze path.
 ## Limitations
 
 - Input and screenshots were added against firmware 10.01 and are **not yet
-  hardware-verified on this console**. The 0.2 payload is installed at
+  hardware-verified on this console**. The 0.2.1 payload is installed at
   `/data/payloads/slopvisor.elf` with AutoRun migrated to it, but the live 9103
-  process remains 0.1.0 until the next reboot. The old 0.1.0 ELF and
-  `/data/GoldHEN/payloads.ini.bak-ps4-slopvisor` are retained for rollback.
+  process is the previous 0.2.0 build until the next reboot. The old 0.1.0 ELF
+  and `/data/GoldHEN/payloads.ini.bak-ps4-slopvisor` are retained for rollback.
 - Screenshot capture depends on the console's SHARE shortcut. If a game or
   system setting changes it, `SHOT` will not produce a file. The host returns a
   clear error rather than hanging.
