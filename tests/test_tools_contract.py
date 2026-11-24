@@ -82,6 +82,10 @@ class FakeConsole:
         return Screenshot("/user/av_contents/photo/CUSA00001/test.png",
                           b"\x89PNG\r\n\x1a\n", "image/png")
 
+    def reload(self, local=None, allow_9090=False, loader_port=9090,
+               timeout_seconds=20):
+        return {"activated": True, "sent_9090": allow_9090}
+
 
 SAMPLES = {
     "ps4_info": {},
@@ -108,6 +112,7 @@ SAMPLES = {
     "ps4_pad_run": {"duration_ms": 100},
     "ps4_pad_neutral": {},
     "ps4_screenshot": {},
+    "ps4_reload": {"allow_9090": True},
     "ps4_sequence": {"steps": [{"tool": "ps4_info"}]},
 }
 
@@ -133,9 +138,25 @@ class TestToolContract(unittest.TestCase):
                 self.assertTrue(result["isError"])
                 self.assertIn("confirm=true", result["content"][0]["text"])
 
+    def test_reload_preflight_is_allowed_without_9090(self):
+        result = execute_tool(FakeConsole(), "ps4_reload", {"allow_9090": False})
+        self.assertFalse(result.get("isError"))
+        self.assertIn('"sent_9090": false', result["content"][0]["text"])
+
+    def test_reload_requires_a_boolean_approval_value(self):
+        result = execute_tool(FakeConsole(), "ps4_reload", {"allow_9090": "yes"})
+        self.assertTrue(result["isError"])
+        self.assertIn("false for preflight", result["content"][0]["text"])
+
     def test_missing_required_argument_is_contained(self):
         result = execute_tool(FakeConsole(), "ps4_status", {})
         self.assertTrue(result["isError"])
+        self.assertIn("missing required argument", result["content"][0]["text"])
+
+    def test_download_argument_error_is_actionable(self):
+        result = execute_tool(FakeConsole(), "ps4_download", {})
+        self.assertTrue(result["isError"])
+        self.assertIn("remote_path", result["content"][0]["text"])
 
 
 if __name__ == "__main__":

@@ -35,12 +35,24 @@ def _console(args) -> Console:
 def cmd_doctor(args) -> int:
     checks = []
     info = None
+    local_build = None
     code = 0
     try:
         console = _console(args)
         info = console.info()
         checks.append({"check": "service", "ok": True,
                        "detail": f"{info.get('build')} pid={info.get('pid')}"})
+        local_build = info.get("local_payload_build")
+        if local_build:
+            matches = bool(info.get("build_matches_local"))
+            checks.append({
+                "check": "build", "ok": matches,
+                "detail": (f"live {info.get('build')} matches local {local_build}"
+                           if matches else
+                           f"live {info.get('build')} != local {local_build}; "
+                           "reboot or reload the console to activate it")})
+            if not matches:
+                code = 1
         caps = set(info.get("capabilities") or [])
         for cap in ("pad", "shot"):
             checks.append({"check": cap, "ok": cap in caps,
@@ -62,14 +74,24 @@ def cmd_doctor(args) -> int:
             checks.append({"check": "ftp", "ok": False,
                            "detail": f"{exc} (screenshots need FTP on port {args.ftp_port or 2121})"})
     payload = Path(__file__).resolve().parent.parent / "payload" / "slopvisor.elf"
-    checks.append({"check": "payload", "ok": payload.is_file(),
-                   "detail": str(payload) if payload.is_file() else "missing prebuilt payload"})
+    payload_ok = payload.is_file()
+    checks.append({"check": "payload", "ok": payload_ok,
+                   "detail": (f"{payload} ({local_build})" if payload_ok and local_build
+                              else str(payload) if payload_ok else "missing prebuilt payload")})
     if args.json:
-        _print({"ok": code == 0, "checks": checks}, True)
+        _print({"ok": code == 0, "live_build": (info or {}).get("build"),
+                "local_build": local_build, "checks": checks}, True)
     else:
         for check in checks:
             print(f"[{'ok' if check['ok'] else '!!'}] {check['check']}: {check['detail']}")
-        print("\nSet PS4_HOST to the console address and run `ps4-slopvisor doctor` again.")
+        if info is None:
+            if getattr(args, "host", None) or os.environ.get("PS4_HOST"):
+                print("\nCheck that the console is on and slopvisor is listening.")
+            else:
+                print("\nSet PS4_HOST to the console address and run "
+                      "`ps4-slopvisor doctor` again.")
+        elif local_build and info.get("build_matches_local") is False:
+            print("\nReboot the PS4 (or reload the payload) to activate the local build.")
     return code
 
 
@@ -90,6 +112,14 @@ def cmd_mcp(args) -> int:
 
 def cmd_info(args) -> int:
     _print(_console(args).info(), args.pretty)
+    return 0
+
+
+def cmd_reload(args) -> int:
+    result = _console(args).reload(
+        args.payload, allow_9090=args.allow_9090, loader_port=args.loader_port,
+        timeout_seconds=args.timeout)
+    _print(result, args.pretty)
     return 0
 
 
@@ -208,6 +238,18 @@ def build_parser() -> argparse.ArgumentParser:
         func=cmd_discover)
     sub.add_parser("mcp", help="serve MCP over stdio").set_defaults(func=cmd_mcp)
     sub.add_parser("info", help="ping and capabilities").set_defaults(func=cmd_info)
+
+    reload = sub.add_parser(
+        "reload", help="preflight or activate a payload without rebooting")
+    reload.add_argument("--payload", help="local ELF (default: payload/slopvisor.elf)")
+    reload.add_argument(
+        "--allow-9090", action="store_true",
+        help="send the verified ELF to GoldHEN's 9090 loader after a clean thread exit; "
+             "without this flag the command only performs read-only preflight")
+    reload.add_argument("--loader-port", type=int, default=9090)
+    reload.add_argument("--timeout", type=float, default=20,
+                        help="seconds to wait for the new build on 9103")
+    reload.set_defaults(func=cmd_reload)
 
     status = sub.add_parser("status")
     status.add_argument("title_id")

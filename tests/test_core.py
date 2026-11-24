@@ -1,15 +1,25 @@
 from __future__ import annotations
 
+import argparse
+import contextlib
 import hashlib
+import io
+import json
 import socketserver
 import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
-from ps4_slopvisor.client import ConsoleFTP, RemoteFile, ServiceClient
-from ps4_slopvisor.console import Config, Console, button_mask, buttons_text
+from ps4_slopvisor import __version__
+from ps4_slopvisor.cli import cmd_doctor
+from ps4_slopvisor.client import (ConsoleFTP, RemoteFile, ScreenshotError,
+                                 ServerError, ServiceClient)
+from ps4_slopvisor.console import (Config, Console, button_mask, buttons_text,
+                                   local_payload_build)
+from ps4_slopvisor.discovery import probe_host
 
 
 class TestButtons(unittest.TestCase):
@@ -109,6 +119,13 @@ class StubClient:
         return ""
 
 
+class PadUnavailableClient(StubClient):
+    def command(self, line, timeout=None):
+        if line == "SHOT":
+            raise ServerError("PAD_UNAVAILABLE", "0x1", "ERR PAD_UNAVAILABLE 0x1")
+        return super().command(line, timeout)
+
+
 class FakeFTP:
     def __init__(self):
         self.calls = 0
@@ -155,9 +172,87 @@ class TestConsole(unittest.TestCase):
         self.assertTrue(shot.data.startswith(b"\x89PNG"))
         self.assertEqual(shot.mime, "image/png")
 
+    def test_screenshot_pad_unavailable_is_not_reported_as_missing_shot(self):
+        with self.assertRaises(ScreenshotError) as ctx:
+            self.console(PadUnavailableClient()).screenshot()
+        message = str(ctx.exception)
+        self.assertIn("virtual pad", message)
+        self.assertNotIn("no SHOT", message)
+
     def test_pad_rejects_unknown(self):
         with self.assertRaises(ValueError):
             self.console().pad_tap("banana")
+
+
+class TestDiscovery(unittest.TestCase):
+    def test_ping_is_preferred_over_a_bare_service_connect(self):
+        probes = []
+
+        def tcp(host, port, timeout):
+            probes.append(port)
+            return port in (2121, 3232)
+
+        with unittest.mock.patch("ps4_slopvisor.discovery._ping", return_value=True), \
+             unittest.mock.patch("ps4_slopvisor.discovery._tcp_open", side_effect=tcp):
+            found = probe_host("192.0.2.10")
+        self.assertIsNotNone(found)
+        self.assertTrue(found.ping)
+        self.assertNotIn(9103, probes)
+
+    def test_unresponsive_service_is_still_a_candidate(self):
+        with unittest.mock.patch("ps4_slopvisor.discovery._ping", return_value=False), \
+             unittest.mock.patch("ps4_slopvisor.discovery._tcp_open", return_value=True):
+            found = probe_host("192.0.2.11")
+        self.assertIsNotNone(found)
+        self.assertFalse(found.ping)
+
+
+class FakeDoctorConsole:
+    def __init__(self, build):
+        self.config = Config(host="127.0.0.1")
+        self.build = build
+
+    def info(self):
+        local = local_payload_build()
+        return {"build": self.build, "pid": 1,
+                "capabilities": ["core", "pad", "shot"],
+                "local_payload_build": local,
+                "build_matches_local": self.build == local}
+
+    def _images(self):
+        return []
+
+
+class TestDoctor(unittest.TestCase):
+    def run_doctor(self, build):
+        args = argparse.Namespace(host=None, port=None, ftp_port=None, json=True)
+        fake = FakeDoctorConsole(build)
+        output = io.StringIO()
+        with unittest.mock.patch("ps4_slopvisor.cli._console", return_value=fake), \
+             contextlib.redirect_stdout(output):
+            code = cmd_doctor(args)
+        return code, json.loads(output.getvalue())
+
+    def test_stale_build_fails(self):
+        code, result = self.run_doctor("slopvisor-0.0.1")
+        self.assertEqual(code, 1)
+        checks = {item["check"]: item for item in result["checks"]}
+        self.assertFalse(checks["build"]["ok"])
+        self.assertTrue(checks["payload"]["ok"])
+        self.assertNotEqual(result["live_build"], result["local_build"])
+
+    def test_matching_build_passes(self):
+        local = local_payload_build()
+        self.assertIsNotNone(local)
+        code, result = self.run_doctor(local)
+        self.assertEqual(code, 0)
+        checks = {item["check"]: item for item in result["checks"]}
+        self.assertTrue(checks["build"]["ok"])
+
+
+class TestPayloadVersion(unittest.TestCase):
+    def test_payload_matches_package_version(self):
+        self.assertEqual(local_payload_build(), f"slopvisor-{__version__}")
 
 
 if __name__ == "__main__":

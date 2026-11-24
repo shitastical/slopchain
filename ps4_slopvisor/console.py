@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Callable
 
-from .client import (ConsoleFTP, KlogClient, NoReply, ProtocolError, RemoteFile,
-                     ScreenshotError, ServerError, ServiceClient, SlopvisorError,
-                     Unreachable)
+from .client import (ConsoleFTP, KlogClient, NoReply, PayloadLoader, ProtocolError,
+                     RemoteFile, ScreenshotError, ServerError, ServiceClient,
+                     SlopvisorError, Unreachable)
 from .discovery import discover_console
 
 BUTTONS = {
@@ -46,6 +47,27 @@ BUTTON_ALIASES = {
 
 
 PROTECTED_PATHS = ("/data/acnh", "/user/data/acnh")
+PAYLOAD_COPIES = ("/data/payloads/slopvisor.elf",
+                  "/user/data/payloads/slopvisor.elf")
+RELOAD_STATE_PATHS = ("/user/data/slopvisor/reload-state",
+                      "/data/slopvisor/reload-state")
+
+_BUILD_RE = re.compile(rb"slopvisor-\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?")
+
+
+def payload_build_bytes(data: bytes) -> str | None:
+    matches = _BUILD_RE.findall(data)
+    return matches[-1].decode("ascii", "replace") if matches else None
+
+
+def local_payload_build() -> str | None:
+    """Return the build string embedded in this checkout's payload ELF."""
+    path = Path(__file__).resolve().parent.parent / "payload" / "slopvisor.elf"
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    return payload_build_bytes(data)
 
 
 def checked_remote(path: str) -> str:
@@ -206,6 +228,14 @@ class Console:
             data["capabilities"] = sorted(self.client.capabilities())
         except SlopvisorError as exc:
             data["capabilities_error"] = str(exc)
+        local = local_payload_build()
+        if local:
+            data["local_payload_build"] = local
+            data["build_matches_local"] = data.get("build") == local
+            if not data["build_matches_local"]:
+                data["build_warning"] = (
+                    f"live build {data.get('build')} differs from the local payload "
+                    f"{local}; reboot or reload the console to activate it")
         return data
 
     def logs(self, lines: int = 200) -> list[str]:
@@ -387,23 +417,179 @@ class Console:
             if time.monotonic() >= deadline:
                 return {"title_id": title, "outcome": "timeout", "timed_out": True}
 
+    # -- payload reload -----------------------------------------------------------------
+    def _read_reload_state(self, token: str, timeout: float = 4.0) -> str | None:
+        """Wait for the payload's token-tagged thread-exit evidence over FTP."""
+        deadline = time.monotonic() + max(0.5, timeout)
+        saw_exiting = False
+        while time.monotonic() < deadline:
+            for path in RELOAD_STATE_PATHS:
+                try:
+                    text = self._ftp.read_text(path)
+                except SlopvisorError:
+                    continue
+                if not text or f"token={token}" not in text:
+                    continue
+                if "state=failed" in text:
+                    return text
+                if "state=exiting" in text:
+                    if not saw_exiting:
+                        # Give a returning thr_exit time to overwrite the file.
+                        saw_exiting = True
+                        time.sleep(0.5)
+                        break
+                    return text
+            else:
+                time.sleep(0.1)
+        return None
+
+    def reload(self, local: str | Path | None = None, allow_9090: bool = False,
+               loader_port: int = 9090, timeout_seconds: float = 20.0,
+               loader: PayloadLoader | None = None) -> dict:
+        """Prepare or perform a no-reboot payload update.
+
+        Preflight (allow_9090=False) is read-only: it checks the local ELF, the
+        live RELOAD capability and the build mismatch, but uploads nothing and
+        never connects to 9090. With explicit approval, upload both payload
+        copies, ask the old payload to end its thread, verify its exit evidence,
+        send the ELF to GoldHEN's 9090 loader, and wait for the new build.
+        """
+        path = (Path(local).expanduser() if local else
+                Path(__file__).resolve().parent.parent / "payload" / "slopvisor.elf")
+        if not path.is_file():
+            raise SlopvisorError(f"local payload not found: {path}")
+        data = path.read_bytes()
+        build = payload_build_bytes(data)
+        if not build:
+            raise SlopvisorError(f"no build string in payload: {path}")
+        if len(data) > 4 * 1024 * 1024:
+            raise SlopvisorError(f"payload is unexpectedly large: {len(data)} bytes")
+
+        info = self.info()
+        live_build = info.get("build")
+        caps = set(info.get("capabilities") or [])
+        common = {
+            "local_payload": str(path),
+            "local_build": build,
+            "live_build": live_build,
+            "payload_bytes": len(data),
+            "upload_targets": list(PAYLOAD_COPIES),
+            "allow_9090": bool(allow_9090),
+        }
+        if live_build == build:
+            return {**common, "ready": True, "already_live": True,
+                    "activated": False,
+                    "note": "this build is already answering on 9103; nothing was sent"}
+        if "reload" not in caps:
+            raise SlopvisorError(
+                f"live {live_build} has no RELOAD command; start the new payload once "
+                "from GoldHEN's payload menu (no reboot needed), then later updates "
+                "can use this command")
+        if not allow_9090:
+            return {**common, "ready": True, "already_live": False,
+                    "activated": False, "sent_9090": False, "uploaded": [],
+                    "note": ("preflight only: nothing was uploaded or sent to 9090. "
+                             "Re-run with explicit 9090 approval to activate the new build.")}
+
+        timeout_seconds = max(5.0, min(60.0, float(timeout_seconds)))
+        loader = loader or PayloadLoader(self.config.host, loader_port,
+                                         timeout=min(10.0, timeout_seconds))
+        # Do not open a probe connection: GoldHEN's BinLoader treats an empty
+        # connection as a failed payload and can stop listening. The first 9090
+        # contact must be the actual ELF send, after the old thread has exited.
+
+        uploads = []
+        local_sha = hashlib.sha256(data).hexdigest()
+        for remote in PAYLOAD_COPIES:
+            self._ftp.ensure_dir(str(PurePosixPath(remote).parent))
+            self._ftp.upload(path, remote)
+            remote_data = self._ftp.download(remote, max_bytes=max(1, len(data) + 1024))
+            remote_sha = hashlib.sha256(remote_data).hexdigest()
+            if remote_sha != local_sha:
+                raise SlopvisorError(
+                    f"payload verification failed at {remote} "
+                    f"(console {remote_sha}, local {local_sha}); nothing was sent to 9090")
+            uploads.append({"remote": remote, "bytes": len(remote_data),
+                            "sha256": remote_sha})
+
+        reply = self.client.command("RELOAD", timeout=10)
+        parts = reply.split()
+        if len(parts) != 2 or parts[0] != "RELOAD" or not parts[1].isdigit():
+            raise ProtocolError(f"RELOAD: unexpected reply {reply!r}")
+        token = parts[1]
+        # The old payload hands its listening socket to the replacement, so 9103
+        # stays bound throughout the handoff; port closure is not evidence of
+        # anything. The token-tagged exit-state file is.
+        state = self._read_reload_state(token, timeout=6.0)
+        if state is None:
+            raise SlopvisorError(
+                "could not confirm that the old payload thread exited; 9090 was not "
+                "touched. Use GoldHEN's payload menu or reboot before retrying.")
+        if "state=failed" in state:
+            raise SlopvisorError(
+                f"the payload thread-exit syscall failed ({state.strip()}); 9090 was "
+                "not touched. Use GoldHEN's payload menu or reboot before retrying.")
+
+        # thr_exit is asynchronous. Give it time to finish before the loader
+        # starts a second payload thread in the same host process.
+        time.sleep(0.5)
+
+        try:
+            sent = loader.send(data)
+        except SlopvisorError as exc:
+            raise SlopvisorError(
+                f"the old payload exited, but the new ELF could not be sent to "
+                f"9090 ({exc}); 9103 is offline. Reboot the console or start the "
+                "payload from GoldHEN's payload menu.") from exc
+        deadline = time.monotonic() + timeout_seconds
+        last = "no reply from 9103"
+        while time.monotonic() < deadline:
+            try:
+                new_info = self.info()
+            except SlopvisorError as exc:
+                last = str(exc)
+            else:
+                if new_info.get("build") == build:
+                    return {**common, "ready": True, "activated": True,
+                            "sent_9090": True, "loader_bytes": sent, "token": token,
+                            "uploaded": uploads, "pid": new_info.get("pid"),
+                            "capabilities": new_info.get("capabilities")}
+                last = f"9103 still reports {new_info.get('build')}"
+            time.sleep(0.25)
+        raise SlopvisorError(
+            f"the new ELF was sent to 9090 but {build} did not answer within "
+            f"{timeout_seconds:.0f}s ({last}); check klog and use GoldHEN's payload "
+            "menu or reboot")
+
     # -- controller ---------------------------------------------------------------------
     def pad_connect(self, user_id: int = 1, assign: bool = True) -> dict:
         try:
             current = self.pad_status()
             if current.get("connected"):
-                return {"user_id": current.get("user", user_id), "connected": True,
-                        "already_connected": True, "reply": current["reply"]}
+                result = {"user_id": current.get("user", user_id), "connected": True,
+                          "already_connected": True, "reply": current["reply"]}
+                if assign:
+                    result["next_step"] = (
+                        "The controller already exists. If the console is still showing "
+                        "'Who's using this controller?', choose the profile on the console "
+                        "or call ps4_pad_tap with cross."
+                    )
+                return result
         except (ServerError, ProtocolError):
             pass
-        reply = self.client.command(f"PAD CONNECT {user_id}", timeout=15)
+        reply = self.client.command(f"PAD CONNECT {user_id}", timeout=20)
         result = {"user_id": user_id, "connected": True, "reply": reply}
         if assign:
-            # The assignment sheet can take a moment to appear after AddDevice.
-            # Tap once it is up, not before; one tap is enough.
-            time.sleep(0.7)
+            # The prompt can take a few seconds to render after AddDevice.
+            # Pressing earlier can hit whatever is underneath it, so wait for
+            # the sheet before sending the one Cross tap.
+            time.sleep(2.5)
             self.pad_tap("cross", 250)
-            result["assigned"] = True
+            result["assignment"] = "cross_tap_sent"
+            result["next_step"] = (
+                "If the console still shows 'Who's using this controller?', "
+                "choose the profile on the console, then run ps4_pad_status."
+            )
         return result
 
     def pad_disconnect(self) -> dict:
@@ -482,9 +668,14 @@ class Console:
         try:
             self.client.command("SHOT", timeout=15)
         except ServerError as exc:
-            if exc.name in ("UNKNOWN_COMMAND", "PAD_UNAVAILABLE"):
+            if exc.name == "UNKNOWN_COMMAND":
                 raise ScreenshotError(
                     "this payload has no SHOT support; deploy slopvisor 0.2 or newer") from exc
+            if exc.name == "PAD_UNAVAILABLE":
+                raise ScreenshotError(
+                    "the virtual pad is not attached or not assigned; run "
+                    "ps4_pad_connect and accept the console's 'Who's using this "
+                    "controller?' prompt, then check ps4_logs for the klog handle") from exc
             raise
         deadline = time.monotonic() + self.config.screenshot_timeout
         newest: RemoteFile | None = None

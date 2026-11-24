@@ -25,7 +25,7 @@ except ImportError:  # direct script execution
     from ps4_slopvisor.client import SlopvisorError
 
 SERVER_NAME = "ps4-slopvisor"
-SERVER_VERSION = "0.2.1"
+SERVER_VERSION = "0.2.8"
 LATEST_PROTOCOL = "2024-11-05"
 
 
@@ -37,7 +37,7 @@ def _schema(properties: dict, required: list[str] | None = None) -> dict:
 TOOLS: list[dict[str, Any]] = [
     {
         "name": "ps4_info",
-        "description": "Ping the console service and report its build, uptime, PID and capabilities. Use this first.",
+        "description": "Ping the console service and report its build, uptime, PID and capabilities. Also reports whether the live build matches the local payload, so a stale in-memory build is obvious. Use this first.",
         "inputSchema": _schema({}),
     },
     {
@@ -164,10 +164,12 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "ps4_pad_connect",
-        "description": "Attach a Sony virtual DualShock 4. By default it also taps Cross to answer the console's 'Who's using this controller?' prompt; set assign=false if no prompt is expected.",
+        "description": "Attach a Sony virtual DualShock 4. The PS4 shows 'Who's using this controller?'; by default this waits for the prompt, then taps Cross to accept the focused profile. With several profiles, choose the intended user on the console. user_id is the VDA user passed to AddDevice (normally 1), not the PS4 profile. The payload recovers the handle from klog.",
         "inputSchema": _schema({
-            "user_id": {"type": "integer", "default": 1, "minimum": 0, "maximum": 15},
-            "assign": {"type": "boolean", "default": True},
+            "user_id": {"type": "integer", "default": 1, "minimum": 0, "maximum": 15,
+                       "description": "VDA user passed to AddDevice; normally 1. This is not the PS4 profile."},
+            "assign": {"type": "boolean", "default": True,
+                       "description": "Wait for the console prompt, then tap Cross to accept the focused profile."},
         }),
     },
     {
@@ -177,7 +179,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "ps4_pad_status",
-        "description": "Report the virtual controller's handle, user and current button mask.",
+        "description": "Report the virtual controller's handle, user and current button mask. A handle does not prove the console profile prompt was accepted; use ps4_pad_connect with assign=true or choose the profile on the console.",
         "inputSchema": _schema({}),
     },
     {
@@ -222,10 +224,23 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "ps4_screenshot",
-        "description": "Take a screenshot with the system SHARE shortcut and return it as an image. Saves to save_to if supplied. The virtual pad is attached automatically.",
+        "description": "Take a screenshot with the system SHARE shortcut and return it as an image. Saves to save_to if supplied. The virtual pad must be attached and assigned first.",
         "inputSchema": _schema({
             "save_to": {"type": "string", "description": "Optional local PNG path or directory"},
         }),
+    },
+    {
+        "name": "ps4_reload",
+        "description": "Hot-reload the payload without rebooting. With allow_9090=false this is a read-only preflight: it checks the local ELF and live build, but uploads nothing and never contacts 9090. With allow_9090=true and explicit user approval, it uploads both verified ELF copies, ends only the old payload thread, sends the ELF to GoldHEN's 9090 loader, and waits for the new build. The live build must already have the RELOAD command; for the first activation use GoldHEN's payload menu instead.",
+        "inputSchema": _schema({
+            "allow_9090": {"type": "boolean",
+                            "description": "Must be true. Only set after the user explicitly approves sending the payload to port 9090."},
+            "local_path": {"type": "string", "description": "Local ELF; defaults to payload/slopvisor.elf"},
+            "loader_port": {"type": "integer", "default": 9090,
+                            "minimum": 1, "maximum": 65535},
+            "timeout_seconds": {"type": "number", "default": 20,
+                                "minimum": 5, "maximum": 60},
+        }, ["allow_9090"]),
     },
     {
         "name": "ps4_sequence",
@@ -362,6 +377,16 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
             return _text({**state, "duration_ms": duration})
         if name == "ps4_pad_neutral":
             return _text(console.pad_neutral())
+        if name == "ps4_reload":
+            allow_9090 = args.get("allow_9090")
+            if not isinstance(allow_9090, bool):
+                raise SlopvisorError(
+                    "ps4_reload requires allow_9090 to be false for preflight or true "
+                    "after explicit user approval")
+            return _text(console.reload(
+                args.get("local_path"), allow_9090=allow_9090,
+                loader_port=int(args.get("loader_port", 9090)),
+                timeout_seconds=float(args.get("timeout_seconds", 20))))
         if name == "ps4_screenshot":
             save_to = args.get("save_to") or os.environ.get("PS4_SCREENSHOT_SAVE_DIR")
             save_dir = None
@@ -384,6 +409,8 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
         if name == "ps4_sequence":
             return _run_sequence(console, args)
         raise SlopvisorError(f"tool is listed but has no handler: {name}")
+    except KeyError as exc:
+        return _text(f"missing required argument: {exc.args[0]}", True)
     except Exception as exc:  # a tool error must never kill the MCP loop
         if os.environ.get("SLOPVISOR_MCP_DEBUG"):
             traceback.print_exc(file=sys.stderr)
@@ -462,7 +489,11 @@ def handle_message(message: Any) -> dict | None:
             "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
             "instructions": "Control a PS4 on the local network. Start with ps4_info. "
                             "Use ps4_logs for the service log, ps4_klog for the kernel/system "
-                            "log, and ps4_download for app log files. File mutations "
+                            "log, and ps4_download for app log files. If ps4_info reports "
+                            "build_matches_local=false, run ps4_reload without allow_9090 for a "
+                            "read-only preflight; only set allow_9090=true after explicit user "
+                            "approval. If the live build has no reload capability, use GoldHEN's "
+                            "payload menu or reboot before trusting pad or screenshot results. File mutations "
                             "(ps4_mkdir, ps4_move, ps4_delete, ps4_rmdir) are for the console's FTP "
                             "filesystem; /data/acnh is protected. Use ps4_sequence for fast "
                             "chains. Screenshots are returned as images.",

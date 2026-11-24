@@ -19,10 +19,11 @@ second port. If 9103 is occupied, the payload logs the bind failure and parks.
 | Command | Reply | Notes |
 |---|---|---|
 | `PING` | `OK <build> <uptime_ms> <pid>` | Always available |
-| `CAPS` | `OK core,pad,shot,install,launch,wait,logs,put` | Older payloads return `ERR UNKNOWN_COMMAND` |
+| `CAPS` | `OK core,pad,shot,install,launch,wait,logs,put[,reload]` | Older payloads return `ERR UNKNOWN_COMMAND`; `reload` appears on 0.2.5+; 0.2.8 is the first build safe to use as a hot-reload source |
 | `LOGS [n]` | `OK n` + lines + `.` | `n` is clamped to 1..256; default 100 |
 | `PUT <path> <bytes>` | `OK <sha256>` | Followed by raw bytes; rejects short uploads |
 | `QUIT` | `OK` | Closes listener, removes pad, restores creds, parks |
+| `RELOAD` | `OK RELOAD <token>` | Hands listener to the replacement, removes pad, keeps raised creds, writes exit-state, ends only this thread |
 
 ## Applications
 
@@ -39,6 +40,90 @@ second port. If 9103 is occupied, the payload logs the bind failure and parks.
 
 `WAIT` is the only command whose success reply does not start with `OK`. The
 host caps each call at 10 seconds and repeats until the caller's deadline.
+
+## Reload
+
+`RELOAD` updates the payload without rebooting. It is not `QUIT`. The old
+payload hands its live listening descriptor to the replacement, so the new
+payload never calls `bind()` in GoldHEN's host process (where `bind()` returns
+`EPERM`). The full engineering record is in [RELOAD.md](RELOAD.md).
+
+### Handoff files
+
+`/user/data/slopvisor/handoff`, written once by the old generation:
+
+```
+token=<u64> fd=<int> port=<int>\n
+```
+
+`/user/data/slopvisor/reload-state`, written before thread exit:
+
+```
+token=<u64> state=<exiting|failed> errno=<int> pid=<int>\n
+```
+
+The state file is not a lock. The host ignores any token that does not match
+the `RELOAD` reply. A stale file is harmless.
+
+### Old generation
+
+1. Compute a nonzero token and reply `OK RELOAD <token>`.
+2. Remove the virtual pad and break the accept loop.
+3. Write the handoff marker naming the actual listener fd and port; leave the
+   socket open. On a marker-write failure, close the listener instead.
+4. Keep the raised authid/caps (do not restore them).
+5. Write `state=exiting errno=0` and call `SYS_thr_exit` (FreeBSD 9 syscall
+   431) on its own thread. It never calls `exit()` in the host process.
+6. If `thr_exit` returns, overwrite the state with `state=failed` and the raw
+   errno. The host has already been told to abort.
+
+### Replacement
+
+1. Read the handoff file before touching credentials or sockets.
+2. Parse exactly `token`, `fd`, `port`; require `0 <= fd <= 1023` and
+   `port == SLOPVISOR_PORT`.
+3. Validate the descriptor with raw `getsockname` (syscall 32): `AF_INET`,
+   `0.0.0.0`, port 9103. The bundled libc has no `getsockname` wrapper, and a
+   direct call would add an unresolvable relocation.
+4. Unlink the marker and accept on the inherited descriptor. Skip credential
+   raising, `socket()`, `bind()`, and `listen()`.
+5. If any check fails, delete the marker and take the normal `bind()` path. A
+   manual payload start therefore degrades to a normal boot instead of
+   accepting on the same socket twice.
+
+### Host sequence
+
+1. Read the local ELF and extract its build string.
+2. `PING`/`CAPS`; no-op if that build is already live; reject a live build with
+   no `reload` capability before any FTP write.
+3. Without explicit 9090 approval: return read-only preflight. Nothing is
+   uploaded.
+4. Upload both payload copies, download each, and compare SHA-256.
+5. Send `RELOAD`; parse `OK RELOAD <token>`.
+6. Poll the state file for that token. Require `state=exiting`; abort on
+   `state=failed`, a missing token, or timeout. 9103 stays bound, so port
+   closure is not evidence and is not awaited.
+7. Wait 0.5 s for asynchronous `thr_exit`, then send the ELF to 9090. This is
+   the first and only contact with 9090; a bare connection is treated by
+   GoldHEN as a failed payload.
+8. Poll 9103 `PING` until the new build answers.
+
+Only a payload whose `CAPS` includes `reload` can be replaced this way. The
+first activation of a RELOAD-capable build still needs GoldHEN's payload menu
+or a reboot. `RELOAD` keeps credentials raised; a reboot is the only full
+credential restore after a hot reload.
+
+### Observed trace (0.2.8)
+
+```
+[27646] <- RELOAD
+[27646] -> OK RELOAD 1701069902677
+[27648] listener handed off fd=24
+[2] slopvisor-0.2.9-test starting pid=46 port=9103
+[2] listener inherited fd=24 port=9103 token=1701069902677
+[3] service: inherited listener; credentials left as-is
+[...] -> OK slopvisor-0.2.9-test <uptime_ms> 46
+```
 
 ## Virtual pad
 
@@ -58,9 +143,10 @@ API does not return it. AddDevice may return `0x803b0006` and still succeed.
 | `PAD RUN <ms>` | `OK` | 20..60000 ms; keeps sending the current state at ~60 Hz |
 | `PAD NEUTRAL` | `OK` | Clears buttons, centers sticks, sends one release packet |
 
-Credentials are raised for the VDA authid on first `PAD CONNECT`/`PAD SET`/
-`PAD TAP`/`PAD RUN`, and restored on `PAD DISCONNECT` or `QUIT`. PING, install,
-launch and logs keep the host's original credentials.
+Credentials are raised to the VDA authid at payload startup. `QUIT` and
+bind/listen failure restore the saved credentials. `RELOAD` keeps them raised
+for the replacement ELF, so a reboot is the only full credential restore after
+a hot reload.
 
 There is no background thread. `PAD SET` updates state and replies immediately;
 call `PAD RUN` to hold it. `PAD TAP` and `PAD RUN` block the service for their

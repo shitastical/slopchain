@@ -1,8 +1,9 @@
 """Find the PS4 on the local IPv4 /24 without requiring a fixed address.
 
 The console is identified by its service port plus at least one GoldHEN port.
-A PING reply is preferred, but a bound-but-unresponsive 0.2 service is still
-considered a candidate so it can be repaired.
+PING is tried first so a healthy service never sees a bare connection, but a
+bound-but-unresponsive 0.2 service is still considered a candidate so it can be
+repaired.
 """
 
 from __future__ import annotations
@@ -91,14 +92,15 @@ def probe_host(host: str, ports: tuple[int, ...] = DEFAULT_PORTS,
                timeout: float = 0.35) -> FoundConsole | None:
     """Return a console fingerprint, or None when the host does not match."""
     service, ftp_port, klog_port = (tuple(ports) + (0, 0, 0))[:3]
-    if not _tcp_open(host, service, timeout):
+    # PING first: a bare connect makes a healthy payload log ERR BAD_REQUEST.
+    ping = _ping(host, service, timeout)
+    if not ping and not _tcp_open(host, service, timeout):
         return None
     ftp = bool(ftp_port) and _tcp_open(host, ftp_port, timeout)
     klog = bool(klog_port) and _tcp_open(host, klog_port, timeout)
     if not (ftp or klog):
         return None
-    return FoundConsole(host=host, ping=_ping(host, service, timeout),
-                        ftp=ftp, klog=klog)
+    return FoundConsole(host=host, ping=ping, ftp=ftp, klog=klog)
 
 
 def discover_console(timeout: float = 0.35, use_cache: bool = True,

@@ -69,6 +69,7 @@ class TestMCP(unittest.TestCase):
         self.assertIn("ps4_klog", names)
         self.assertIn("ps4_list", names)
         self.assertIn("ps4_download", names)
+        self.assertIn("ps4_reload", names)
         content = responses[2]["result"]["content"][0]["text"]
         self.assertIn("slopvisor-test", content)
 

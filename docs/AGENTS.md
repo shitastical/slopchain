@@ -71,6 +71,34 @@ poll loop; wait for the action to settle first.
 6. Finish with `ps4_kill` (or leave the game running if the user asked) and
    `ps4_pad_disconnect`.
 
+## Payload updates and reboots
+
+A payload update is not a normal tool call. `ps4_reload` without `allow_9090`
+is read-only preflight; `allow_9090: true` sends the ELF to GoldHEN's loader
+and must only be used after the user explicitly approves it.
+
+1. `ps4_info`; check `build_matches_local` and that `capabilities` contains
+   `reload`.
+2. `ps4_reload` with `allow_9090: false`. Nothing is uploaded and 9090 is not
+   contacted.
+3. Ask the user before using `allow_9090: true`. The console stays usable
+   during preflight; activation briefly takes 9103 offline.
+4. After activation, call `ps4_info` and compare the build. If 9103 does not
+   answer, the old thread already exited: reboot or start the payload from
+   GoldHEN's payload menu. Do not retry 9090 blindly.
+5. The first activation of a RELOAD-capable build cannot be a hot reload; use
+   the payload menu or a reboot.
+6. `RELOAD` keeps the host process at raised credentials. Tell the user a
+   reboot is needed for a full credential restore.
+
+Never open a bare connection to 9090. GoldHEN treats an empty connection as a
+failed payload. Never wait for 9103 to close during a reload; the descriptor is
+handed off and the port stays bound. See `RELOAD.md` and `RUNBOOK.md`.
+
+If `ps4_info` reports a live/local mismatch but 9103 answers, the console is
+running an old in-memory build. Do not trust pad or screenshot results until it
+is reloaded or rebooted.
+
 ## Safety
 
 - This server has no authentication. Never expose it to the internet.

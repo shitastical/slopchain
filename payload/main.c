@@ -1,9 +1,9 @@
 /*
  * Slopvisor console service.
  *
- * Runs as an elfldr payload on the PS4 and owns one TCP port (9099). One connection carries
+ * Runs as an elfldr payload on the PS4 and owns one TCP port (9103). One connection carries
  * exactly one command. Every reply is plain text: "OK ...", "ERR NAME 0x...", or one of the
- * WAIT outcomes. See ../../docs/slopvisor.md for the protocol and the reason for each command.
+ * WAIT outcomes. See ../docs/PROTOCOL.md for the protocol and the reason for each command.
  *
  * The system libraries are loaded with dlopen/dlsym instead of link-time imports: a missing
  * libSceAppInstUtil (or a firmware without one LncUtil symbol) must leave PING/LOGS/PUT usable
@@ -54,7 +54,7 @@
 #define SLOPVISOR_DATA "/user/data/slopvisor"
 #endif
 #ifndef SLOPVISOR_PORT
-#define SLOPVISOR_PORT 9099
+#define SLOPVISOR_PORT 9103
 #endif
 #ifndef SLOPVISOR_CRASH_LOG
 #define SLOPVISOR_CRASH_LOG "/user/data/ps4-kit/crash.log"
@@ -69,7 +69,25 @@
 #define DATA_DIR SLOPVISOR_DATA
 #define LOG_PATH DATA_DIR "/service.log"
 #define HEARTBEAT_PATH DATA_DIR "/heartbeat"
-#define BUILD "slopvisor-0.2.1"
+#define RELOAD_STATE_PATH DATA_DIR "/reload-state"
+#define BUILD "slopvisor-0.2.8"
+
+/* The listening socket is carried across a hot reload on the descriptor the old
+ * thread already owns. A descriptor belongs to the process, not to the payload
+ * thread, so it stays valid after SYS_thr_exit. The replacement adopts it
+ * instead of calling bind(), which is the call that fails EPERM in GoldHEN's
+ * host process. */
+#define HANDOFF_PATH DATA_DIR "/handoff"
+#define SLOPVISOR_SYS_GETSOCKNAME 32
+
+/* SYS_thr_exit is 431 in the SDK's FreeBSD 9 syscall table. The bundled
+ * mini-lnc.o has no thr_exit wrapper, so call the syscall directly. A NULL
+ * state pointer is valid; the call exits only the current payload thread. */
+#define SLOPVISOR_SYS_THR_EXIT 431
+extern int syscall(int, ...);
+#ifndef RTLD_GLOBAL
+#define RTLD_GLOBAL 0x100
+#endif
 #define LOG_LINES 256
 #define LOG_CHARS 448
 #define IO_CHUNK 65536
@@ -77,6 +95,8 @@
 
 static uint64_t g_start_ms;
 static volatile int g_quit;
+static volatile int g_reload;
+static unsigned long long g_reload_token;
 static volatile int g_main_started;
 static int g_log_fd = -1;
 static char g_log[LOG_LINES][LOG_CHARS];
@@ -114,11 +134,27 @@ static void boot_marker(const char *stage) {
     }
 }
 
+/* The host reads this over FTP after RELOAD. "exiting" is written before
+ * SYS_thr_exit; a return from the syscall overwrites it with "failed" so the
+ * host can refuse to send a new ELF into a still-running old thread. */
+static void write_reload_state(const char *state, int err) {
+    char buf[160];
+    int n = snprintf(buf, sizeof(buf), "token=%llu state=%s errno=%d pid=%d\n",
+                     g_reload_token, state, err, (int)getpid());
+    if (n < 0) return;
+    int fd = open(RELOAD_STATE_PATH, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd >= 0) {
+        (void)write(fd, buf, (size_t)n);
+        close(fd);
+    }
+}
+
 /* GoldHEN's PayLoader runs an ELF inside an existing system process
  * (ScePartyDaemon), not a process of its own. That daemon starts with a
  * restricted authid, so socket()/bind() and the system-service imports fail
  * until its credentials are raised. Control4Free uses the same VDA authid and
- * full capability mask from the same host, and restores them when it exits. */
+ * full capability mask from the same host, and restores them on QUIT. RELOAD
+ * keeps them raised so the replacement ELF can bind the listener. */
 #define SLOPVISOR_AUTHID_VDA 0x3800000000010003ULL
 
 /* The flat payload links no kernel SDK object. The known-good 9090 build
@@ -442,12 +478,12 @@ static int g_thread_loaded;
 static int g_lnc_init_done;
 static int g_lnc_init_rc;
 
-static void *open_sprx(const char *name) {
+static void *open_sprx_mode(const char *name, int flags) {
     const char *dirs[] = {"/system/common/lib/", "/system/priv/lib/", ""};
     char path[256];
     for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
         snprintf(path, sizeof(path), "%s%s", dirs[i], name);
-        void *h = dlopen(path, RTLD_LAZY);
+        void *h = dlopen(path, flags);
         if (h != NULL) {
             slog("api: loaded %s", path);
             return h;
@@ -455,6 +491,15 @@ static void *open_sprx(const char *name) {
     }
     slog("api: cannot load %s: %s", name, dlerror() ? dlerror() : "unknown");
     return NULL;
+}
+
+static void *open_sprx(const char *name) {
+    return open_sprx_mode(name, RTLD_LAZY);
+}
+
+/* libScePad imports libSceMbus symbols, so Mbus must be global first. */
+static void *open_sprx_global(const char *name) {
+    return open_sprx_mode(name, RTLD_NOW | RTLD_GLOBAL);
 }
 
 static void load_fn(void *h, const char *name, void *target, size_t target_size) {
@@ -1358,6 +1403,30 @@ static int parse_u32_text(const char *s, uint32_t *out) {
     return 0;
 }
 
+/* Klog fields look like "[DeviceId:0x7030d]" or "DeviceId=0x7030d"; parse
+ * the hex digits and stop at the closing delimiter. */
+static int parse_hex_field(const char *s, uint32_t *out) {
+    if (s == NULL || out == NULL) return -1;
+    while (*s == ' ' || *s == '\t' || *s == ':' || *s == '=') s++;
+    if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) s += 2;
+    uint64_t value = 0;
+    int digits = 0;
+    for (;; s++) {
+        int digit;
+        char c = *s;
+        if (c >= '0' && c <= '9') digit = c - '0';
+        else if (c >= 'a' && c <= 'f') digit = c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F') digit = c - 'A' + 10;
+        else break;
+        value = (value << 4) | (uint64_t)digit;
+        if (value > 0xffffffffull) return -1;
+        digits++;
+    }
+    if (digits == 0) return -1;
+    *out = (uint32_t)value;
+    return 0;
+}
+
 static pad_api g_pad_api;
 static int g_pad_loaded;
 static int g_pad_handle = -1;
@@ -1366,6 +1435,8 @@ static pthread_mutex_t g_pad_mu = PTHREAD_MUTEX_INITIALIZER;
 static pad_state g_pad_state = {0, 128, 128, 128, 128, 0, 0};
 static uint8_t g_pad_count;
 static uint64_t g_pad_log_next;
+static uint64_t g_pad_last_add_ms;
+static int g_pad_add_blocked;
 
 static int pad_load(void) {
     if (g_pad_loaded) return 0;
@@ -1376,12 +1447,15 @@ static int pad_load(void) {
         return -1;
     }
 
-    void *mbus = dlopen("libSceMbus.sprx", RTLD_NOW | RTLD_GLOBAL);
+    /* libScePad is not preloaded in ScePartyDaemon. Use the same absolute
+     * /system/common/lib search as every other library here; a bare soname
+     * is not sufficient. */
+    void *mbus = open_sprx_global("libSceMbus.sprx");
     if (mbus == NULL) {
         slog("pad: libSceMbus unavailable");
         return -1;
     }
-    void *pad = dlopen("libScePad.sprx", RTLD_NOW | RTLD_GLOBAL);
+    void *pad = open_sprx("libScePad.sprx");
     if (pad == NULL) {
         slog("pad: libScePad unavailable");
         return -1;
@@ -1414,13 +1488,27 @@ static int pad_load(void) {
 static int pad_wait_for_handle(int kfd, unsigned timeout_ms, int *out) {
     char window[2048];
     size_t used = 0;
+    int last_read_errno = 0;
+    int read_error_logged = 0;
     const uint64_t deadline = now_ms() + timeout_ms;
     while (now_ms() < deadline) {
         char chunk[512];
+        errno = 0;
         ssize_t n = read(kfd, chunk, sizeof(chunk));
         if (n < 0) {
-            if (errno == EINTR) continue;
-            if (errno != EAGAIN && errno != EWOULDBLOCK) break;
+            last_read_errno = errno;
+            if (last_read_errno == EINTR) continue;
+            /* The PS4 klog can report a read error (EBUSY is the common one)
+             * while another reader is attached or no record is ready yet. The
+             * event is still delivered later, so keep polling until the
+             * deadline instead of abandoning the device after one read. */
+            if (!read_error_logged) {
+                slog("pad: klog read errno=%d raw=%ld cf=%d (retrying)",
+                     last_read_errno, slopvisor_last_syscall_raw(),
+                     slopvisor_last_syscall_cf());
+                read_error_logged = 1;
+            }
+            if (last_read_errno == EBADF) break;
             n = 0;
         }
         if (n > 0) {
@@ -1428,21 +1516,40 @@ static int pad_wait_for_handle(int kfd, unsigned timeout_ms, int *out) {
             memcpy(window + used, chunk, (size_t)n);
             used += (size_t)n;
             window[used] = 0;
-            char *event = strstr(window, "SCE_MBUS_EVENT_DEVICE_ADDED");
-            while (event != NULL) {
-                char *sub = strstr(event, "subType:2");
-                char *id = strstr(event, "DeviceId:0x");
-                if (sub != NULL && id != NULL && id < sub) {
-                    uint32_t handle = 0;
-                    if (parse_u32_text(id + 11, &handle) == 0) {
-                        *out = (int)handle;
-                        return 0;
+            /* Parse complete lines only: a partial DeviceId must never be
+             * mistaken for the real handle. */
+            char *line = strstr(window, "SCE_MBUS_EVENT_DEVICE_ADDED");
+            while (line != NULL) {
+                char *end = strchr(line, '\n');
+                if (end != NULL) {
+                    char record[512];
+                    size_t len = (size_t)(end - line);
+                    if (len >= sizeof(record)) len = sizeof(record) - 1;
+                    memcpy(record, line, len);
+                    record[len] = 0;
+                    char *sub = strstr(record, "[subType:2]");
+                    if (sub == NULL) sub = strstr(record, "subType=2");
+                    char *id = strstr(record, "DeviceId:");
+                    if (sub != NULL && id != NULL && id < sub) {
+                        uint32_t handle = 0;
+                        if (parse_hex_field(id + 9, &handle) == 0 && handle != 0) {
+                            *out = (int)handle;
+                            return 0;
+                        }
                     }
+                    line = strstr(end + 1, "SCE_MBUS_EVENT_DEVICE_ADDED");
+                } else {
+                    line = strstr(line + 1, "SCE_MBUS_EVENT_DEVICE_ADDED");
                 }
-                event = strstr(event + 1, "SCE_MBUS_EVENT_DEVICE_ADDED");
             }
         }
         usleep(20000);
+    }
+    if (used > 0 && strstr(window, "SCE_MBUS_EVENT_DEVICE_ADDED") != NULL) {
+        slog("pad: klog event seen but no subType:2 DeviceId (bytes=%u)", (unsigned)used);
+    } else {
+        slog("pad: klog wait ended bytes=%u last_read_errno=%d",
+             (unsigned)used, last_read_errno);
     }
     return -1;
 }
@@ -1514,7 +1621,20 @@ static void pad_run(int duration_ms) {
 /* Caller holds g_pad_mu. */
 static int pad_connect_locked(int user) {
     if (g_pad_handle >= 0) return 0;
+    if (g_pad_add_blocked) {
+        slog("pad: AddDevice latched off after an unaddressable device; reboot required");
+        return -1;
+    }
     if (pad_load() != 0) return -1;
+
+    /* AddDevice creates a device even when it returns 0x803b0006. A retry a
+     * few milliseconds later can leave the first device orphaned, so space
+     * attempts out by 2.5 s (the interval used by working PS4 payloads). */
+    uint64_t now = now_ms();
+    if (g_pad_last_add_ms != 0 && now - g_pad_last_add_ms < 2500) {
+        usleep((useconds_t)((2500 - (now - g_pad_last_add_ms)) * 1000));
+    }
+    g_pad_last_add_ms = now_ms();
 
     int kfd = open("/dev/klog", O_RDONLY | O_NONBLOCK);
     if (kfd < 0) {
@@ -1522,7 +1642,10 @@ static int pad_connect_locked(int user) {
         return -1;
     }
     char drain[1024];
-    while (read(kfd, drain, sizeof(drain)) > 0) { }
+    ssize_t backlog = 0;
+    ssize_t drained;
+    while ((drained = read(kfd, drain, sizeof(drain))) > 0) backlog += drained;
+    slog("pad: klog fd=%d backlog=%ld", kfd, (long)backlog);
 
     pad_add_param param;
     memset(&param, 0, sizeof(param));
@@ -1530,16 +1653,19 @@ static int pad_connect_locked(int user) {
     param.user_id = user;
     for (int i = 0; i < 6; i++) param.reserved[i] = (int32_t)0xdeadbeef;
     int rc = g_pad_api.add(&param, 3);
-    slog("pad: add user=%d rc=0x%08x", user, (unsigned)rc);
+    slog("pad: add user=%d rc=0x%08x%s", user, (unsigned)rc,
+         rc == 0x803b0006 ? " (assignment pending; device may exist)" : "");
 
     int handle = -1;
-    int found = pad_wait_for_handle(kfd, 5000, &handle);
+    int found = pad_wait_for_handle(kfd, 10000, &handle);
     close(kfd);
     if (found != 0 || handle < 0) {
         /* AddDevice returned a success but gave us no addressable handle. Do
-         * not call DeleteDevice with -1; log it and leave cleanup to the next
-         * reboot rather than risk an invalid handle in a system service. */
-        slog("pad: no Mbus handle in klog (add rc=0x%08x)", (unsigned)rc);
+         * not call DeleteDevice with -1; latch AddDevice off until the next
+         * reboot so a retry cannot leave more orphaned virtual pads. */
+        g_pad_add_blocked = 1;
+        slog("pad: no Mbus handle in klog (add rc=0x%08x); AddDevice latched off until restart",
+             (unsigned)rc);
         return -1;
     }
 
@@ -1726,7 +1852,7 @@ static void *client_thread(void *arg) {
     if (strcmp(cmd, "PING") == 0) {
         cmd_ping(fd);
     } else if (strcmp(cmd, "CAPS") == 0) {
-        reply(fd, "OK core,pad,shot,install,launch,wait,logs,put");
+        reply(fd, "OK core,pad,shot,install,launch,wait,logs,put,reload");
     } else if (strcmp(cmd, "PAD") == 0) {
         cmd_pad(fd, line);
     } else if (strcmp(cmd, "SHOT") == 0) {
@@ -1738,6 +1864,18 @@ static void *client_thread(void *arg) {
          * parks instead. */
         g_quit = 1;
         reply(fd, "OK");
+    } else if (strcmp(cmd, "RELOAD") == 0) {
+        /* Unlike QUIT, this asks the payload thread to end after handing the
+         * listening socket to the replacement. Credentials stay raised for the
+         * replacement ELF, because the next payload cannot re-run the kernel
+         * credential primitive reliably in the same host process. The host
+         * waits for RELOAD_STATE_PATH to say "exiting" before sending a new ELF
+         * to GoldHEN's 9090 loader. */
+        g_reload_token = now_ms() ^ ((unsigned long long)getpid() << 32);
+        if (g_reload_token == 0) g_reload_token = 1;
+        g_reload = 1;
+        g_quit = 1;
+        reply(fd, "OK RELOAD %llu", g_reload_token);
     } else if (strcmp(cmd, "LOGS") == 0) {
         int count = 100;
         (void)sscanf(line, "LOGS %d", &count);
@@ -1849,6 +1987,88 @@ static int bind_one(int fd, int port) {
     return rc;
 }
 
+/* Record the handoff before the thread exits. The file is the authorization
+ * for adopting the descriptor it names: a payload loaded by hand while this
+ * service is still accepting must not inherit the same socket and accept
+ * twice. */
+static int write_handoff_marker(int fd, int port) {
+    char buf[96];
+    int n = snprintf(buf, sizeof(buf), "token=%llu fd=%d port=%d\n",
+                     g_reload_token, fd, port);
+    if (n <= 0) return -1;
+    int out = open(HANDOFF_PATH, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (out < 0) return -1;
+    ssize_t wrote = write(out, buf, (size_t)n);
+    const int saved = errno;
+    close(out);
+    errno = saved;
+    if (wrote != (ssize_t)n) return -1;
+    return 0;
+}
+
+/* Publish the listener for the replacement. The caller leaves the socket open;
+ * a successful return is the only case where it must not be closed. */
+static int handoff_listener(int server, int port) {
+    if (server < 0) return -1;
+    if (write_handoff_marker(server, port) != 0) {
+        const int saved = errno;
+        slog("handoff: marker write failed errno=%d", saved);
+        (void)unlink(HANDOFF_PATH);
+        errno = saved;
+        return -1;
+    }
+    return 0;
+}
+
+/* Adopt the socket a previous payload generation handed off. Every check is
+ * read-only; anything unexpected falls back to a normal bind attempt. */
+static int inherited_listener(int *bound_port) {
+    int marker = open(HANDOFF_PATH, O_RDONLY);
+    if (marker < 0) return -1;
+    char buf[160];
+    ssize_t got = read(marker, buf, sizeof(buf) - 1);
+    close(marker);
+    if (got <= 0) {
+        (void)unlink(HANDOFF_PATH);
+        return -1;
+    }
+    buf[got] = '\0';
+
+    unsigned long long token = 0;
+    int marked_fd = -1;
+    int marked_port = -1;
+    if (sscanf(buf, "token=%llu fd=%d port=%d", &token, &marked_fd, &marked_port) != 3 ||
+        marked_fd < 0 || marked_fd > 1023 || marked_port != SLOPVISOR_PORT) {
+        slog("handoff: unusable marker (%s)", buf);
+        (void)unlink(HANDOFF_PATH);
+        return -1;
+    }
+
+    /* The bundled libc has no getsockname wrapper; call the FreeBSD 9 syscall
+     * directly. A local IPv4 listener on 0.0.0.0:9103 is the only thing the
+     * previous generation could have left at that descriptor. */
+    struct sockaddr_in addr;
+    socklen_t addr_len = sizeof(addr);
+    memset(&addr, 0, sizeof(addr));
+    const int rc = syscall(SLOPVISOR_SYS_GETSOCKNAME, (long)marked_fd,
+                           (long)&addr, (long)&addr_len);
+    const int saved = errno;
+    if (rc != 0 || addr.sin_family != AF_INET ||
+        addr.sin_addr.s_addr != htonl(INADDR_ANY) ||
+        ntohs(addr.sin_port) != (uint16_t)SLOPVISOR_PORT) {
+        slog("handoff: fd %d unusable rc=%d errno=%d", marked_fd, rc, saved);
+        (void)unlink(HANDOFF_PATH);
+        errno = saved;
+        return -1;
+    }
+
+    (void)unlink(HANDOFF_PATH);
+    *bound_port = SLOPVISOR_PORT;
+    slog("listener inherited fd=%d port=%d token=%llu", marked_fd, *bound_port, token);
+    boot_marker("listener-inherited");
+    return marked_fd;
+}
+
 static int open_listener(int *bound_port) {
     const int port = SLOPVISOR_PORT;
     int fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -1879,17 +2099,6 @@ int main(void) {
     boot_marker("main");
     klog_printf("slopvisor: main pid=%d\n", (int)getpid());
 
-    /* AutoRun/elfldr starts us in a VSH process whose original authid may not
-     * be allowed to accept() on the listener. Raise the service credentials
-     * once, before accepting, and keep them until QUIT. */
-    if (raise_credentials() != 0) {
-        boot_marker("service-creds-failed");
-        slog("service: credentials unavailable; accept may fail");
-    } else {
-        boot_marker("service-creds-raised");
-        slog("service: credentials raised");
-    }
-
     if (mkdir_p(DATA_DIR) != 0) {
         klog_perror("slopvisor: mkdir");
         boot_marker("mkdir-failed");
@@ -1903,22 +2112,47 @@ int main(void) {
     slog("%s starting pid=%d port=%d", BUILD, (int)getpid(), SLOPVISOR_PORT);
     slog("sha256 selftest: %s", sha_selftest() ? "ok" : "FAILED");
 
+    /* A hot reload leaves its listening socket open for this generation; adopt
+     * it before touching credentials, because bind() is what fails EPERM here. */
+    int bound_port = 0;
+    int server = inherited_listener(&bound_port);
+    const int inherited = server >= 0;
+
+    /* AutoRun/elfldr starts us in a VSH process whose original authid may not
+     * be allowed to accept() on the listener. Raise the service credentials
+     * once, before accepting. QUIT restores them; RELOAD deliberately leaves
+     * them raised for the replacement ELF, so a reboot is the only full
+     * credential restore after a hot reload. An inherited listener already
+     * carries the credentials of the generation that created it, so do not run
+     * the kernel primitive again just to accept on it. */
+    if (inherited) {
+        boot_marker("service-creds-inherited");
+        slog("service: inherited listener; credentials left as-is");
+    } else if (raise_credentials() != 0) {
+        boot_marker("service-creds-failed");
+        slog("service: credentials unavailable; accept may fail");
+    } else {
+        boot_marker("service-creds-raised");
+        slog("service: credentials raised");
+    }
+
     /* The system SPRXs are loaded on first use, after the socket is listening.
      * A missing or hanging service library must not take PING/LOGS/PUT down. */
 
-    int bound_port = 0;
-    int server = open_listener(&bound_port);
-    if (server < 0) {
-        klog_perror("slopvisor: listener");
-        slog("listener: no port available (%d, %d, %d)", SLOPVISOR_PORT, 9100, 9101);
-        boot_marker("bind-failed");
-        restore_credentials();
-        park_forever();
+    if (!inherited) {
+        server = open_listener(&bound_port);
+        if (server < 0) {
+            klog_perror("slopvisor: listener");
+            slog("listener: no port available (%d, %d, %d)", SLOPVISOR_PORT, 9100, 9101);
+            boot_marker("bind-failed");
+            restore_credentials();
+            park_forever();
+        }
     }
     klog_printf("slopvisor: socket=%d port=%d\n", server, bound_port);
-    boot_marker("bind");
+    boot_marker(inherited ? "bind-inherited" : "bind");
     int one = 1;
-    if (listen(server, 16) != 0) {
+    if (!inherited && listen(server, 16) != 0) {
         klog_perror("slopvisor: listen");
         slog("listen: %s", strerror(errno));
         boot_marker("listen-failed");
@@ -1946,11 +2180,38 @@ int main(void) {
         if (g_quit) break;
     }
 
-    /* Free the port for the next redeploy, but never exit the host process. */
-    close(server);
-    slog("listener stopped");
+    /* A reload keeps the listening socket open for the replacement. Any other
+     * exit closes it so the port is free for the next payload-menu start. */
+    if (g_reload && handoff_listener(server, bound_port) == 0) {
+        slog("listener handed off fd=%d", server);
+        boot_marker("listener-handoff");
+    } else {
+        (void)unlink(HANDOFF_PATH);
+        close(server);
+        slog("listener stopped");
+    }
     boot_marker("stopped");
     pad_disconnect();
-    restore_credentials();
+    if (g_reload) {
+        boot_marker("creds-kept-for-reload");
+    } else {
+        restore_credentials();
+    }
+
+    if (g_reload) {
+        write_reload_state("exiting", 0);
+        boot_marker("reload-exiting");
+        if (g_log_fd >= 0) {
+            close(g_log_fd);
+            g_log_fd = -1;
+        }
+        errno = 0;
+        (void)syscall(SLOPVISOR_SYS_THR_EXIT, (long)0, (long)0, (long)0,
+                      (long)0, (long)0, (long)0);
+        const int saved_errno = errno;
+        write_reload_state("failed", saved_errno);
+        boot_marker("reload-thread-exit-failed");
+    }
+
     park_forever();
 }

@@ -183,6 +183,46 @@ class ServiceClient:
         return lines
 
 
+class PayloadLoader:
+    """GoldHEN's raw-ELF BinLoader, normally on port 9090.
+
+    GoldHEN accepts one payload per connection: send the ELF bytes, close the
+    write side, and let the connection close. It does not send a protocol reply.
+    """
+
+    def __init__(self, host: str, port: int = 9090, timeout: float = 10.0):
+        self.host = host
+        self.port = port
+        self.timeout = max(0.5, float(timeout))
+
+    def send(self, data: bytes) -> int:
+        if not data:
+            raise SlopvisorError("refusing to send an empty payload")
+        try:
+            sock = socket.create_connection((self.host, self.port), self.timeout)
+        except OSError as exc:
+            raise Unreachable(f"payload loader {self.host}:{self.port}: {exc}") from exc
+        try:
+            sock.settimeout(self.timeout)
+            sock.sendall(data)
+            try:
+                sock.shutdown(socket.SHUT_WR)
+            except OSError:
+                pass
+            # GoldHEN normally closes without replying. Drain a short diagnostic
+            # if one arrives, but never wait for it.
+            try:
+                sock.settimeout(0.5)
+                sock.recv(1024)
+            except (TimeoutError, OSError):
+                pass
+        except OSError as exc:
+            raise Unreachable(f"payload loader {self.host}:{self.port}: {exc}") from exc
+        finally:
+            sock.close()
+        return len(data)
+
+
 class KlogClient:
     """One-shot reader for GoldHEN's kernel log TCP stream (default port 3232).
 

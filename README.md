@@ -9,10 +9,25 @@ tied to Animal Crossing; that port is just the first workload.
 > repository and no authentication. Run it only on a trusted LAN. Do not expose
 > port 9103 or GoldHEN's FTP port to the internet.
 
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md) — process model, components, data paths,
+  design rules.
+- [Hot reload](docs/RELOAD.md) — root cause, descriptor handoff, host state
+  machine, failure matrix, live evidence, rollback gap.
+- [Field notes](docs/FIELD-NOTES.md) — PS4/GoldHEN loader, syscall, credential
+  and path findings.
+- [Runbook](docs/RUNBOOK.md) — install, update, verification, recovery.
+- [Protocol](docs/PROTOCOL.md) — every command and reply.
+- [Changelog](CHANGELOG.md) — version history and 0.2.8 verification.
+- [Agent guidance](docs/AGENTS.md) — safe MCP usage.
+
 ## What you get
 
 - A flat GoldHEN/elfldr payload, `payload/slopvisor.elf`, that auto-starts with
-  GoldHEN and stays up until the console powers off.
+  GoldHEN and stays up until the console powers off. Payload updates can be
+  hot-reloaded; the first activation still needs a reboot or one manual start
+  from GoldHEN's payload menu.
 - A dependency-free Python MCP server (stdio JSON-RPC 2.0) that works with
   Claude Code, opencode, Freebuff, or any MCP client that can spawn a command.
 - Granular tools for one-off commands, plus `ps4_sequence` for fast chains such
@@ -54,9 +69,18 @@ If the AutoRun list already contains a slopvisor payload (for example
 longer started, so two services can never run on the same boot.
 
 It does not use port 9090, does not touch installed games, and never writes
-under `/data/acnh`. Reboot the PS4 after installation, or start the payload
-once from GoldHEN's Payloader LaunchPad. On later boots GoldHEN starts it
-automatically through AutoRun.
+under `/data/acnh`. For the first activation, reboot the PS4 after installation,
+or start the payload once from GoldHEN's Payloader LaunchPad. On later boots
+GoldHEN starts it automatically through AutoRun. Once a reload-capable build is
+live, update it without rebooting:
+
+```bash
+PS4_HOST=auto python3 -m ps4_slopvisor reload          # read-only preflight
+PS4_HOST=auto python3 -m ps4_slopvisor reload --allow-9090
+```
+
+The second command is the only one that uploads and contacts GoldHEN's 9090
+loader, and it fails closed unless the old payload's thread exit is verified.
 
 Check it:
 
@@ -65,8 +89,11 @@ PS4_HOST=auto python3 -m ps4_slopvisor doctor
 ```
 
 `doctor` checks the service, `pad`/`shot` capabilities, FTP, and the local
-payload file. If the console has an older payload, `CAPS` will not include
-`pad` or `shot`; deploy the new ELF.
+payload file. It also extracts the build string from `payload/slopvisor.elf`
+and compares it with the live `PING` build. A mismatch fails the `build` check
+and exits non-zero: the console is still running an in-memory copy of an older
+ELF. Use `ps4-slopvisor reload` when the live payload advertises `reload`;
+otherwise start the new payload once from GoldHEN's payload menu or reboot.
 
 `PS4_HOST=auto` scans the local IPv4 `/24` for the service on 9103 plus
 GoldHEN's FTP (2121) or klog (3232) port, then verifies with `PING` when the
@@ -142,7 +169,7 @@ Then use `"command": "ps4-slopvisor", "args": ["mcp"]` in the MCP config.
 
 | Tool | What it does |
 |---|---|
-| `ps4_info` | Build, uptime, PID and capabilities |
+| `ps4_info` | Build, uptime, PID, capabilities and local-build match |
 | `ps4_launch` | Launch an installed title |
 | `ps4_kill` | Kill by title id or app id |
 | `ps4_status` | Running state, app id, uptime |
@@ -166,6 +193,7 @@ Then use `"command": "ps4-slopvisor", "args": ["mcp"]` in the MCP config.
 | `ps4_pad_run` | Hold the current state for 20 ms - 60 s |
 | `ps4_pad_neutral` | Release everything |
 | `ps4_screenshot` | Capture and return a PNG image |
+| `ps4_reload` | Read-only preflight by default; hot-reload with explicit 9090 approval |
 | `ps4_sequence` | Run up to 50 tool calls in one round trip |
 
 Button names: `cross`, `circle`, `square`, `triangle`, `up`, `down`, `left`,
@@ -198,6 +226,36 @@ Example sequence:
   `confirm: true`, and every file tool rejects `/data/acnh` and
   `/user/data/acnh` so a stray agent command cannot touch that tree.
 
+### Virtual pad assignment
+
+`ps4_pad_connect` creates a virtual DualShock 4. The console opens its
+"Who's using this controller?" screen. The default `assign=true` waits for the
+sheet to render, then taps Cross to accept the focused profile. With several
+profiles, choose the intended user manually instead. AddDevice returning
+`0x803b0006` is
+expected: the device exists, and its handle arrives in `/dev/klog` as a
+`SCE_MBUS_EVENT_DEVICE_ADDED ... [subType:2]` line. slopvisor recovers that
+handle instead of patching SceShellCore. If no handle arrives, `ps4_logs` shows
+the attempt, and the next connect is delayed so orphaned virtual pads cannot
+pile up.
+
+### Stale payload
+
+The payload runs from memory. Uploading a new ELF replaces the file but not the
+running process, so `PING` can keep answering with the old build. If `doctor`
+reports `build: live ... != local ...`, or `ps4_info` returns
+`"build_matches_local": false`, first run `ps4-slopvisor reload` without
+`--allow-9090`. It checks the local ELF and the live `reload` capability without
+uploading anything. With explicit approval, `--allow-9090` uploads both copies,
+verifies their SHA-256, sends `RELOAD`, waits for the payload's token-tagged
+`state=exiting` file (9103 stays bound by design), and only then sends the ELF to
+GoldHEN's 9090 loader. It deliberately does not health-check 9090 with a bare
+connection: GoldHEN's BinLoader treats an empty connection as a failed payload.
+The first 9090 contact is the actual ELF send. If the live build predates
+`RELOAD`, use GoldHEN's payload menu or reboot for that one activation. `/data/slopvisor-boot.txt` is
+rewritten on each real start; compare its timestamp with the ELF's upload time,
+and check the start line in `/user/data/slopvisor/service.log`.
+
 ## Stability
 
 The console side is deliberately conservative:
@@ -213,9 +271,20 @@ The console side is deliberately conservative:
 - **No guessed screenshot syscall.** `SHOT` uses the system SHARE shortcut.
   Calling an undocumented VSH export with a guessed prototype could take down
   the host process.
+- **No shell patches.** The virtual pad is created through Sony's VDA. If the
+  assignment screen is pending, slopvisor waits for the klog handle; it does
+  not patch SceShellCore or another system process.
 - **Clean teardown.** `QUIT` deletes the virtual pad and restores the saved
-  authid/caps before parking. The payload never calls `exit()` inside GoldHEN's
-  host process.
+  authid/caps before parking. `RELOAD` deletes the pad and hands the live
+  listening socket to the replacement before ending its own thread with
+  `thr_exit`; it never closes the port, so the replacement does not need
+  `bind()` (the call that fails EPERM in GoldHEN's host process) and never
+  calls `exit()` inside that process. It deliberately keeps the raised
+  authid/caps for the replacement ELF; a reboot is the only full credential
+  restore after a hot reload. The host will not contact 9090 unless it sees the
+  matching exit-state file, and it never opens an empty connection just to test
+  9090. If BinLoader is disabled, the old payload can exit before the send
+  fails; that requires a reboot or a manual payload-menu start.
 - **Serialized commands.** The service handles one connection at a time. That
   is intentional: there is no shared-state race between pad injection and a
   long install. Do not expect concurrent tool calls.
@@ -233,18 +302,28 @@ itself does not add a new freeze path.
 
 ## Limitations
 
-- Input and screenshots were added against firmware 10.01 and are **not yet
-  hardware-verified on this console**. The 0.2.1 payload is installed at
-  `/data/payloads/slopvisor.elf` with AutoRun migrated to it, but the live 9103
-  process is the previous 0.2.0 build until the next reboot. The old 0.1.0 ELF
-  and `/data/GoldHEN/payloads.ini.bak-ps4-slopvisor` are retained for rollback.
+- Input and screenshots target firmware 10.01. The package and payload are
+  0.2.8. Hot reload is live-tested (`0.2.8 -> 0.2.9-test -> 0.2.8`, same pid
+  and descriptor, `doctor` 6/6). The first activation of a RELOAD-capable build
+  still needs a reboot or one manual payload-menu start; a reboot is also the
+  only full credential restore after a hot reload.
+- There is no automatic rollback yet. A reload overwrites both payload copies
+  before activation, so a bad build can require FTP plus a reboot or a manual
+  payload start. See [docs/RELOAD.md](docs/RELOAD.md) section 10.
+- 0.2.4's klog polling and AddDevice latch remain in 0.2.8. `doctor` and
+  `ps4_info` report a live/local build mismatch instead of trusting an old
+  in-memory build. The 0.1.0 and 0.2.1 payloads plus
+  `/data/GoldHEN/payloads.ini.bak-ps4-slopvisor` remain on the console; the
+  previous 0.2.3 ELF is saved locally at `/tmp/slopvisor-0.2.3.elf` and the
+  0.2.2 ELF at `/tmp/slopvisor-0.2.2-remote.elf`.
 - Screenshot capture depends on the console's SHARE shortcut. If a game or
   system setting changes it, `SHOT` will not produce a file. The host returns a
   clear error rather than hanging.
-- The virtual pad is unassigned until `ps4_pad_connect` taps Cross at the
-  "Who's using this controller?" prompt. `ps4_pad_connect` does that by default;
-  use `assign=false` if a game is already running and no prompt is expected,
-  because the assignment tap is a real Cross press.
+- The virtual pad is created unassigned. The PS4 opens its "Who's using this
+  controller?" screen; accept it on the console or let the default assignment
+  tap press Cross. Until then, pad and screenshot calls fail with a clear
+  error. Use `assign=false` if a game is already running and no prompt is
+  expected, because the assignment tap is a real Cross press.
 - There is no authentication. Keep the LAN trusted.
 - There is no arbitrary shell/reboot tool. System access is through package
   lifecycle, pad input, screenshots, klog, and FTP file operations.
@@ -263,4 +342,5 @@ PS4_PAYLOAD_SDK=/path/to/ps4-payload-sdk SLOPVISOR_PORT=9103 payload/build.sh
 ```
 
 The build must end with zero undefined symbols and zero relocations. See
-`payload/README.md` and `docs/PROTOCOL.md`.
+`payload/README.md`, `docs/ARCHITECTURE.md`, `docs/RELOAD.md`,
+`docs/FIELD-NOTES.md`, and `docs/RUNBOOK.md`.
