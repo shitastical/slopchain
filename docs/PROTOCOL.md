@@ -181,7 +181,7 @@ Button mask (standard read-side layout):
 `ps 0x10000`, `share 0x80000`, `touchpad 0x100000`.
 
 After AddDevice the console may show "Who's using this controller?". The host's
-`ps4_pad_connect` taps Cross once to answer it.
+`slopvisor_controller_connect` taps Cross once to answer it.
 
 ## Screenshots
 

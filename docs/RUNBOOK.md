@@ -174,10 +174,10 @@ over a possibly live candidate while 9103 accepts but does not answer.
 PS4_HOST=auto python3 -m ps4_slopvisor info
 PS4_HOST=auto python3 -m ps4_slopvisor logs --lines 200
 PS4_HOST=auto python3 -m ps4_slopvisor doctor --json
-# kernel log: use the ps4_klog MCP tool; the CLI has no klog subcommand
+# kernel log: use the slopvisor_kernel_log MCP tool; the CLI has no klog subcommand
 ```
 
-Over FTP or `ps4_download`:
+Over FTP or `slopvisor_file_download`:
 
 - `/user/data/slopvisor-boot.txt`
 - `/data/slopvisor-boot.txt`

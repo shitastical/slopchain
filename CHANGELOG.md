@@ -53,6 +53,9 @@ dates.
 - CLI prints the partial result and returns 1 on `ReloadError`; MCP returns
   `{error, result}` with `isError=true`.
 - Server/package version is 0.3.0.
+- MCP tools are namespaced and descriptive: `slopvisor_console_info`,
+  `slopvisor_package_install`, `slopvisor_controller_tap`,
+  `slopvisor_payload_reload`, and so on. The old `ps4_*` names are gone.
 
 ### Verification
 
@@ -114,8 +117,8 @@ dates.
 - `PING`/`info`/`doctor` compare the live build with the local ELF and report
   `build_matches_local` / a build warning instead of silently trusting a stale
   in-memory build.
-- `ps4_reload` MCP tool and `reload --allow-9090` CLI command; `allow_9090` is
-  required and must be explicitly approved.
+- `slopvisor_payload_reload` MCP tool and `reload --allow-9090` CLI command;
+  `allow_9090` is required and must be explicitly approved.
 - Pad connect waits 2.5 s for the assignment sheet before one Cross tap, and
   reports that a handle alone does not prove profile acceptance.
 - Server/package version is 0.2.8.

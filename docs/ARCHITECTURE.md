@@ -57,7 +57,7 @@ the payload thread with `SYS_thr_exit` (FreeBSD 9 syscall 431), then GoldHEN's
 | Workflows | `ps4_slopvisor/console.py` | Info, apps, files, pad, screenshots, reload |
 | Discovery | `ps4_slopvisor/discovery.py` | Finds the console on the local `/24` |
 | CLI | `ps4_slopvisor/cli.py` | `doctor`, `info`, `reload`, `pad`, `shot`, ... |
-| MCP | `ps4_slopvisor/mcp.py` | JSON-RPC, tool schemas, `ps4_sequence` |
+| MCP | `ps4_slopvisor/mcp.py` | JSON-RPC, tool schemas, `slopvisor_sequence` |
 | Installer | `tools/install.py` | Payload, canonical AutoRun entry, backup |
 | Tests | `tests/` | Protocol, FTP, discovery, reload, MCP contracts |
 
@@ -139,7 +139,7 @@ last stage is the current state. Useful stages:
 The MCP layer is intentionally thin: it validates arguments, calls `Console`,
 and converts results to MCP content blocks. Every tool catches its own
 exception and returns `isError` rather than terminating the server. Nested
-`ps4_sequence` calls are rejected; a sequence is capped at 50 steps.
+`slopvisor_sequence` calls are rejected; a sequence is capped at 50 steps.
 
 ## 6. Console paths and state
 

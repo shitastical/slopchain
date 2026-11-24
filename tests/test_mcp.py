@@ -58,25 +58,25 @@ class TestMCP(unittest.TestCase):
             {"jsonrpc": "2.0", "method": "notifications/initialized"},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
             {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-             "params": {"name": "ps4_info", "arguments": {}}},
+             "params": {"name": "slopvisor_console_info", "arguments": {}}},
         ])
         self.assertEqual(len(responses), 3)
         self.assertEqual(responses[0]["result"]["serverInfo"]["name"], "ps4-slopvisor")
         names = {tool["name"] for tool in responses[1]["result"]["tools"]}
-        self.assertIn("ps4_screenshot", names)
-        self.assertIn("ps4_sequence", names)
-        self.assertIn("ps4_pad_tap", names)
-        self.assertIn("ps4_klog", names)
-        self.assertIn("ps4_list", names)
-        self.assertIn("ps4_download", names)
-        self.assertIn("ps4_reload", names)
+        self.assertIn("slopvisor_screenshot", names)
+        self.assertIn("slopvisor_sequence", names)
+        self.assertIn("slopvisor_controller_tap", names)
+        self.assertIn("slopvisor_kernel_log", names)
+        self.assertIn("slopvisor_file_list", names)
+        self.assertIn("slopvisor_file_download", names)
+        self.assertIn("slopvisor_payload_reload", names)
         content = responses[2]["result"]["content"][0]["text"]
         self.assertIn("slopvisor-test", content)
 
     def test_tool_error_is_not_a_server_crash(self):
         responses = self.run_server([
             {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-             "params": {"name": "ps4_kill", "arguments": {}}},
+             "params": {"name": "slopvisor_app_kill", "arguments": {}}},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
         ])
         self.assertTrue(responses[0]["result"]["isError"])
@@ -87,7 +87,7 @@ class TestMCP(unittest.TestCase):
         env.pop("PS4_HOST", None)
         env["PYTHONPATH"] = str(ROOT)
         request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                              "params": {"name": "ps4_info", "arguments": {}}}) + "\n"
+                              "params": {"name": "slopvisor_console_info", "arguments": {}}}) + "\n"
         proc = subprocess.run([sys.executable, "-m", "ps4_slopvisor.mcp"], input=request,
                               text=True, capture_output=True, env=env, cwd=ROOT, timeout=20)
         response = json.loads(proc.stdout.strip())

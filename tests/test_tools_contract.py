@@ -88,32 +88,32 @@ class FakeConsole:
 
 
 SAMPLES = {
-    "ps4_info": {},
-    "ps4_launch": {"title_id": "CUSA00001"},
-    "ps4_kill": {"title_id": "CUSA00001"},
-    "ps4_status": {"title_id": "CUSA00001"},
-    "ps4_wait": {"title_id": "CUSA00001", "timeout_seconds": 1},
-    "ps4_install": {"local_path": "/tmp/game.pkg"},
-    "ps4_uninstall": {"title_id": "CUSA00001"},
-    "ps4_upload": {"local_path": "/tmp/x", "remote_path": "/data/x"},
-    "ps4_logs": {"lines": 1},
-    "ps4_klog": {"max_bytes": 1024, "timeout_seconds": 0.2},
-    "ps4_list": {"remote_path": "/data"},
-    "ps4_download": {"remote_path": "/data/x"},
-    "ps4_mkdir": {"remote_path": "/data/pkg/test"},
-    "ps4_move": {"source": "/data/a", "destination": "/data/b"},
-    "ps4_delete": {"remote_path": "/data/a", "confirm": True},
-    "ps4_rmdir": {"remote_path": "/data/a", "confirm": True},
-    "ps4_pad_connect": {"user_id": 1, "assign": True},
-    "ps4_pad_disconnect": {},
-    "ps4_pad_status": {},
-    "ps4_pad_tap": {"buttons": "cross", "duration_ms": 150},
-    "ps4_pad_set": {"buttons": "cross", "left_stick_x": 128},
-    "ps4_pad_run": {"duration_ms": 100},
-    "ps4_pad_neutral": {},
-    "ps4_screenshot": {},
-    "ps4_reload": {"allow_9090": True},
-    "ps4_sequence": {"steps": [{"tool": "ps4_info"}]},
+    "slopvisor_console_info": {},
+    "slopvisor_app_launch": {"title_id": "CUSA00001"},
+    "slopvisor_app_kill": {"title_id": "CUSA00001"},
+    "slopvisor_app_status": {"title_id": "CUSA00001"},
+    "slopvisor_app_wait": {"title_id": "CUSA00001", "timeout_seconds": 1},
+    "slopvisor_package_install": {"local_path": "/tmp/game.pkg"},
+    "slopvisor_package_uninstall": {"title_id": "CUSA00001"},
+    "slopvisor_file_upload": {"local_path": "/tmp/x", "remote_path": "/data/x"},
+    "slopvisor_service_log": {"lines": 1},
+    "slopvisor_kernel_log": {"max_bytes": 1024, "timeout_seconds": 0.2},
+    "slopvisor_file_list": {"remote_path": "/data"},
+    "slopvisor_file_download": {"remote_path": "/data/x"},
+    "slopvisor_directory_create": {"remote_path": "/data/pkg/test"},
+    "slopvisor_file_move": {"source": "/data/a", "destination": "/data/b"},
+    "slopvisor_file_delete": {"remote_path": "/data/a", "confirm": True},
+    "slopvisor_directory_remove": {"remote_path": "/data/a", "confirm": True},
+    "slopvisor_controller_connect": {"user_id": 1, "assign": True},
+    "slopvisor_controller_disconnect": {},
+    "slopvisor_controller_status": {},
+    "slopvisor_controller_tap": {"buttons": "cross", "duration_ms": 150},
+    "slopvisor_controller_set": {"buttons": "cross", "left_stick_x": 128},
+    "slopvisor_controller_run": {"duration_ms": 100},
+    "slopvisor_controller_neutral": {},
+    "slopvisor_screenshot": {},
+    "slopvisor_payload_reload": {"allow_9090": True},
+    "slopvisor_sequence": {"steps": [{"tool": "slopvisor_console_info"}]},
 }
 
 
@@ -121,6 +121,11 @@ class TestToolContract(unittest.TestCase):
     def test_every_advertised_tool_has_a_sample(self):
         names = {tool["name"] for tool in TOOLS}
         self.assertEqual(names, set(SAMPLES))
+
+    def test_every_tool_name_is_explicit_and_namespaced(self):
+        names = {tool["name"] for tool in TOOLS}
+        self.assertTrue(all(name.startswith("slopvisor_") for name in names), names)
+        self.assertNotIn("ps4", {name.split("_")[0] for name in names})
 
     def test_every_handler_returns_content(self):
         console = FakeConsole()
@@ -131,7 +136,7 @@ class TestToolContract(unittest.TestCase):
                 self.assertTrue(result.get("content"))
 
     def test_delete_requires_explicit_confirmation(self):
-        for name in ("ps4_delete", "ps4_rmdir"):
+        for name in ("slopvisor_file_delete", "slopvisor_directory_remove"):
             with self.subTest(tool=name):
                 result = execute_tool(FakeConsole(), name,
                                       {"remote_path": "/data/x", "confirm": False})
@@ -139,22 +144,22 @@ class TestToolContract(unittest.TestCase):
                 self.assertIn("confirm=true", result["content"][0]["text"])
 
     def test_reload_preflight_is_allowed_without_9090(self):
-        result = execute_tool(FakeConsole(), "ps4_reload", {"allow_9090": False})
+        result = execute_tool(FakeConsole(), "slopvisor_payload_reload", {"allow_9090": False})
         self.assertFalse(result.get("isError"))
         self.assertIn('"sent_9090": false', result["content"][0]["text"])
 
     def test_reload_requires_a_boolean_approval_value(self):
-        result = execute_tool(FakeConsole(), "ps4_reload", {"allow_9090": "yes"})
+        result = execute_tool(FakeConsole(), "slopvisor_payload_reload", {"allow_9090": "yes"})
         self.assertTrue(result["isError"])
         self.assertIn("false for preflight", result["content"][0]["text"])
 
     def test_missing_required_argument_is_contained(self):
-        result = execute_tool(FakeConsole(), "ps4_status", {})
+        result = execute_tool(FakeConsole(), "slopvisor_app_status", {})
         self.assertTrue(result["isError"])
         self.assertIn("missing required argument", result["content"][0]["text"])
 
     def test_download_argument_error_is_actionable(self):
-        result = execute_tool(FakeConsole(), "ps4_download", {})
+        result = execute_tool(FakeConsole(), "slopvisor_file_download", {})
         self.assertTrue(result["isError"])
         self.assertIn("remote_path", result["content"][0]["text"])
 

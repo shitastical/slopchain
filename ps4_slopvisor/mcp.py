@@ -36,12 +36,12 @@ def _schema(properties: dict, required: list[str] | None = None) -> dict:
 
 TOOLS: list[dict[str, Any]] = [
     {
-        "name": "ps4_info",
+        "name": "slopvisor_console_info",
         "description": "Ping the console service and report its build, uptime, PID and capabilities. Also reports whether the live build matches the local payload, so a stale in-memory build is obvious. Use this first.",
         "inputSchema": _schema({}),
     },
     {
-        "name": "ps4_launch",
+        "name": "slopvisor_app_launch",
         "description": "Launch an installed PS4 application by title id (for example CUSA12345).",
         "inputSchema": _schema({
             "title_id": {"type": "string", "description": "9-character title id"},
@@ -50,7 +50,7 @@ TOOLS: list[dict[str, Any]] = [
         }, ["title_id"]),
     },
     {
-        "name": "ps4_kill",
+        "name": "slopvisor_app_kill",
         "description": "Kill a running PS4 application by title id or app id.",
         "inputSchema": _schema({
             "title_id": {"type": "string"},
@@ -58,12 +58,12 @@ TOOLS: list[dict[str, Any]] = [
         }),
     },
     {
-        "name": "ps4_status",
+        "name": "slopvisor_app_status",
         "description": "Report whether a title is running, its app id and uptime.",
         "inputSchema": _schema({"title_id": {"type": "string"}}, ["title_id"]),
     },
     {
-        "name": "ps4_wait",
+        "name": "slopvisor_app_wait",
         "description": "Wait for a title to exit, crash, stall, or for the timeout. Bounded to 5 minutes.",
         "inputSchema": _schema({
             "title_id": {"type": "string"},
@@ -71,7 +71,7 @@ TOOLS: list[dict[str, Any]] = [
         }, ["title_id"]),
     },
     {
-        "name": "ps4_install",
+        "name": "slopvisor_package_install",
         "description": "Upload a .pkg over FTP and install it. Optionally launch the installed title and wait. One call for the whole install workflow.",
         "inputSchema": _schema({
             "local_path": {"type": "string", "description": "Path to the .pkg on this machine"},
@@ -84,12 +84,12 @@ TOOLS: list[dict[str, Any]] = [
         }, ["local_path"]),
     },
     {
-        "name": "ps4_uninstall",
+        "name": "slopvisor_package_uninstall",
         "description": "Uninstall an installed title by title id.",
         "inputSchema": _schema({"title_id": {"type": "string"}}, ["title_id"]),
     },
     {
-        "name": "ps4_upload",
+        "name": "slopvisor_file_upload",
         "description": "Upload a local file to the console over the service connection and verify its SHA-256.",
         "inputSchema": _schema({
             "local_path": {"type": "string"},
@@ -97,14 +97,14 @@ TOOLS: list[dict[str, Any]] = [
         }, ["local_path", "remote_path"]),
     },
     {
-        "name": "ps4_logs",
+        "name": "slopvisor_service_log",
         "description": "Read the slopvisor service's in-memory log, including launch, install, pad and screenshot events.",
         "inputSchema": _schema({
             "lines": {"type": "integer", "default": 100, "minimum": 1, "maximum": 256},
         }),
     },
     {
-        "name": "ps4_klog",
+        "name": "slopvisor_kernel_log",
         "description": "Read the console kernel/system log from GoldHEN's klog stream (default port 3232). Use for boot and loader errors, crashes, and system messages. One bounded read; GoldHEN allows one klog reader at a time.",
         "inputSchema": _schema({
             "max_bytes": {"type": "integer", "default": 65536, "minimum": 1024,
@@ -114,7 +114,7 @@ TOOLS: list[dict[str, Any]] = [
         }),
     },
     {
-        "name": "ps4_list",
+        "name": "slopvisor_file_list",
         "description": "List a console directory over GoldHEN FTP. Use this to find app logs, configs, install files, or homebrew data.",
         "inputSchema": _schema({
             "remote_path": {"type": "string", "default": "/data"},
@@ -122,7 +122,7 @@ TOOLS: list[dict[str, Any]] = [
         }),
     },
     {
-        "name": "ps4_download",
+        "name": "slopvisor_file_download",
         "description": "Download any readable console file over FTP. Text logs and configs are returned inline (up to 64 KiB); pass save_to for binary files. For app logs, point remote_path at the app's log file.",
         "inputSchema": _schema({
             "remote_path": {"type": "string", "description": "Absolute console path"},
@@ -132,14 +132,14 @@ TOOLS: list[dict[str, Any]] = [
         }, ["remote_path"]),
     },
     {
-        "name": "ps4_mkdir",
+        "name": "slopvisor_directory_create",
         "description": "Create a console directory and any missing parents over FTP. Absolute paths only; /data/acnh is protected.",
         "inputSchema": _schema({
             "remote_path": {"type": "string", "description": "Absolute console directory"},
         }, ["remote_path"]),
     },
     {
-        "name": "ps4_move",
+        "name": "slopvisor_file_move",
         "description": "Rename or move a console file/directory over FTP. Absolute paths only; /data/acnh is protected.",
         "inputSchema": _schema({
             "source": {"type": "string"},
@@ -147,7 +147,7 @@ TOOLS: list[dict[str, Any]] = [
         }, ["source", "destination"]),
     },
     {
-        "name": "ps4_rmdir",
+        "name": "slopvisor_directory_remove",
         "description": "Remove one empty console directory over FTP. Absolute path only, /data/acnh is protected, and confirm must be true.",
         "inputSchema": _schema({
             "remote_path": {"type": "string"},
@@ -155,15 +155,15 @@ TOOLS: list[dict[str, Any]] = [
         }, ["remote_path", "confirm"]),
     },
     {
-        "name": "ps4_delete",
-        "description": "Delete one file (not a directory) over FTP. Absolute path only, /data/acnh is protected, and confirm must be true. Use ps4_list first.",
+        "name": "slopvisor_file_delete",
+        "description": "Delete one file (not a directory) over FTP. Absolute path only, /data/acnh is protected, and confirm must be true. Use slopvisor_file_list first.",
         "inputSchema": _schema({
             "remote_path": {"type": "string"},
             "confirm": {"type": "boolean", "description": "Must be true; the call is rejected otherwise"},
         }, ["remote_path", "confirm"]),
     },
     {
-        "name": "ps4_pad_connect",
+        "name": "slopvisor_controller_connect",
         "description": "Attach a Sony virtual DualShock 4. The PS4 shows 'Who's using this controller?'; by default this waits for the prompt, then taps Cross to accept the focused profile. With several profiles, choose the intended user on the console. user_id is the VDA user passed to AddDevice (normally 1), not the PS4 profile. The payload recovers the handle from klog.",
         "inputSchema": _schema({
             "user_id": {"type": "integer", "default": 1, "minimum": 0, "maximum": 15,
@@ -173,17 +173,17 @@ TOOLS: list[dict[str, Any]] = [
         }),
     },
     {
-        "name": "ps4_pad_disconnect",
+        "name": "slopvisor_controller_disconnect",
         "description": "Remove the virtual controller and free its device handle.",
         "inputSchema": _schema({}),
     },
     {
-        "name": "ps4_pad_status",
-        "description": "Report the virtual controller's handle, user and current button mask. A handle does not prove the console profile prompt was accepted; use ps4_pad_connect with assign=true or choose the profile on the console.",
+        "name": "slopvisor_controller_status",
+        "description": "Report the virtual controller's handle, user and current button mask. A handle does not prove the console profile prompt was accepted; use slopvisor_controller_connect with assign=true or choose the profile on the console.",
         "inputSchema": _schema({}),
     },
     {
-        "name": "ps4_pad_tap",
+        "name": "slopvisor_controller_tap",
         "description": "Press a button or chord for a bounded time. Button names: cross, circle, square, triangle, up, down, left, right, l1, r1, l2, r2, l3, r3, options, share, ps, touchpad. Combine with '+' or use a hex mask.",
         "inputSchema": _schema({
             "buttons": {"type": "string", "default": "cross"},
@@ -191,8 +191,8 @@ TOOLS: list[dict[str, Any]] = [
         }, ["buttons"]),
     },
     {
-        "name": "ps4_pad_set",
-        "description": "Set the persistent virtual pad state. Use ps4_pad_run to keep sending it while the stick or button is held.",
+        "name": "slopvisor_controller_set",
+        "description": "Set the persistent virtual pad state. Use slopvisor_controller_run to keep sending it while the stick or button is held.",
         "inputSchema": _schema({
             "buttons": {"type": "string", "default": "none"},
             "left_stick_x": {"type": "integer", "default": 128, "minimum": 0, "maximum": 255},
@@ -204,7 +204,7 @@ TOOLS: list[dict[str, Any]] = [
         }),
     },
     {
-        "name": "ps4_pad_run",
+        "name": "slopvisor_controller_run",
         "description": "Keep the current pad state (or a supplied state) active for a duration, sending at about 60 Hz. Use this to hold a direction or trigger in a game.",
         "inputSchema": _schema({
             "duration_ms": {"type": "integer", "minimum": 20, "maximum": 60000},
@@ -218,19 +218,19 @@ TOOLS: list[dict[str, Any]] = [
         }, ["duration_ms"]),
     },
     {
-        "name": "ps4_pad_neutral",
+        "name": "slopvisor_controller_neutral",
         "description": "Release every button and center both sticks.",
         "inputSchema": _schema({}),
     },
     {
-        "name": "ps4_screenshot",
+        "name": "slopvisor_screenshot",
         "description": "Take a screenshot with the system SHARE shortcut and return it as an image. Saves to save_to if supplied. The virtual pad must be attached and assigned first.",
         "inputSchema": _schema({
             "save_to": {"type": "string", "description": "Optional local PNG path or directory"},
         }),
     },
     {
-        "name": "ps4_reload",
+        "name": "slopvisor_payload_reload",
         "description": "Transactionally hot-reload the payload without rebooting. With allow_9090=false this is a read-only preflight: it checks the local ELF, live build, and a verified last-good fallback, but uploads nothing and never contacts 9090. With allow_9090=true and explicit user approval, it activates the candidate in memory, waits for a token-tagged claim, sends COMMIT and PROMOTE, then stages and hash-verifies both disk copies. The old disk copies are not changed until the candidate answers. A candidate that never claims is rolled back to last-good automatically; a claimed but hung candidate is never overwritten and reports manual recovery. The live build must already have the RELOAD command; for the first activation use GoldHEN's payload menu or reboot.",
         "inputSchema": _schema({
             "allow_9090": {"type": "boolean",
@@ -243,7 +243,7 @@ TOOLS: list[dict[str, Any]] = [
         }, ["allow_9090"]),
     },
     {
-        "name": "ps4_sequence",
+        "name": "slopvisor_sequence",
         "description": "Run up to 50 tool calls in one MCP round trip. Steps are {tool, arguments, stop_on_error}. Use this for fast launch/input/screenshot chains; nested sequences are rejected.",
         "inputSchema": _schema({
             "steps": {
@@ -295,23 +295,23 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
     if name not in TOOL_NAMES:
         return _text(f"unknown tool: {name}", True)
     try:
-        if name == "ps4_info":
+        if name == "slopvisor_console_info":
             return _text(console.info())
-        if name == "ps4_launch":
+        if name == "slopvisor_app_launch":
             app_id = console.launch(str(args["title_id"]), bool(args.get("threaded", False)))
             return _text({"title_id": args["title_id"], "app_id": app_id, "running": True})
-        if name == "ps4_kill":
+        if name == "slopvisor_app_kill":
             app_id = args.get("app_id")
             title = args.get("title_id")
             if app_id is None and not title:
-                raise SlopvisorError("ps4_kill needs title_id or app_id")
+                raise SlopvisorError("slopvisor_app_kill needs title_id or app_id")
             return _text(console.kill(title, int(app_id) if app_id is not None else None))
-        if name == "ps4_status":
+        if name == "slopvisor_app_status":
             return _text(console.status(str(args["title_id"])))
-        if name == "ps4_wait":
+        if name == "slopvisor_app_wait":
             return _text(console.wait(str(args["title_id"]),
                                       float(args.get("timeout_seconds", 60))))
-        if name == "ps4_install":
+        if name == "slopvisor_package_install":
             local = Path(str(args["local_path"])).expanduser()
             launch_arg = args.get("launch")
             if launch_arg is False:
@@ -320,50 +320,50 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
                 local, args.get("remote_path"), launch_arg,
                 float(args.get("wait_seconds", 0)), bool(args.get("skip_upload", False)))
             return _text(result)
-        if name == "ps4_uninstall":
+        if name == "slopvisor_package_uninstall":
             return _text(console.uninstall(str(args["title_id"])))
-        if name == "ps4_upload":
+        if name == "slopvisor_file_upload":
             return _text(console.upload(str(args["local_path"]), str(args["remote_path"])))
-        if name == "ps4_logs":
+        if name == "slopvisor_service_log":
             return _text(console.logs(int(args.get("lines", 100))))
-        if name == "ps4_klog":
+        if name == "slopvisor_kernel_log":
             return _text(console.klog(int(args.get("max_bytes", 65536)),
                                       float(args.get("timeout_seconds", 2))))
-        if name == "ps4_list":
+        if name == "slopvisor_file_list":
             return _text(console.listdir(str(args.get("remote_path", "/data")),
                                          int(args.get("limit", 500))))
-        if name == "ps4_download":
+        if name == "slopvisor_file_download":
             return _text(console.download(
                 str(args["remote_path"]), args.get("save_to"),
                 int(args.get("max_bytes", 1024 * 1024))))
-        if name == "ps4_mkdir":
+        if name == "slopvisor_directory_create":
             return _text(console.mkdir(str(args["remote_path"])))
-        if name == "ps4_move":
+        if name == "slopvisor_file_move":
             return _text(console.move(str(args["source"]), str(args["destination"])))
-        if name == "ps4_rmdir":
+        if name == "slopvisor_directory_remove":
             if args.get("confirm") is not True:
-                raise SlopvisorError("ps4_rmdir requires confirm=true")
+                raise SlopvisorError("slopvisor_directory_remove requires confirm=true")
             return _text(console.rmdir(str(args["remote_path"])))
-        if name == "ps4_delete":
+        if name == "slopvisor_file_delete":
             if args.get("confirm") is not True:
-                raise SlopvisorError("ps4_delete requires confirm=true")
+                raise SlopvisorError("slopvisor_file_delete requires confirm=true")
             return _text(console.delete(str(args["remote_path"])))
-        if name == "ps4_pad_connect":
+        if name == "slopvisor_controller_connect":
             return _text(console.pad_connect(int(args.get("user_id", 1)),
                                              bool(args.get("assign", True))))
-        if name == "ps4_pad_disconnect":
+        if name == "slopvisor_controller_disconnect":
             return _text(console.pad_disconnect())
-        if name == "ps4_pad_status":
+        if name == "slopvisor_controller_status":
             return _text(console.pad_status())
-        if name == "ps4_pad_tap":
+        if name == "slopvisor_controller_tap":
             return _text(console.pad_tap(args.get("buttons", "cross"),
                                          int(args.get("duration_ms", 150))))
-        if name == "ps4_pad_set":
+        if name == "slopvisor_controller_set":
             return _text(console.pad_set(**{
                 key: args[key] for key in (
                     "buttons", "left_stick_x", "left_stick_y", "right_stick_x",
                     "right_stick_y", "l2", "r2") if key in args}))
-        if name == "ps4_pad_run":
+        if name == "slopvisor_controller_run":
             if any(key in args for key in ("buttons", "left_stick_x", "left_stick_y",
                                            "right_stick_x", "right_stick_y", "l2", "r2")):
                 state = console.pad_set(**{
@@ -375,13 +375,13 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
             duration = int(args["duration_ms"])
             console.pad_run(duration)
             return _text({**state, "duration_ms": duration})
-        if name == "ps4_pad_neutral":
+        if name == "slopvisor_controller_neutral":
             return _text(console.pad_neutral())
-        if name == "ps4_reload":
+        if name == "slopvisor_payload_reload":
             allow_9090 = args.get("allow_9090")
             if not isinstance(allow_9090, bool):
                 raise SlopvisorError(
-                    "ps4_reload requires allow_9090 to be false for preflight or true "
+                    "slopvisor_payload_reload requires allow_9090 to be false for preflight or true "
                     "after explicit user approval")
             try:
                 result = console.reload(
@@ -391,7 +391,7 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
             except ReloadError as exc:
                 return _text({"error": str(exc), "result": exc.result}, True)
             return _text(result)
-        if name == "ps4_screenshot":
+        if name == "slopvisor_screenshot":
             save_to = args.get("save_to") or os.environ.get("PS4_SCREENSHOT_SAVE_DIR")
             save_dir = None
             if save_to:
@@ -410,7 +410,7 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
                      "saved_to": str(target.resolve())}, sort_keys=True)
                 return result
             return _shot_result(shot)
-        if name == "ps4_sequence":
+        if name == "slopvisor_sequence":
             return _run_sequence(console, args)
         raise SlopvisorError(f"tool is listed but has no handler: {name}")
     except KeyError as exc:
@@ -433,8 +433,8 @@ def _run_sequence(console: Console, args: dict) -> dict:
         if not isinstance(step, dict):
             raise SlopvisorError(f"step {index} is not an object")
         tool = str(step.get("tool", ""))
-        if tool == "ps4_sequence":
-            raise SlopvisorError("nested ps4_sequence is not allowed")
+        if tool == "slopvisor_sequence":
+            raise SlopvisorError("nested slopvisor_sequence is not allowed")
         result = execute_tool(console, tool, step.get("arguments") or {})
         text = next((item["text"] for item in result.get("content", [])
                      if item.get("type") == "text"), "")
@@ -491,15 +491,15 @@ def handle_message(message: Any) -> dict | None:
             "capabilities": {"tools": {"listChanged": False},
                              "resources": {"subscribe": False, "listChanged": False}},
             "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
-            "instructions": "Control a PS4 on the local network. Start with ps4_info. "
-                            "Use ps4_logs for the service log, ps4_klog for the kernel/system "
-                            "log, and ps4_download for app log files. If ps4_info reports "
-                            "build_matches_local=false, run ps4_reload without allow_9090 for a "
+            "instructions": "Control a PS4 on the local network. Start with slopvisor_console_info. "
+                            "Use slopvisor_service_log for the service log, slopvisor_kernel_log for the kernel/system "
+                            "log, and slopvisor_file_download for app log files. If slopvisor_console_info reports "
+                            "build_matches_local=false, run slopvisor_payload_reload without allow_9090 for a "
                             "read-only preflight; only set allow_9090=true after explicit user "
                             "approval. If the live build has no reload capability, use GoldHEN's "
                             "payload menu or reboot before trusting pad or screenshot results. File mutations "
-                            "(ps4_mkdir, ps4_move, ps4_delete, ps4_rmdir) are for the console's FTP "
-                            "filesystem; /data/acnh is protected. Use ps4_sequence for fast "
+                            "(slopvisor_directory_create, slopvisor_file_move, slopvisor_file_delete, slopvisor_directory_remove) are for the console's FTP "
+                            "filesystem; /data/acnh is protected. Use slopvisor_sequence for fast "
                             "chains. Screenshots are returned as images.",
         })
     if method == "ping":

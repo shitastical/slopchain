@@ -30,8 +30,7 @@ tied to Animal Crossing; that port is just the first workload.
   from GoldHEN's payload menu.
 - A dependency-free Python MCP server (stdio JSON-RPC 2.0) that works with
   Claude Code, opencode, Freebuff, or any MCP client that can spawn a command.
-- Granular tools for one-off commands, plus `ps4_sequence` for fast chains such
-  as install -> launch -> tap -> screenshot.
+- Granular tools for one-off commands, plus `slopvisor_sequence` for fast chains  such as install -> launch -> tap -> screenshot.
 - Sony's virtual-device API for input, so buttons reach the home screen, system
   dialogs and games, not just one homebrew app.
 - Screenshots through the system SHARE shortcut, fetched over GoldHEN FTP.
@@ -136,6 +135,33 @@ Use the absolute path to this checkout.
 }
 ```
 
+### Freebuff
+
+Freebuff reads MCP servers from `~/.agents/mcp.json` when the process starts.
+Add the server, then fully quit and reopen Freebuff. A session that was already
+running when the file changed keeps the tool list it started with.
+
+```json
+{
+  "mcpServers": {
+    "ps4-slopvisor": {
+      "type": "stdio",
+      "command": "/usr/bin/python3",
+      "args": ["/ABSOLUTE/PATH/ps4-slopvisor/ps4_slopvisor/mcp.py"],
+      "env": {
+        "PS4_HOST": "auto",
+        "SLOPVISOR_PORT": "9103",
+        "PS4_FTP_PORT": "2121"
+      }
+    }
+  }
+}
+```
+
+Use an absolute interpreter path when Freebuff does not inherit your shell
+`PATH`. The tools appear as `slopvisor_*`; no `pip install` is needed for the
+MCP server itself.
+
 ### Any other MCP client
 
 Spawn `python3 /ABSOLUTE/PATH/ps4-slopvisor/ps4_slopvisor/mcp.py` with
@@ -157,45 +183,51 @@ Optional environment:
 | `PS4_KLOG_PORT` | `3232` | GoldHEN kernel-log port |
 | `PS4_KLOG_TIMEOUT` | `2` | Max seconds per klog read |
 
-You can also install the command:
+The MCP server itself needs no installation. The command-line client is
+optional. On Debian/Ubuntu and other systems with PEP 668, system Python refuses
+a user-level `pip install`, so use an isolated virtual environment:
 
 ```bash
-python3 -m pip install -e .
-ps4-slopvisor --host auto doctor
+python3 -m venv ~/.local/share/ps4-slopvisor/venv
+~/.local/share/ps4-slopvisor/venv/bin/pip install -e /ABSOLUTE/PATH/ps4-slopvisor
+~/.local/share/ps4-slopvisor/venv/bin/ps4-slopvisor --host auto doctor
 ```
 
-Then use `"command": "ps4-slopvisor", "args": ["mcp"]` in the MCP config.
+Then use
+`"command": "/home/USER/.local/share/ps4-slopvisor/venv/bin/ps4-slopvisor",
+"args": ["mcp"]` in the MCP config. This is only for the CLI; the direct
+`python3 .../mcp.py` entry above is the smaller, dependency-free option.
 
 ## Tools
 
 | Tool | What it does |
 |---|---|
-| `ps4_info` | Build, uptime, PID, capabilities and local-build match |
-| `ps4_launch` | Launch an installed title |
-| `ps4_kill` | Kill by title id or app id |
-| `ps4_status` | Running state, app id, uptime |
-| `ps4_wait` | Wait for exit/crash/hang, in bounded chunks |
-| `ps4_install` | Upload + install; optional launch and wait |
-| `ps4_uninstall` | Uninstall a title |
-| `ps4_upload` | Upload a file and verify SHA-256 |
-| `ps4_logs` | Read the slopvisor service log |
-| `ps4_klog` | Read the kernel/system log via GoldHEN klog |
-| `ps4_list` | List any console directory over FTP |
-| `ps4_download` | Download any readable console file; text inline |
-| `ps4_mkdir` | Create a directory, including missing parents |
-| `ps4_move` | Rename or move a file/directory |
-| `ps4_delete` | Delete one file; requires `confirm: true` |
-| `ps4_rmdir` | Remove one empty directory; requires `confirm: true` |
-| `ps4_pad_connect` | Attach and assign the virtual DualShock 4 |
-| `ps4_pad_disconnect` | Remove it |
-| `ps4_pad_status` | Handle, user and current mask |
-| `ps4_pad_tap` | Press a button/chord for a bounded time |
-| `ps4_pad_set` | Set buttons and stick positions |
-| `ps4_pad_run` | Hold the current state for 20 ms - 60 s |
-| `ps4_pad_neutral` | Release everything |
-| `ps4_screenshot` | Capture and return a PNG image |
-| `ps4_reload` | Read-only preflight by default; hot-reload with explicit 9090 approval |
-| `ps4_sequence` | Run up to 50 tool calls in one round trip |
+| `slopvisor_console_info` | Build, uptime, PID, capabilities and local-build match |
+| `slopvisor_app_launch` | Launch an installed title |
+| `slopvisor_app_kill` | Kill by title id or app id |
+| `slopvisor_app_status` | Running state, app id, uptime |
+| `slopvisor_app_wait` | Wait for exit/crash/hang, in bounded chunks |
+| `slopvisor_package_install` | Upload + install; optional launch and wait |
+| `slopvisor_package_uninstall` | Uninstall a title |
+| `slopvisor_file_upload` | Upload a file and verify SHA-256 |
+| `slopvisor_service_log` | Read the slopvisor service log |
+| `slopvisor_kernel_log` | Read the kernel/system log via GoldHEN klog |
+| `slopvisor_file_list` | List any console directory over FTP |
+| `slopvisor_file_download` | Download any readable console file; text inline |
+| `slopvisor_directory_create` | Create a directory, including missing parents |
+| `slopvisor_file_move` | Rename or move a file/directory |
+| `slopvisor_file_delete` | Delete one file; requires `confirm: true` |
+| `slopvisor_directory_remove` | Remove one empty directory; requires `confirm: true` |
+| `slopvisor_controller_connect` | Attach and assign the virtual DualShock 4 |
+| `slopvisor_controller_disconnect` | Remove it |
+| `slopvisor_controller_status` | Handle, user and current mask |
+| `slopvisor_controller_tap` | Press a button/chord for a bounded time |
+| `slopvisor_controller_set` | Set buttons and stick positions |
+| `slopvisor_controller_run` | Hold the current state for 20 ms - 60 s |
+| `slopvisor_controller_neutral` | Release everything |
+| `slopvisor_screenshot` | Capture and return a PNG image |
+| `slopvisor_payload_reload` | Read-only preflight by default; hot-reload with explicit 9090 approval |
+| `slopvisor_sequence` | Run up to 50 tool calls in one round trip |
 
 Button names: `cross`, `circle`, `square`, `triangle`, `up`, `down`, `left`,
 `right`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `options`, `share`, `ps`,
@@ -207,36 +239,36 @@ Example sequence:
 ```json
 {
   "steps": [
-    {"tool": "ps4_install", "arguments": {"local_path": "/tmp/game.pkg", "launch": true}},
-    {"tool": "ps4_pad_tap", "arguments": {"buttons": "cross", "duration_ms": 200}},
-    {"tool": "ps4_screenshot", "arguments": {"save_to": "runs/after-launch.png"}}
+    {"tool": "slopvisor_package_install", "arguments": {"local_path": "/tmp/game.pkg", "launch": true}},
+    {"tool": "slopvisor_controller_tap", "arguments": {"buttons": "cross", "duration_ms": 200}},
+    {"tool": "slopvisor_screenshot", "arguments": {"save_to": "runs/after-launch.png"}}
   ]
 }
 ```
 
 ## Logs and files
 
-- `ps4_logs` is slopvisor's own ring buffer: launch, install, pad and screenshot
+- `slopvisor_service_log` is slopvisor's own ring buffer: launch, install, pad and screenshot
   actions.
-- `ps4_klog` is the kernel/system stream from GoldHEN on port 3232. It is a
+- `slopvisor_kernel_log` is the kernel/system stream from GoldHEN on port 3232. It is a
   bounded one-shot read for boot failures, loader errors and crashes.
-- `ps4_list` and `ps4_download` use FTP. Point `ps4_download` at an app's log or
+- `slopvisor_file_list` and `slopvisor_file_download` use FTP. Point `slopvisor_file_download` at an app's log or
   config file to read it inline; pass `save_to` for binaries.
-- `ps4_mkdir`, `ps4_move`, `ps4_delete` and `ps4_rmdir` use FTP for build
+- `slopvisor_directory_create`, `slopvisor_file_move`, `slopvisor_file_delete` and `slopvisor_directory_remove` use FTP for build
   staging and cleanup. Paths are absolute, destructive calls require
   `confirm: true`, and every file tool rejects `/data/acnh` and
   `/user/data/acnh` so a stray agent command cannot touch that tree.
 
 ### Virtual pad assignment
 
-`ps4_pad_connect` creates a virtual DualShock 4. The console opens its
+`slopvisor_controller_connect` creates a virtual DualShock 4. The console opens its
 "Who's using this controller?" screen. The default `assign=true` waits for the
 sheet to render, then taps Cross to accept the focused profile. With several
 profiles, choose the intended user manually instead. AddDevice returning
 `0x803b0006` is
 expected: the device exists, and its handle arrives in `/dev/klog` as a
 `SCE_MBUS_EVENT_DEVICE_ADDED ... [subType:2]` line. slopvisor recovers that
-handle instead of patching SceShellCore. If no handle arrives, `ps4_logs` shows
+handle instead of patching SceShellCore. If no handle arrives, `slopvisor_service_log` shows
 the attempt, and the next connect is delayed so orphaned virtual pads cannot
 pile up.
 
@@ -244,7 +276,7 @@ pile up.
 
 The payload runs from memory. Uploading a new ELF replaces the file but not the
 running process, so `PING` can keep answering with the old build. If `doctor`
-reports `build: live ... != local ...`, or `ps4_info` returns
+reports `build: live ... != local ...`, or `slopvisor_console_info` returns
 `"build_matches_local": false`, first run `ps4-slopvisor reload` without
 `--allow-9090`. It checks the local ELF and the live `reload` capability without
 uploading anything. With explicit approval, `--allow-9090` activates the
@@ -308,7 +340,7 @@ itself does not add a new freeze path.
 
 ## Limitations
 
-- Input and screenshots target firmware 10.01. The package and payload are
+- Input and screenshots target firmware 13.52. The package and payload are
   0.3.0. The 0.2.8 descriptor handoff was live-tested (`0.2.8 -> 0.2.9-test ->
   0.2.8`, same pid and descriptor, `doctor` 6/6). The 0.3.0 transaction is
   locally built and unit-tested but not yet live-tested. The first activation
@@ -319,7 +351,7 @@ itself does not add a new freeze path.
   hangs is not overwritten; the host reports manual recovery. Failures after
   activation are reported as `ReloadError` with the observed partial state.
 - 0.2.4's klog polling and AddDevice latch remain in 0.3.0. `doctor` and
-  `ps4_info` report a live/local build mismatch instead of trusting an old
+  `slopvisor_console_info` report a live/local build mismatch instead of trusting an old
   in-memory build. The 0.1.0 and 0.2.1 payloads plus
   `/data/GoldHEN/payloads.ini.bak-ps4-slopvisor` remain on the console; the
   previous 0.2.3 ELF is saved locally at `/tmp/slopvisor-0.2.3.elf` and the

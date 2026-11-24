@@ -884,7 +884,7 @@ class Console:
                     result["next_step"] = (
                         "The controller already exists. If the console is still showing "
                         "'Who's using this controller?', choose the profile on the console "
-                        "or call ps4_pad_tap with cross."
+                        "or call slopvisor_controller_tap with cross."
                     )
                 return result
         except (ServerError, ProtocolError):
@@ -900,7 +900,8 @@ class Console:
             result["assignment"] = "cross_tap_sent"
             result["next_step"] = (
                 "If the console still shows 'Who's using this controller?', "
-                "choose the profile on the console, then run ps4_pad_status."
+                "choose the profile on the console, then run "
+                "slopvisor_controller_status."
             )
         return result
 
@@ -986,8 +987,9 @@ class Console:
             if exc.name == "PAD_UNAVAILABLE":
                 raise ScreenshotError(
                     "the virtual pad is not attached or not assigned; run "
-                    "ps4_pad_connect and accept the console's 'Who's using this "
-                    "controller?' prompt, then check ps4_logs for the klog handle") from exc
+                    "slopvisor_controller_connect and accept the console's 'Who's "
+                    "using this controller?' prompt, then check "
+                    "slopvisor_service_log for the klog handle") from exc
             raise
         deadline = time.monotonic() + self.config.screenshot_timeout
         newest: RemoteFile | None = None
@@ -1024,8 +1026,8 @@ class Console:
         results = []
         for index, step in enumerate(steps):
             tool = str(step.get("tool", ""))
-            if tool == "ps4_sequence":
-                raise SlopvisorError("nested ps4_sequence is not allowed")
+            if tool == "slopvisor_sequence":
+                raise SlopvisorError("nested slopvisor_sequence is not allowed")
             result = execute_tool(self, tool, step.get("arguments") or {})
             results.append({"index": index, "tool": tool, "result": result})
             if result.get("isError") and step.get("stop_on_error", True):

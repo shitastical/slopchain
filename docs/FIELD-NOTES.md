@@ -200,7 +200,7 @@ MCP process).
 
 ## 13. Environment and unknowns
 
-- Firmware target: 10.01. GoldHEN 2.4b18.10+ is required for ELF AutoRun.
+- Firmware target: 13.52. GoldHEN 2.4b18.10+ is required for ELF AutoRun.
 - `EPERM` behavior and descriptor inheritance are specific to the observed
   GoldHEN/host combination. They have not been tested across GoldHEN versions,
   other loaders, or other firmware.
