@@ -11,8 +11,8 @@ from pathlib import Path, PurePosixPath
 from typing import Callable
 
 from .client import (ConsoleFTP, KlogClient, NoReply, PayloadLoader, ProtocolError,
-                     RemoteFile, ScreenshotError, ServerError, ServiceClient,
-                     SlopvisorError, Unreachable)
+                     ReloadError, RemoteFile, ScreenshotError, ServerError,
+                     ServiceClient, SlopvisorError, Unreachable)
 from .discovery import discover_console
 
 BUTTONS = {
@@ -47,12 +47,35 @@ BUTTON_ALIASES = {
 
 
 PROTECTED_PATHS = ("/data/acnh", "/user/data/acnh")
-PAYLOAD_COPIES = ("/data/payloads/slopvisor.elf",
-                  "/user/data/payloads/slopvisor.elf")
+AUTORUN_PAYLOAD = "/user/data/payloads/slopvisor.elf"
+PAYLOAD_COPIES = ("/data/payloads/slopvisor.elf", AUTORUN_PAYLOAD)
 RELOAD_STATE_PATHS = ("/user/data/slopvisor/reload-state",
                       "/data/slopvisor/reload-state")
+HANDOFF_PATHS = ("/user/data/slopvisor/handoff",
+                 "/user/data/slopvisor/handoff.recovery",
+                 "/data/slopvisor/handoff",
+                 "/data/slopvisor/handoff.recovery")
+CLAIM_PATHS = ("/user/data/slopvisor/claim", "/data/slopvisor/claim")
+LAST_GOOD_PATH = "/user/data/slopvisor/last-good"
+MAX_PAYLOAD_BYTES = 4 * 1024 * 1024
 
 _BUILD_RE = re.compile(rb"slopvisor-\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?")
+
+
+def _kv(text: str | None) -> dict[str, str]:
+    """Parse the payload's whitespace-separated key=value evidence files."""
+    fields: dict[str, str] = {}
+    if not text:
+        return fields
+    for part in text.replace("\n", " ").split():
+        if "=" in part:
+            key, value = part.split("=", 1)
+            fields[key] = value
+    return fields
+
+
+def _token_matches(text: str | None, token: str) -> bool:
+    return _kv(text).get("token") == str(token)
 
 
 def payload_build_bytes(data: bytes) -> str | None:
@@ -419,7 +442,14 @@ class Console:
 
     # -- payload reload -----------------------------------------------------------------
     def _read_reload_state(self, token: str, timeout: float = 4.0) -> str | None:
-        """Wait for the payload's token-tagged thread-exit evidence over FTP."""
+        """Wait for token-tagged state evidence over FTP.
+
+        Only ``failed`` and ``aborted`` stop the wait early. ``exiting`` is
+        returned after a second read, which lets a surviving old generation
+        overwrite it if ``SYS_thr_exit`` unexpectedly returns. ``committed`` and
+        ``promoted`` belong to the replacement and do not mean the old thread is
+        still running.
+        """
         deadline = time.monotonic() + max(0.5, timeout)
         saw_exiting = False
         while time.monotonic() < deadline:
@@ -428,31 +458,197 @@ class Console:
                     text = self._ftp.read_text(path)
                 except SlopvisorError:
                     continue
-                if not text or f"token={token}" not in text:
+                if not _token_matches(text, token):
                     continue
-                if "state=failed" in text:
+                state = _kv(text).get("state")
+                if state in ("failed", "aborted"):
                     return text
-                if "state=exiting" in text:
-                    if not saw_exiting:
-                        # Give a returning thr_exit time to overwrite the file.
-                        saw_exiting = True
-                        time.sleep(0.5)
-                        break
-                    return text
-            else:
-                time.sleep(0.1)
+                if state == "exiting":
+                    if saw_exiting:
+                        return text
+                    saw_exiting = True
+                    # Give a returning thr_exit time to overwrite the file.
+                    time.sleep(0.5)
+                    break
+            time.sleep(0.1)
         return None
+
+    def _read_token_file(self, paths: tuple[str, ...], token: str) -> dict | None:
+        """Return the first token-matching key=value file, or None."""
+        for path in paths:
+            try:
+                text = self._ftp.read_text(path)
+            except SlopvisorError:
+                continue
+            if not _token_matches(text, token):
+                continue
+            fields = _kv(text)
+            fields["path"] = path
+            return fields
+        return None
+
+    def _read_marker(self, token: str) -> dict | None:
+        marker = self._read_token_file(HANDOFF_PATHS, token)
+        if marker is None:
+            return None
+        try:
+            fd = int(marker.get("fd", "-1"))
+            port = int(marker.get("port", "-1"))
+        except ValueError:
+            return None
+        if not 0 <= fd <= 1023 or port != int(self.config.port):
+            return None
+        return marker
+
+    def _read_claim(self, token: str) -> dict | None:
+        return self._read_token_file(CLAIM_PATHS, token)
+
+    def _last_good(self, live_build: str | None) -> tuple[dict | None, bytes | None, str | None]:
+        """Find a verified payload that can replace a failed candidate.
+
+        Prefer the payload that a reboot would actually execute (AutoRun), then
+        the live copy, then the staged copy. A file is only accepted when its
+        embedded build string matches the generation that is currently serving,
+        so an unrelated or truncated ELF can never be injected as a fallback.
+        """
+        seen: set[str] = set()
+        errors: list[str] = []
+        for remote in (AUTORUN_PAYLOAD, *PAYLOAD_COPIES):
+            if remote in seen:
+                continue
+            seen.add(remote)
+            try:
+                data = self._ftp.download(remote, max_bytes=MAX_PAYLOAD_BYTES + 1)
+            except SlopvisorError as exc:
+                errors.append(f"{remote}: {exc}")
+                continue
+            if len(data) > MAX_PAYLOAD_BYTES:
+                errors.append(f"{remote}: larger than {MAX_PAYLOAD_BYTES} bytes")
+                continue
+            build = payload_build_bytes(data)
+            if not build:
+                errors.append(f"{remote}: no build string")
+                continue
+            if live_build and build != live_build:
+                errors.append(f"{remote}: build {build} does not match live {live_build}")
+                continue
+            return ({"remote": remote, "build": build, "bytes": len(data),
+                     "sha256": hashlib.sha256(data).hexdigest()}, data, None)
+        return (None, None, "; ".join(errors) or "no readable payload copy")
+
+    def _wait_for_build(self, build: str, timeout: float) -> tuple[dict | None, str]:
+        deadline = time.monotonic() + max(1.0, timeout)
+        last = "no reply from 9103"
+        while time.monotonic() < deadline:
+            try:
+                info = self.info()
+            except SlopvisorError as exc:
+                last = str(exc)
+            else:
+                if info.get("build") == build:
+                    return info, ""
+                last = f"9103 still reports {info.get('build')}"
+            time.sleep(0.25)
+        return None, last
+
+    def _publish_payload_copy(self, local: Path, data: bytes, local_sha: str,
+                              remote: str) -> dict:
+        """Stage, rename and verify one final payload copy."""
+        staging = remote + ".next"
+        self._ftp.ensure_dir(str(PurePosixPath(remote).parent))
+        self._ftp.upload(local, staging)
+        staged_data = self._ftp.download(staging, max_bytes=len(data) + 1024)
+        staged_sha = hashlib.sha256(staged_data).hexdigest()
+        if len(staged_data) != len(data) or staged_sha != local_sha:
+            raise SlopvisorError(
+                f"staged payload verification failed at {staging} "
+                f"(console {staged_sha}/{len(staged_data)} bytes, local "
+                f"{local_sha}/{len(data)} bytes); this final path was not changed")
+        self._ftp.rename(staging, remote)
+        remote_data = self._ftp.download(remote, max_bytes=len(data) + 1024)
+        remote_sha = hashlib.sha256(remote_data).hexdigest()
+        if len(remote_data) != len(data) or remote_sha != local_sha:
+            raise SlopvisorError(
+                f"installed payload verification failed at {remote} "
+                f"(console {remote_sha}/{len(remote_data)} bytes, local "
+                f"{local_sha}/{len(data)} bytes); inspect both copies before rebooting")
+        return {"remote": remote, "bytes": len(remote_data), "sha256": remote_sha}
+
+    def _install_candidate(self, local: Path, data: bytes, local_sha: str) -> list[dict]:
+        """Publish /data first, then AutoRun only if it is a distinct old file.
+
+        The two paths are aliases on the console, so staging both `.next` names
+        makes the second rename lose its source. Publishing the first copy and
+        then checking AutoRun handles both aliases and a genuinely separate
+        copy. AutoRun is still the last path changed, so a reboot can never
+        start an unverified payload.
+        """
+        installed = [self._publish_payload_copy(
+            local, data, local_sha, PAYLOAD_COPIES[0])]
+        for remote in PAYLOAD_COPIES[1:]:
+            remote_data = self._ftp.download(remote, max_bytes=len(data) + 1024)
+            if (len(remote_data) == len(data) and
+                    hashlib.sha256(remote_data).hexdigest() == local_sha):
+                installed.append({"remote": remote, "bytes": len(remote_data),
+                                  "sha256": local_sha})
+                continue
+            installed.append(self._publish_payload_copy(
+                local, data, local_sha, remote))
+        return installed
+
+    def _activate_fallback(self, loader: PayloadLoader, last_good_data: bytes,
+                           fallback: dict, timeout: float) -> tuple[int, dict]:
+        sent = loader.send(last_good_data)
+        info, last = self._wait_for_build(str(fallback["build"]), timeout)
+        if info is None:
+            raise SlopvisorError(
+                f"the last-good {fallback['build']} was sent to 9090 but did not "
+                f"answer within {timeout:.0f}s ({last}); manual recovery is required")
+        return sent, info
+
+    def _abort_candidate(self, token: str, loader: PayloadLoader,
+                         fallback_data: bytes, fallback: dict,
+                         timeout: float) -> tuple[str, int, dict]:
+        """Abort an activated-but-uncommitted candidate and restore last-good.
+
+        This is the safe failure path for a failed COMMIT: the candidate has
+        already claimed the listener, so a second ELF can only be injected
+        after the candidate acknowledges ABORT and publishes its own recovery
+        handoff.
+        """
+        reply = self.client.command(f"ABORT {token}", timeout=10)
+        parts = reply.split()
+        if len(parts) != 2 or parts[0] != "ABORT" or not parts[1].isdigit():
+            raise ProtocolError(f"ABORT: unexpected reply {reply!r}")
+        abort_token = parts[1]
+        state = self._read_reload_state(abort_token, timeout=6.0)
+        if state is None or _kv(state).get("state") != "exiting":
+            raise SlopvisorError(
+                f"candidate acknowledged ABORT but did not publish exiting state "
+                f"for token {abort_token} ({state!r})")
+        time.sleep(0.5)
+        sent = loader.send(fallback_data)
+        info, last = self._wait_for_build(str(fallback["build"]), timeout)
+        if info is None:
+            raise SlopvisorError(
+                f"the last-good {fallback['build']} was sent after ABORT but did "
+                f"not answer within {timeout:.0f}s ({last})")
+        return abort_token, sent, info
 
     def reload(self, local: str | Path | None = None, allow_9090: bool = False,
                loader_port: int = 9090, timeout_seconds: float = 20.0,
                loader: PayloadLoader | None = None) -> dict:
-        """Prepare or perform a no-reboot payload update.
+        """Prepare or perform a transactional no-reboot payload update.
 
         Preflight (allow_9090=False) is read-only: it checks the local ELF, the
-        live RELOAD capability and the build mismatch, but uploads nothing and
-        never connects to 9090. With explicit approval, upload both payload
-        copies, ask the old payload to end its thread, verify its exit evidence,
-        send the ELF to GoldHEN's 9090 loader, and wait for the new build.
+        live RELOAD capability, the build mismatch, and the last-good fallback,
+        but uploads nothing and never connects to 9090. With explicit approval,
+        activate the candidate in memory, verify its claim, commit and promote
+        it, then stage and rename both disk copies. No permanent copy is changed
+        before the candidate answers. If it never claims the listener, the
+        previous generation is re-injected as a fallback. If it claims but does
+        not answer, nothing is auto-injected over it; the result says manual
+        recovery is required.
         """
         path = (Path(local).expanduser() if local else
                 Path(__file__).resolve().parent.parent / "payload" / "slopvisor.elf")
@@ -462,12 +658,13 @@ class Console:
         build = payload_build_bytes(data)
         if not build:
             raise SlopvisorError(f"no build string in payload: {path}")
-        if len(data) > 4 * 1024 * 1024:
+        if len(data) > MAX_PAYLOAD_BYTES:
             raise SlopvisorError(f"payload is unexpectedly large: {len(data)} bytes")
 
         info = self.info()
         live_build = info.get("build")
         caps = set(info.get("capabilities") or [])
+        fallback, fallback_data, fallback_error = self._last_good(live_build)
         common = {
             "local_payload": str(path),
             "local_build": build,
@@ -475,42 +672,45 @@ class Console:
             "payload_bytes": len(data),
             "upload_targets": list(PAYLOAD_COPIES),
             "allow_9090": bool(allow_9090),
+            "last_good": fallback,
+            "last_good_error": fallback_error,
         }
         if live_build == build:
             return {**common, "ready": True, "already_live": True,
-                    "activated": False,
+                    "activated": False, "promoted": False,
+                    "rolled_back": False, "sent_9090": False, "uploaded": [],
                     "note": "this build is already answering on 9103; nothing was sent"}
         if "reload" not in caps:
             raise SlopvisorError(
                 f"live {live_build} has no RELOAD command; start the new payload once "
                 "from GoldHEN's payload menu (no reboot needed), then later updates "
                 "can use this command")
+        if fallback is None:
+            common["ready"] = False
+        else:
+            common["ready"] = True
         if not allow_9090:
-            return {**common, "ready": True, "already_live": False,
-                    "activated": False, "sent_9090": False, "uploaded": [],
+            return {**common, "already_live": False, "activated": False,
+                    "promoted": False, "rolled_back": False,
+                    "sent_9090": False, "uploaded": [],
                     "note": ("preflight only: nothing was uploaded or sent to 9090. "
                              "Re-run with explicit 9090 approval to activate the new build.")}
+        if fallback is None or fallback_data is None:
+            raise SlopvisorError(
+                "refusing to unload the live payload without a verified last-good "
+                f"fallback ({fallback_error}); reboot or install a known-good copy first")
 
         timeout_seconds = max(5.0, min(60.0, float(timeout_seconds)))
         loader = loader or PayloadLoader(self.config.host, loader_port,
                                          timeout=min(10.0, timeout_seconds))
         # Do not open a probe connection: GoldHEN's BinLoader treats an empty
-        # connection as a failed payload and can stop listening. The first 9090
-        # contact must be the actual ELF send, after the old thread has exited.
-
-        uploads = []
+        # connection as a failed payload and can stop listening. Every 9090
+        # contact below is an actual ELF send.
         local_sha = hashlib.sha256(data).hexdigest()
-        for remote in PAYLOAD_COPIES:
-            self._ftp.ensure_dir(str(PurePosixPath(remote).parent))
-            self._ftp.upload(path, remote)
-            remote_data = self._ftp.download(remote, max_bytes=max(1, len(data) + 1024))
-            remote_sha = hashlib.sha256(remote_data).hexdigest()
-            if remote_sha != local_sha:
-                raise SlopvisorError(
-                    f"payload verification failed at {remote} "
-                    f"(console {remote_sha}, local {local_sha}); nothing was sent to 9090")
-            uploads.append({"remote": remote, "bytes": len(remote_data),
-                            "sha256": remote_sha})
+        base_result = {**common, "sent_9090": False, "uploaded": [],
+                       "activated": False, "committed": False,
+                       "promoted": False, "rolled_back": False,
+                       "manual_recovery_required": False}
 
         reply = self.client.command("RELOAD", timeout=10)
         parts = reply.split()
@@ -519,13 +719,18 @@ class Console:
         token = parts[1]
         # The old payload hands its listening socket to the replacement, so 9103
         # stays bound throughout the handoff; port closure is not evidence of
-        # anything. The token-tagged exit-state file is.
+        # anything. The token-tagged state file is.
         state = self._read_reload_state(token, timeout=6.0)
         if state is None:
             raise SlopvisorError(
                 "could not confirm that the old payload thread exited; 9090 was not "
                 "touched. Use GoldHEN's payload menu or reboot before retrying.")
-        if "state=failed" in state:
+        state_fields = _kv(state)
+        if state_fields.get("state") == "aborted":
+            raise SlopvisorError(
+                f"the old payload aborted the handoff ({state.strip()}); it is still "
+                "serving on 9103 and 9090 was not touched. Fix storage and retry.")
+        if state_fields.get("state") == "failed":
             raise SlopvisorError(
                 f"the payload thread-exit syscall failed ({state.strip()}); 9090 was "
                 "not touched. Use GoldHEN's payload menu or reboot before retrying.")
@@ -533,33 +738,140 @@ class Console:
         # thr_exit is asynchronous. Give it time to finish before the loader
         # starts a second payload thread in the same host process.
         time.sleep(0.5)
-
         try:
             sent = loader.send(data)
         except SlopvisorError as exc:
             raise SlopvisorError(
                 f"the old payload exited, but the new ELF could not be sent to "
-                f"9090 ({exc}); 9103 is offline. Reboot the console or start the "
-                "payload from GoldHEN's payload menu.") from exc
-        deadline = time.monotonic() + timeout_seconds
-        last = "no reply from 9103"
-        while time.monotonic() < deadline:
+                f"9090 ({exc}); 9103 is offline and the handoff marker is still on "
+                "disk. Reboot the console before retrying; do not upload the new "
+                "ELF over the live copies.") from exc
+        base_result.update({"sent_9090": True, "loader_bytes": sent, "token": token})
+
+        new_info, last = self._wait_for_build(build, timeout_seconds)
+        if new_info is None:
+            claim = self._read_claim(token)
+            marker = self._read_marker(token)
+            if claim is not None:
+                base_result.update({
+                    "manual_recovery_required": True,
+                    "claim": claim,
+                    "note": ("the candidate claimed the listening socket but did "
+                             "not answer; it was not overwritten. Reboot or use "
+                             "GoldHEN's payload menu.")})
+                raise ReloadError(
+                    f"{build} claimed the listener but did not answer within "
+                    f"{timeout_seconds:.0f}s ({last}); manual recovery is required",
+                    base_result)
+            if marker is not None:
+                # No candidate claim means no process owns the socket. Re-inject
+                # the exact build that was serving before this transaction.
+                try:
+                    fallback_sent, fallback_info = self._activate_fallback(
+                        loader, fallback_data, fallback, timeout_seconds)
+                except SlopvisorError as exc:
+                    base_result.update({"manual_recovery_required": True,
+                                        "marker": marker, "note": str(exc)})
+                    raise ReloadError(
+                        f"the candidate did not start and the last-good fallback "
+                        f"failed ({exc}); manual recovery is required",
+                        base_result) from exc
+                return {**base_result, "ready": True,
+                        "activated": False, "promoted": False,
+                        "rolled_back": True, "rollback_build": fallback["build"],
+                        "rollback_sha256": fallback["sha256"],
+                        "rollback_pid": fallback_info.get("pid"),
+                        "fallback_bytes": fallback_sent, "marker": marker,
+                        "manual_recovery_required": False,
+                        "note": ("the candidate never claimed the listener; the "
+                                 "verified last-good build was restored automatically. "
+                                 "No final payload copy was changed.")}
+            base_result["manual_recovery_required"] = True
+            raise ReloadError(
+                f"the new ELF was sent to 9090 but {build} did not answer within "
+                f"{timeout_seconds:.0f}s and no handoff marker was found ({last}); "
+                "manual recovery is required", base_result)
+
+        if "commit" not in set(new_info.get("capabilities") or []):
+            base_result.update({
+                "activated": True, "pid": new_info.get("pid"),
+                "manual_recovery_required": True,
+                "note": "the candidate is live but lacks transactional control commands"})
+            raise ReloadError(
+                f"{build} is answering but does not advertise COMMIT; it is live, "
+                "not promoted, and no disk copy was changed", base_result)
+
+        base_result.update({"activated": True, "pid": new_info.get("pid")})
+        commit_error: str | None = None
+        try:
+            commit_reply = self.client.command(
+                f"COMMIT {token} {local_sha}", timeout=10)
+        except SlopvisorError as exc:
+            commit_error = str(exc)
+        else:
+            expected_commit = f"COMMIT {build} {local_sha}"
+            if commit_reply != expected_commit:
+                commit_error = (f"COMMIT returned {commit_reply!r}, expected "
+                                f"{expected_commit!r}")
+        if commit_error is not None:
+            # The candidate is alive but has not authorized a disk update. Ask it
+            # to hand off again to the verified last-good build rather than
+            # leaving an uncommitted generation running indefinitely.
             try:
-                new_info = self.info()
+                abort_token, fallback_sent, fallback_info = self._abort_candidate(
+                    token, loader, fallback_data, fallback, timeout_seconds)
             except SlopvisorError as exc:
-                last = str(exc)
-            else:
-                if new_info.get("build") == build:
-                    return {**common, "ready": True, "activated": True,
-                            "sent_9090": True, "loader_bytes": sent, "token": token,
-                            "uploaded": uploads, "pid": new_info.get("pid"),
-                            "capabilities": new_info.get("capabilities")}
-                last = f"9103 still reports {new_info.get('build')}"
-            time.sleep(0.25)
-        raise SlopvisorError(
-            f"the new ELF was sent to 9090 but {build} did not answer within "
-            f"{timeout_seconds:.0f}s ({last}); check klog and use GoldHEN's payload "
-            "menu or reboot")
+                base_result.update({"manual_recovery_required": True,
+                                    "abort_error": str(exc)})
+                raise ReloadError(
+                    f"{build} is live but COMMIT failed ({commit_error}); the "
+                    f"automatic rollback also failed ({exc}). No disk copy was "
+                    "changed; manual recovery is required.", base_result) from exc
+            return {**base_result, "ready": True, "activated": True,
+                    "committed": False, "promoted": False, "rolled_back": True,
+                    "abort_token": abort_token,
+                    "rollback_build": fallback["build"],
+                    "rollback_sha256": fallback["sha256"],
+                    "rollback_pid": fallback_info.get("pid"),
+                    "fallback_bytes": fallback_sent,
+                    "manual_recovery_required": False,
+                    "note": (f"COMMIT failed ({commit_error}); the uncommitted "
+                             "candidate was aborted and the verified last-good "
+                             "build was restored. No disk copy was changed.")}
+        base_result["committed"] = True
+
+        try:
+            uploads = self._install_candidate(path, data, local_sha)
+        except SlopvisorError as exc:
+            base_result.update({"install_error": str(exc)})
+            raise ReloadError(
+                f"{build} is live and committed, but installing the payload copies "
+                f"failed ({exc}); the candidate is still serving. Do not reboot "
+                "until both copies verify.", base_result) from exc
+        base_result["uploaded"] = uploads
+
+        try:
+            promote_reply = self.client.command(
+                f"PROMOTE {token} {local_sha}", timeout=10)
+        except SlopvisorError as exc:
+            raise ReloadError(
+                f"{build} is live, committed, and on disk, but PROMOTE failed "
+                f"({exc}); the last-good file was not updated", base_result) from exc
+        expected_promote = f"PROMOTE {build} {local_sha}"
+        if promote_reply != expected_promote:
+            raise ReloadError(
+                f"PROMOTE returned {promote_reply!r}, expected "
+                f"{expected_promote!r}; the candidate is live and on disk but not "
+                "promoted", base_result)
+        base_result["promoted"] = True
+        base_result["ready"] = True
+        base_result["note"] = ("candidate activated, committed, both copies "
+                               "verified, and last-good updated")
+        try:
+            base_result["device_state"] = self.client.command("STATE", timeout=5)
+        except SlopvisorError:
+            pass
+        return base_result
 
     # -- controller ---------------------------------------------------------------------
     def pad_connect(self, user_id: int = 1, assign: bool = True) -> dict:

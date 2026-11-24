@@ -5,7 +5,7 @@ shaped the way it is. It is the map; the detailed protocol is in
 [PROTOCOL.md](PROTOCOL.md), the reload design is in [RELOAD.md](RELOAD.md), and
 the platform findings are in [FIELD-NOTES.md](FIELD-NOTES.md).
 
-Current release: **0.2.8**. The shipped payload is a flat ELF, not a process.
+Current release: **0.3.0**. The shipped payload is a flat ELF, not a process.
 
 ## 1. System shape
 
@@ -74,11 +74,12 @@ before anything can fail on credentials:
 3. Create `/user/data/slopvisor` and open `service.log` (append, 0666).
 4. Log the build, pid, port, and SHA-256 self-test.
 5. Try `inherited_listener()`:
-   - no `/user/data/slopvisor/handoff` -> normal boot;
-   - valid marker and descriptor -> adopt it, skip `bind()`, skip `listen()`,
-     and skip the credential primitive.
+   - no `handoff` or `handoff.recovery` -> normal boot;
+   - valid marker and descriptor -> write `claim`, adopt it, skip `bind()`,
+     skip `listen()`, and skip the credential primitive.
 6. Normal boot only: raise authid/caps, then `socket()` + `bind()` + `listen()`.
-7. Log `accept waiting` and enter the accept loop.
+7. Log `accept waiting` and enter the accept loop. The first `EPERM`/`EACCES`
+   accept failure retries once with raised credentials.
 
 Boot markers are written to both `/data/slopvisor-boot.txt` and
 `/user/data/slopvisor-boot.txt` because different hosts mount different paths.
@@ -86,9 +87,11 @@ Each marker is `stage pid=<pid> errno=<errno>` and truncates the file, so the
 last stage is the current state. Useful stages:
 
 `entry`, `main`, `dir`, `service-creds-inherited`, `service-creds-raised`,
-`service-creds-failed`, `bind`, `bind-inherited`, `bind-failed`, `listening`,
-`listener-handoff`, `reload-exiting`, `reload-thread-exit-failed`,
-`listener-inherited`, `creds-kept-for-reload`, `stopped`.
+`service-creds-failed`, `accept-creds-raised`, `bind`, `bind-inherited`,
+`bind-failed`, `listening`, `listener-handoff`, `listener-handoff-rollback`,
+`handoff-marker-failed`, `handoff-state-failed`, `reload-exiting`,
+`reload-thread-exit-failed`, `listener-inherited`,
+`listener-inherited-rollback`, `creds-kept-for-reload`, `stopped`.
 
 ## 4. Listener and command loop
 
@@ -106,8 +109,11 @@ last stage is the current state. Useful stages:
   by exactly the announced bytes. `LOGS` is the only multi-line reply.
 - `QUIT` sets `g_quit` and parks; it closes the listener, removes the pad, and
   restores credentials.
-- `RELOAD` sets `g_reload` and `g_quit`; the loop exits, hands off the listener,
-  keeps credentials raised, writes reload-state, and calls `thr_exit`.
+- `RELOAD` sets `g_reload` and `g_quit`; the loop removes the pad, atomically
+  publishes the marker and state, keeps credentials raised, and calls
+  `thr_exit`. A marker/state failure writes `aborted` and keeps serving.
+- `COMMIT`, `PROMOTE`, `ABORT`, and `STATE` implement the transaction on the
+  replacement. A normal payload-menu start has no token and cannot commit.
 
 ## 5. Host-side layering
 
@@ -140,8 +146,11 @@ exception and returns `isError` rather than terminating the server. Nested
 | Path | Writer | Purpose |
 |---|---|---|
 | `/user/data/slopvisor/service.log` | payload | Append-only service log |
-| `/user/data/slopvisor/reload-state` | payload | Token-tagged thread-exit evidence |
-| `/user/data/slopvisor/handoff` | payload | Listener descriptor handoff, consumed once |
+| `/user/data/slopvisor/reload-state` | payload | Token-tagged transaction evidence |
+| `/user/data/slopvisor/handoff` | payload | Normal listener handoff, consumed once |
+| `/user/data/slopvisor/handoff.recovery` | payload | Rollback handoff after `ABORT` |
+| `/user/data/slopvisor/claim` | replacement | Proof that the replacement adopted the listener |
+| `/user/data/slopvisor/last-good` | promoted replacement | Last committed build and SHA-256 |
 | `/data/slopvisor-boot.txt` | payload | Boot stage for hosts that mount `/data` |
 | `/user/data/slopvisor-boot.txt` | payload | Boot stage for hosts that mount `/user/data` |
 | `/data/payloads/slopvisor.elf` | installer, reload | Payload copy |
@@ -150,21 +159,27 @@ exception and returns `isError` rather than terminating the server. Nested
 | `payloads.ini.bak-ps4-slopvisor` | installer | Pre-change backup |
 | `/user/av_contents/photo/...` | system | Screenshots fetched over FTP |
 
-Both payload copies are written and hash-verified before a reload contacts
-9090. The canonical AutoRun entry is exactly
-`/user/data/payloads/slopvisor.elf = 1`; the installer removes any other
-slopvisor entry so two services cannot start on the same boot.
+The `/data` copy is staged as `.next` and hash-verified only after the candidate
+answers and accepts `COMMIT`. After publishing it, the host verifies AutoRun and
+only stages that path if it is a distinct old file; `/data` and `/user/data` are
+aliases on this console, so staging both would make the second rename lose its
+source. AutoRun is still the last path changed, so a reboot never starts an
+unverified candidate. The canonical AutoRun entry is exactly `/user/data/payloads/slopvisor.elf = 1`; the installer removes
+any other slopvisor entry so two services cannot start on the same boot.
 
 ## 7. Reload in one paragraph
 
-The old generation writes a marker naming its live listening descriptor and
-leaves the socket open, then exits only its thread. The replacement validates
-the descriptor with a raw `getsockname` syscall and accepts on it, skipping
-`bind()` entirely. The host verifies both uploaded copies, waits for matching
-token-tagged `state=exiting`, waits 0.5 s for `thr_exit` to finish, then sends
-the ELF to GoldHEN's 9090 loader. It never waits for 9103 to close and never
-opens a bare 9090 connection. See [RELOAD.md](RELOAD.md) for the full state
-machine and failure matrix.
+The old generation atomically writes a marker naming its live listening
+descriptor and leaves the socket open, then exits only its thread. The
+replacement writes a claim, validates the descriptor with a raw `getsockname`
+syscall, and accepts on it, skipping `bind()` entirely. The host waits for
+matching token-tagged `state=exiting`, sends the candidate to GoldHEN's 9090
+loader, and requires the candidate to answer and accept `COMMIT`. Only then
+does it publish the disk copies, verify them, and send `PROMOTE`. If the candidate
+never claims the socket, verified last-good is re-injected; a claimed but hung
+candidate is never overwritten. The host never waits for 9103 to close and
+never opens a bare 9090 connection. See [RELOAD.md](RELOAD.md) for the full
+state machine and failure matrix.
 
 ## 8. Design rules
 
@@ -175,8 +190,9 @@ These are load-bearing; changing them can reintroduce a freeze or a wedge.
    reliable way to `bind()` again in the same host process.
 3. **Never probe 9090 with a bare connection.** GoldHEN's BinLoader treats an
    empty connection as a failed payload. The first contact is the real send.
-4. **Never send an ELF to 9090 without matching exit evidence.** Upload first,
-   verify both SHA-256 values, then require the token-tagged state file.
+4. **Never send an ELF to 9090 without matching exit evidence.** Stage and
+   verify the candidate locally, require the token-tagged state file, and do
+   not touch the final disk copies until the candidate commits.
 5. **Never let the payload create threads.** The bundled pthread stubs are not
    real threads; all work stays on the command thread with bounded loops.
 6. **Keep commands serialized.** No shared-state race between pad and install.

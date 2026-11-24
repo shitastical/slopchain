@@ -15,9 +15,9 @@ failure analysis are in [ARCHITECTURE.md](ARCHITECTURE.md) and
 | GoldHEN FTP | TCP 2121, anonymous |
 | GoldHEN klog | TCP 3232 |
 | GoldHEN loader | TCP 9090, raw ELF, no probe |
-| Release build | `slopvisor-0.2.8` |
-| Release ELF | `payload/slopvisor.elf`, 484,232 bytes |
-| Release SHA-256 | `59d76fbce8435061ef179c397f464517aad18c70b4af9e0aa403eb839aa45c03` |
+| Release build | `slopvisor-0.3.0` |
+| Release ELF | `payload/slopvisor.elf`, 490,080 bytes |
+| Release SHA-256 | `55f94f0563d81e12ce3891311b9a13d500b7ede3c1fb80bf55052d016e2130b8` |
 | AutoRun entry | `/user/data/payloads/slopvisor.elf = 1` |
 | Payload copies | `/data/payloads/slopvisor.elf`, `/user/data/payloads/slopvisor.elf` |
 
@@ -28,17 +28,18 @@ python3 tools/install.py --host auto --dry-run
 python3 tools/install.py --host auto
 ```
 
-The installer uploads `/data/payloads/slopvisor.elf`, downloads it and compares
-SHA-256, backs up `payloads.ini`, removes any other slopvisor AutoRun entry, and
-adds the canonical one. It does not use 9090 and does not touch `/data/acnh`.
+The installer stages and verifies `/data`, checks the AutoRun path (the two
+paths are aliases on this console), stages AutoRun only if it is distinct, and
+backs up `payloads.ini`, removes any other slopvisor AutoRun entry, and adds the
+canonical one. It does not use 9090 and does not touch `/data/acnh`.
 
 Activate once:
 
 - reboot the PS4, or
 - start the payload from GoldHEN's Payloader LaunchPad.
 
-A reboot is not needed for later updates once a 0.2.8+ build is live. The first
-activation of any RELOAD-capable build cannot be a hot reload.
+A reboot is not needed for later updates once a 0.3.0 build is live. The first
+activation of 0.3.0 cannot be a hot reload; 0.2.8 has no COMMIT/PROMOTE.
 
 Verify:
 
@@ -46,8 +47,8 @@ Verify:
 PS4_HOST=auto python3 -m ps4_slopvisor doctor
 ```
 
-Expected: six green checks, including `build: live slopvisor-0.2.8 matches
-local slopvisor-0.2.8` and `service: slopvisor-0.2.8 pid=<n>`.
+Expected: six green checks, including `build: live slopvisor-0.3.0 matches
+local slopvisor-0.3.0` and `service: slopvisor-0.3.0 pid=<n>`.
 
 ## 2. Routine hot update
 
@@ -58,12 +59,14 @@ PS4_HOST=auto python3 -m ps4_slopvisor reload
 ```
 
 This reads the local ELF, pings the console, checks the live `reload`
-capability, and compares builds. It uploads nothing and never contacts 9090.
-The result includes `ready`, `already_live`, `live_build`, `local_build`, and
+capability, and verifies a last-good copy whose embedded build matches the live
+build. It uploads nothing and never contacts 9090. The result includes `ready`,
+`already_live`, `last_good`, `live_build`, `local_build`, and
 `allow_9090: false`.
 
 Do not proceed if:
 
+- `ready` is false or `last_good` is null;
 - the live build has no `reload` capability (use the payload menu once);
 - the local ELF has no build string or is larger than 4 MiB;
 - the console is unreachable or FTP is down.
@@ -78,14 +81,18 @@ PS4_HOST=auto python3 -m ps4_slopvisor reload --allow-9090
 
 What happens:
 
-1. Upload both payload copies over FTP.
-2. Download and SHA-256 verify each copy.
-3. Send `RELOAD`, parse `OK RELOAD <token>`.
-4. Poll `reload-state` for matching `token=<token>` and `state=exiting`.
-5. Abort without 9090 if the state is missing, mismatched, or `state=failed`.
-6. Wait 0.5 s for `thr_exit`.
-7. Send the ELF to 9090 (first and only contact).
-8. Poll 9103 `PING` until the new build answers (default 20 s).
+1. Send `RELOAD`; parse `OK RELOAD <token>`.
+2. Poll `reload-state` for matching `token=<token>` and `state=exiting`.
+   `aborted`, `failed`, a missing token, or timeout stops before 9090.
+3. Wait 0.5 s for `thr_exit`.
+4. Send the candidate ELF to 9090 (actual bytes, first contact).
+5. Poll 9103 until the candidate build answers (default 20 s).
+6. If it never claims the socket, re-inject the verified last-good build.
+   If it claims but does not answer, stop and report manual recovery.
+7. Require `COMMIT`; send `COMMIT <token> <sha256>`.
+8. Stage and publish `/data/...elf`; verify the AutoRun path and only stage it
+   if it is distinct. `/data` and `/user/data` are aliases here.
+9. Verify both final paths and send `PROMOTE <token> <sha256>`.
 
 A healthy result:
 
@@ -93,13 +100,22 @@ A healthy result:
 {
   "ready": true,
   "activated": true,
+  "committed": true,
+  "promoted": true,
+  "rolled_back": false,
   "sent_9090": true,
   "live_build": "slopvisor-0.2.8",
-  "local_build": "slopvisor-0.2.8",
+  "local_build": "slopvisor-0.3.0",
   "pid": 46,
-  "token": "1701069916484"
+  "token": "1701069916484",
+  "uploaded": ["..."]
 }
 ```
+
+A fallback result has `rolled_back: true`, `activated: false`, and
+`rollback_build`. A partial failure is printed as a JSON result followed by an
+error and exits 1. Never assume a failed command changed nothing; read the
+`result` fields.
 
 ### 2.3 Verify after activation
 
@@ -111,37 +127,46 @@ PS4_HOST=auto python3 -m ps4_slopvisor logs --lines 40
 Look for:
 
 ```
-listener inherited fd=24 port=9103 token=<token>
+listener inherited fd=24 port=9103 token=<token> role=candidate
 service: inherited listener; credentials left as-is
-listening on 0.0.0.0:9103
+listening on 0.0.0.0:9103 role=candidate
+commit: build=slopvisor-0.3.0 sha256=<sha> token=<token>
+promote: build=slopvisor-0.3.0 sha256=<sha> token=<token>
 ```
 
-The handoff file `/user/data/slopvisor/handoff` must be absent after a
-successful reload. The old `reload-state` may remain (the host token-checks it).
+The handoff and claim files must be absent after promotion. `last-good` must
+name the promoted build. The old `reload-state` may remain; the host token-checks
+it.
 
 ## 3. Recovery
 
 | Observation | Action |
 |---|---|
-| Preflight: no `reload` capability | Start 0.2.8 once from GoldHEN's payload menu; no reboot needed |
+| Preflight `ready=false` / no `last_good` | Repair a payload copy or start 0.3.0 once from the payload menu/reboot |
+| Preflight: no `reload` capability | Start 0.3.0 once from GoldHEN's payload menu; no reboot needed |
 | `doctor`: live/local mismatch but 9103 works | Preflight, then approved reload |
+| `state=aborted` | Old build still serving; fix FTP/storage and retry. 9090 untouched |
 | Reload aborts before 9090 | Console still runs the old build; fix FTP/state and retry |
-| Reload says old thread exited but 9090 send failed | 9103 is offline; reboot or payload-menu start |
-| New build sent but no PING | Read `slopvisor-boot.txt` and `service.log`; reboot |
-| 9103 accepts but no reply | Listener inherited with no acceptor; reboot |
-| Boot marker `bind-failed` | Port busy or credentials missing; reboot, then check 9103 |
+| Old thread exited, 9090 send failed | 9103 is offline; reboot or payload-menu start. Do not upload over the copies |
+| Candidate never answers, no claim | Last-good is re-injected automatically; check `rolled_back` |
+| Candidate claims but no answer | Manual recovery; do not inject a second ELF. Reboot |
+| `COMMIT` fails | Host sends `ABORT` and restores last-good; if that fails, manual recovery |
+| Install/`PROMOTE` fails | Candidate may still be live; read `result`, do not reboot until both copies verify |
 | `state=failed` | `thr_exit` returned; reboot |
+| Boot marker `bind-failed` | Port busy or credentials missing; reboot, then check 9103 |
 | No boot marker at all | Loader rejected the ELF; check klog and the ELF's imports |
 
 Recovery is always one of:
 
-1. **Manual payload start** from GoldHEN's LaunchPad (no reboot) when 9103 is
+1. **Automatic fallback** when no candidate claim exists: the host sends the
+   verified last-good ELF and reports `rolled_back: true`.
+2. **Manual payload start** from GoldHEN's LaunchPad (no reboot) when 9103 is
    offline but the loader is alive.
-2. **Reboot** when the host process is wedged, credentials need restoring, or
-   the loader is unavailable.
+3. **Reboot** when the host process is wedged, credentials need restoring, the
+   loader is unavailable, or a claimed candidate is hung.
 
-There is no automatic rollback. If the new build is bad, upload the known-good
-ELF over FTP to both copies, then reboot or start it from the payload menu.
+A failed candidate with a claim is deliberately not overwritten. Do not upload
+over a possibly live candidate while 9103 accepts but does not answer.
 
 ## 4. Evidence collection
 
@@ -158,7 +183,9 @@ Over FTP or `ps4_download`:
 - `/data/slopvisor-boot.txt`
 - `/user/data/slopvisor/service.log`
 - `/user/data/slopvisor/reload-state`
-- `/user/data/slopvisor/handoff` (must be absent after success)
+- `/user/data/slopvisor/handoff` and `handoff.recovery` (absent after success)
+- `/user/data/slopvisor/claim` (absent after promotion)
+- `/user/data/slopvisor/last-good`
 - `/data/GoldHEN/payloads.ini` and its backup
 
 What to check:
@@ -196,25 +223,27 @@ so the replacement can accept. There is no per-thread restore.
 
 ## 7. Test-build procedure
 
-The disposable handoff test build is at
-`/tmp/slopvisor-handoff-test/slopvisor-test.elf` (`slopvisor-0.2.9-test`,
-SHA-256 `564572e625d50ff21100d914d5f3ab391a97e7757a0d79b13fe31fdb5ed30c48`).
-It is only for validating the reload path.
+The 0.3.0 release ELF at `payload/slopvisor.elf` is the only build to use for
+first activation. Its size and SHA-256 are in the canonical table above. Do not
+hot-reload 0.3.0 from 0.2.8: 0.2.8 has no `COMMIT`/`PROMOTE`, so the candidate
+would come up but the transaction could not be completed.
 
-To recreate it, copy `main.c`, `build.sh`, `flat.script`, and `sha256.h` to a
-temporary directory, symlink `prebuilt`, change the build string, and run the
-build with `OUT=...`. Copying `sha256.h` is required; the SDK's header shadows
-the local one and breaks the build.
+A disposable build is only for local experiments. Copy `main.c`, `build.sh`,
+`flat.script`, and `sha256.h` to a temporary directory, symlink `prebuilt`,
+change the build string, and run the build with `OUT=...`. Copying `sha256.h` is
+required; the SDK's header shadows the local one and breaks the build.
 
 Test sequence:
 
 1. Record the current release hash and token-free state.
-2. Preflight the test ELF.
+2. Preflight the candidate ELF.
 3. Approve the reload.
-4. Confirm new build, same pid, inherited fd, marker consumed.
-5. Reload back to the release ELF.
-6. Confirm `doctor` 6/6 and both copies at the release hash.
-7. Reboot when convenient to restore credentials.
+4. Confirm `activated`, `committed`, `promoted`, new build, inherited fd, and
+   both copies at the candidate hash.
+5. Confirm the handoff and claim are gone and `last-good` names the candidate.
+6. Reload back to the release ELF only if both builds expose the transaction.
+7. Confirm `doctor` 6/6 and both copies at the release hash.
+8. Reboot when convenient to restore credentials.
 
 ## 8. Change checklist
 

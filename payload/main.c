@@ -70,14 +70,17 @@
 #define LOG_PATH DATA_DIR "/service.log"
 #define HEARTBEAT_PATH DATA_DIR "/heartbeat"
 #define RELOAD_STATE_PATH DATA_DIR "/reload-state"
-#define BUILD "slopvisor-0.2.8"
+#define HANDOFF_PATH DATA_DIR "/handoff"
+#define RECOVERY_PATH DATA_DIR "/handoff.recovery"
+#define CLAIM_PATH DATA_DIR "/claim"
+#define LAST_GOOD_PATH DATA_DIR "/last-good"
+#define BUILD "slopvisor-0.3.0"
 
 /* The listening socket is carried across a hot reload on the descriptor the old
  * thread already owns. A descriptor belongs to the process, not to the payload
  * thread, so it stays valid after SYS_thr_exit. The replacement adopts it
  * instead of calling bind(), which is the call that fails EPERM in GoldHEN's
  * host process. */
-#define HANDOFF_PATH DATA_DIR "/handoff"
 #define SLOPVISOR_SYS_GETSOCKNAME 32
 
 /* SYS_thr_exit is 431 in the SDK's FreeBSD 9 syscall table. The bundled
@@ -96,7 +99,15 @@ extern int syscall(int, ...);
 static uint64_t g_start_ms;
 static volatile int g_quit;
 static volatile int g_reload;
+static int g_reload_mode; /* 0 = normal reload, 1 = rollback handoff */
 static unsigned long long g_reload_token;
+static unsigned long long g_handoff_token;
+static int g_session_role; /* 0 = primary, 1 = candidate, 2 = recovery */
+static int g_committed;
+static int g_promoted;
+static char g_commit_sha[65];
+static int g_listener_fd = -1;
+static int g_listener_port;
 static volatile int g_main_started;
 static int g_log_fd = -1;
 static char g_log[LOG_LINES][LOG_CHARS];
@@ -134,19 +145,23 @@ static void boot_marker(const char *stage) {
     }
 }
 
-/* The host reads this over FTP after RELOAD. "exiting" is written before
- * SYS_thr_exit; a return from the syscall overwrites it with "failed" so the
- * host can refuse to send a new ELF into a still-running old thread. */
-static void write_reload_state(const char *state, int err) {
-    char buf[160];
-    int n = snprintf(buf, sizeof(buf), "token=%llu state=%s errno=%d pid=%d\n",
-                     g_reload_token, state, err, (int)getpid());
-    if (n < 0) return;
-    int fd = open(RELOAD_STATE_PATH, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-    if (fd >= 0) {
-        (void)write(fd, buf, (size_t)n);
-        close(fd);
-    }
+static int write_atomic(const char *path, const char *data, size_t len);
+
+/* Every reload step is observable by the host without guessing from TCP
+ * closure. The token makes stale evidence harmless; fd/port make the handoff
+ * self-describing; mode tells a replacement whether this is a normal update or
+ * an operator-requested rollback. */
+static int write_reload_state(const char *state, unsigned long long token, int err,
+                              int fd, int port, const char *mode,
+                              const char *commit_sha) {
+    char buf[384];
+    int n = snprintf(buf, sizeof(buf),
+                     "token=%llu state=%s errno=%d pid=%d fd=%d port=%d "
+                     "mode=%s build=%s commit=%s\n",
+                     token, state, err, (int)getpid(), fd, port, mode, BUILD,
+                     commit_sha != NULL ? commit_sha : "-");
+    if (n <= 0 || (size_t)n >= sizeof(buf)) return -1;
+    return write_atomic(RELOAD_STATE_PATH, buf, (size_t)n);
 }
 
 /* GoldHEN's PayLoader runs an ELF inside an existing system process
@@ -171,14 +186,21 @@ static uint64_t g_saved_authid;
 static uint8_t g_saved_caps[16];
 static int g_creds_saved;
 
-static void restore_credentials(void) {
-    if (!g_creds_saved) return;
-    if (kernel_set_ucred_authid(g_host_pid, g_saved_authid) != 0)
+static int restore_credentials(void) {
+    if (!g_creds_saved) return 0;
+    int failed = 0;
+    if (kernel_set_ucred_authid(g_host_pid, g_saved_authid) != 0) {
         boot_marker("creds-restore-authid-failed");
-    if (kernel_set_ucred_caps(g_host_pid, g_saved_caps) != 0)
+        failed = 1;
+    }
+    if (kernel_set_ucred_caps(g_host_pid, g_saved_caps) != 0) {
         boot_marker("creds-restore-caps-failed");
+        failed = 1;
+    }
+    if (failed) return -1;
     g_creds_saved = 0;
     boot_marker("creds-restored");
+    return 0;
 }
 
 static int raise_credentials(void) {
@@ -202,14 +224,14 @@ static int raise_credentials(void) {
     int caps_rc = kernel_set_ucred_caps(g_host_pid, caps);
     if (authid_rc != 0 || caps_rc != 0) {
         boot_marker(authid_rc != 0 ? "creds-set-authid-failed" : "creds-set-caps-failed");
-        restore_credentials();
+        (void)restore_credentials();
         return -1;
     }
     boot_marker("creds-raised");
     return 0;
 }
 #else
-static void restore_credentials(void) { }
+static int restore_credentials(void) { return 0; }
 static int raise_credentials(void) { return 0; }
 #endif
 
@@ -278,6 +300,53 @@ static int mkdir_parent(const char *path) {
     if (slash == NULL || slash == dir) return 0;
     *slash = 0;
     return mkdir_p(dir);
+}
+
+/* Publish one small file with write-to-temp + rename. The previous generation
+ * and the replacement must never observe a half-written handoff or state file,
+ * even if the host process loses power in the middle of the write. */
+static int write_atomic(const char *path, const char *data, size_t len) {
+    char tmp[640];
+    int n = snprintf(tmp, sizeof(tmp), "%s.tmp.%d", path, (int)getpid());
+    if (n <= 0 || (size_t)n >= sizeof(tmp)) return -1;
+    (void)mkdir_parent(path);
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd < 0) return -1;
+    size_t off = 0;
+    while (off < len) {
+        ssize_t wrote = write(fd, data + off, len - off);
+        if (wrote < 0) {
+            if (errno == EINTR) continue;
+            int saved = errno;
+            close(fd);
+            unlink(tmp);
+            errno = saved;
+            return -1;
+        }
+        if (wrote == 0) {
+            close(fd);
+            unlink(tmp);
+            errno = EIO;
+            return -1;
+        }
+        off += (size_t)wrote;
+    }
+    /* fsync is best-effort: some console filesystems reject it even though the
+     * rename and the data are still durable enough for a reload. */
+    (void)fsync(fd);
+    if (close(fd) != 0) {
+        int saved = errno;
+        unlink(tmp);
+        errno = saved;
+        return -1;
+    }
+    if (rename(tmp, path) != 0) {
+        int saved = errno;
+        unlink(tmp);
+        errno = saved;
+        return -1;
+    }
+    return 0;
 }
 
 static long long file_size(const char *path) {
@@ -1823,6 +1892,144 @@ static void cmd_shot(int fd) {
     reply(fd, "OK SHOT %d", PAD_HOLD_MS);
 }
 
+static const char *session_mode(void) {
+    if (g_reload_mode || g_session_role == 2) return "rollback";
+    if (g_session_role == 1) return "normal";
+    return "primary";
+}
+
+static const char *session_role(void) {
+    if (g_session_role == 1) return "candidate";
+    if (g_session_role == 2) return "recovery";
+    return "primary";
+}
+
+static int sha256_hex_ok(const char *text) {
+    if (text == NULL || strlen(text) != 64) return 0;
+    for (int i = 0; i < 64; i++) {
+        char c = text[i];
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
+              (c >= 'A' && c <= 'F')))
+            return 0;
+    }
+    return 1;
+}
+
+/* Control-plane commands for the transaction. They are only meaningful on a
+ * replacement that adopted the listener, so a manual payload-menu start cannot
+ * accidentally promote itself. */
+static void cmd_state(int fd) {
+    reply(fd, "OK STATE build=%s pid=%d role=%s token=%llu committed=%d promoted=%d commit=%s",
+          BUILD, (int)getpid(), session_role(), g_handoff_token, g_committed,
+          g_promoted, g_commit_sha[0] ? g_commit_sha : "-");
+}
+
+static void cmd_commit(int fd, const char *line) {
+    unsigned long long token = 0;
+    char sha[65] = {0};
+    if (sscanf(line, "COMMIT %llu %64s", &token, sha) != 2 ||
+        !sha256_hex_ok(sha)) {
+        reply(fd, "ERR BAD_REQUEST");
+        return;
+    }
+    if (g_session_role != 1 || g_handoff_token == 0) {
+        reply(fd, "ERR NOT_CANDIDATE");
+        return;
+    }
+    if (token != g_handoff_token) {
+        reply(fd, "ERR BAD_TOKEN");
+        return;
+    }
+    if (g_promoted) {
+        if (strcmp(g_commit_sha, sha) == 0) {
+            reply(fd, "OK COMMIT %s %s", BUILD, sha);
+        } else {
+            reply(fd, "ERR ALREADY_PROMOTED");
+        }
+        return;
+    }
+    if (write_reload_state("committed", g_handoff_token, 0, g_listener_fd,
+                           g_listener_port, session_mode(), sha) != 0) {
+        err_reply(fd, "COMMIT_STATE_FAILED", errno);
+        return;
+    }
+    snprintf(g_commit_sha, sizeof(g_commit_sha), "%s", sha);
+    g_committed = 1;
+    slog("commit: build=%s sha256=%s token=%llu", BUILD, sha, g_handoff_token);
+    reply(fd, "OK COMMIT %s %s", BUILD, sha);
+}
+
+static void cmd_promote(int fd, const char *line) {
+    unsigned long long token = 0;
+    char sha[65] = {0};
+    if (sscanf(line, "PROMOTE %llu %64s", &token, sha) != 2 ||
+        !sha256_hex_ok(sha)) {
+        reply(fd, "ERR BAD_REQUEST");
+        return;
+    }
+    if (g_session_role != 1 || g_handoff_token == 0) {
+        reply(fd, "ERR NOT_CANDIDATE");
+        return;
+    }
+    if (token != g_handoff_token) {
+        reply(fd, "ERR BAD_TOKEN");
+        return;
+    }
+    if (!g_committed || strcmp(g_commit_sha, sha) != 0) {
+        reply(fd, "ERR NOT_COMMITTED");
+        return;
+    }
+    if (!g_promoted) {
+        char buf[256];
+        int n = snprintf(buf, sizeof(buf),
+                         "build=%s sha256=%s token=%llu pid=%d uptime_ms=%llu\n",
+                         BUILD, sha, g_handoff_token, (int)getpid(),
+                         (unsigned long long)(now_ms() - g_start_ms));
+        if (n <= 0 || (size_t)n >= sizeof(buf) ||
+            write_atomic(LAST_GOOD_PATH, buf, (size_t)n) != 0) {
+            err_reply(fd, "PROMOTE_STATE_FAILED", errno);
+            return;
+        }
+        if (write_reload_state("promoted", g_handoff_token, 0, g_listener_fd,
+                               g_listener_port, session_mode(), sha) != 0) {
+            err_reply(fd, "PROMOTE_STATE_FAILED", errno);
+            return;
+        }
+        g_promoted = 1;
+        (void)unlink(CLAIM_PATH);
+        slog("promote: build=%s sha256=%s token=%llu", BUILD, sha, g_handoff_token);
+    }
+    reply(fd, "OK PROMOTE %s %s", BUILD, sha);
+}
+
+static void cmd_abort(int fd, const char *line) {
+    unsigned long long token = 0;
+    if (sscanf(line, "ABORT %llu", &token) != 1) {
+        reply(fd, "ERR BAD_REQUEST");
+        return;
+    }
+    if (g_session_role != 1 || g_handoff_token == 0) {
+        reply(fd, "ERR NOT_CANDIDATE");
+        return;
+    }
+    if (token != g_handoff_token) {
+        reply(fd, "ERR BAD_TOKEN");
+        return;
+    }
+    if (g_promoted) {
+        reply(fd, "ERR ALREADY_PROMOTED");
+        return;
+    }
+    g_reload_token = now_ms() ^ ((unsigned long long)getpid() << 32) ^
+                     0xa5a5a5a5ULL;
+    if (g_reload_token == 0) g_reload_token = 1;
+    g_reload_mode = 1;
+    g_reload = 1;
+    g_quit = 1;
+    slog("abort requested; recovery token=%llu", g_reload_token);
+    reply(fd, "OK ABORT %llu", g_reload_token);
+}
+
 /* ---- client ---------------------------------------------------------------------------- */
 
 static void *client_thread(void *arg) {
@@ -1852,7 +2059,7 @@ static void *client_thread(void *arg) {
     if (strcmp(cmd, "PING") == 0) {
         cmd_ping(fd);
     } else if (strcmp(cmd, "CAPS") == 0) {
-        reply(fd, "OK core,pad,shot,install,launch,wait,logs,put,reload");
+        reply(fd, "OK core,pad,shot,install,launch,wait,logs,put,reload,state,commit,promote,abort");
     } else if (strcmp(cmd, "PAD") == 0) {
         cmd_pad(fd, line);
     } else if (strcmp(cmd, "SHOT") == 0) {
@@ -1873,9 +2080,18 @@ static void *client_thread(void *arg) {
          * to GoldHEN's 9090 loader. */
         g_reload_token = now_ms() ^ ((unsigned long long)getpid() << 32);
         if (g_reload_token == 0) g_reload_token = 1;
+        g_reload_mode = 0;
         g_reload = 1;
         g_quit = 1;
         reply(fd, "OK RELOAD %llu", g_reload_token);
+    } else if (strcmp(cmd, "STATE") == 0) {
+        cmd_state(fd);
+    } else if (strcmp(cmd, "COMMIT") == 0) {
+        cmd_commit(fd, line);
+    } else if (strcmp(cmd, "PROMOTE") == 0) {
+        cmd_promote(fd, line);
+    } else if (strcmp(cmd, "ABORT") == 0) {
+        cmd_abort(fd, line);
     } else if (strcmp(cmd, "LOGS") == 0) {
         int count = 100;
         (void)sscanf(line, "LOGS %d", &count);
@@ -1987,49 +2203,45 @@ static int bind_one(int fd, int port) {
     return rc;
 }
 
-/* Record the handoff before the thread exits. The file is the authorization
+/* Record the handoff before the thread exits. The marker is the authorization
  * for adopting the descriptor it names: a payload loaded by hand while this
  * service is still accepting must not inherit the same socket and accept
- * twice. */
-static int write_handoff_marker(int fd, int port) {
-    char buf[96];
-    int n = snprintf(buf, sizeof(buf), "token=%llu fd=%d port=%d\n",
-                     g_reload_token, fd, port);
-    if (n <= 0) return -1;
-    int out = open(HANDOFF_PATH, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-    if (out < 0) return -1;
-    ssize_t wrote = write(out, buf, (size_t)n);
-    const int saved = errno;
-    close(out);
-    errno = saved;
-    if (wrote != (ssize_t)n) return -1;
-    return 0;
-}
-
-/* Publish the listener for the replacement. The caller leaves the socket open;
- * a successful return is the only case where it must not be closed. */
-static int handoff_listener(int server, int port) {
-    if (server < 0) return -1;
-    if (write_handoff_marker(server, port) != 0) {
-        const int saved = errno;
-        slog("handoff: marker write failed errno=%d", saved);
-        (void)unlink(HANDOFF_PATH);
-        errno = saved;
-        return -1;
-    }
-    return 0;
-}
-
-/* Adopt the socket a previous payload generation handed off. Every check is
- * read-only; anything unexpected falls back to a normal bind attempt. */
-static int inherited_listener(int *bound_port) {
-    int marker = open(HANDOFF_PATH, O_RDONLY);
-    if (marker < 0) return -1;
+ * twice. A separate recovery marker is used only for an operator-requested
+ * rollback, so a normal candidate and a fallback generation are distinguishable
+ * in the log and in the host result. */
+static int write_handoff_marker(const char *path, int fd, int port,
+                                const char *mode, unsigned long long token) {
     char buf[160];
+    int n = snprintf(buf, sizeof(buf), "token=%llu fd=%d port=%d mode=%s\n",
+                     token, fd, port, mode);
+    if (n <= 0 || (size_t)n >= sizeof(buf)) return -1;
+    return write_atomic(path, buf, (size_t)n);
+}
+
+/* The claim is written before the handoff marker is consumed. It is the host's
+ * proof that a candidate reached main() and adopted the descriptor, which is
+ * different from a candidate that never started. The host must not inject a
+ * fallback over a candidate that has claimed the socket. */
+static int write_claim(unsigned long long token, const char *mode) {
+    char buf[192];
+    int n = snprintf(buf, sizeof(buf),
+                     "token=%llu pid=%d build=%s mode=%s\n",
+                     token, (int)getpid(), BUILD, mode);
+    if (n <= 0 || (size_t)n >= sizeof(buf)) return -1;
+    return write_atomic(CLAIM_PATH, buf, (size_t)n);
+}
+
+/* Try one marker path. Returns the descriptor on success, -1 otherwise. A
+ * malformed marker is deleted; a valid marker is deleted only after the claim
+ * is durable, so the host can still recover if this generation dies first. */
+static int try_inherited_marker(const char *path, int *bound_port) {
+    int marker = open(path, O_RDONLY);
+    if (marker < 0) return -1;
+    char buf[256];
     ssize_t got = read(marker, buf, sizeof(buf) - 1);
     close(marker);
     if (got <= 0) {
-        (void)unlink(HANDOFF_PATH);
+        (void)unlink(path);
         return -1;
     }
     buf[got] = '\0';
@@ -2037,10 +2249,21 @@ static int inherited_listener(int *bound_port) {
     unsigned long long token = 0;
     int marked_fd = -1;
     int marked_port = -1;
-    if (sscanf(buf, "token=%llu fd=%d port=%d", &token, &marked_fd, &marked_port) != 3 ||
-        marked_fd < 0 || marked_fd > 1023 || marked_port != SLOPVISOR_PORT) {
-        slog("handoff: unusable marker (%s)", buf);
-        (void)unlink(HANDOFF_PATH);
+    char mode_text[16] = {0};
+    int fields = sscanf(buf, "token=%llu fd=%d port=%d mode=%15s", &token,
+                        &marked_fd, &marked_port, mode_text);
+    if (fields < 3 || marked_fd < 0 || marked_fd > 1023 ||
+        marked_port != SLOPVISOR_PORT) {
+        slog("handoff: unusable marker %s (%s)", path, buf);
+        (void)unlink(path);
+        return -1;
+    }
+    int mode = 0; /* normal */
+    if (fields >= 4 && strcmp(mode_text, "rollback") == 0) {
+        mode = 1;
+    } else if (fields >= 4 && strcmp(mode_text, "normal") != 0) {
+        slog("handoff: unknown mode %s", mode_text);
+        (void)unlink(path);
         return -1;
     }
 
@@ -2057,16 +2280,35 @@ static int inherited_listener(int *bound_port) {
         addr.sin_addr.s_addr != htonl(INADDR_ANY) ||
         ntohs(addr.sin_port) != (uint16_t)SLOPVISOR_PORT) {
         slog("handoff: fd %d unusable rc=%d errno=%d", marked_fd, rc, saved);
-        (void)unlink(HANDOFF_PATH);
+        (void)unlink(path);
         errno = saved;
         return -1;
     }
 
+    if (write_claim(token, mode ? "rollback" : "normal") != 0) {
+        slog("handoff: claim write failed errno=%d; leaving marker for recovery",
+             errno);
+        return -1;
+    }
+
     (void)unlink(HANDOFF_PATH);
-    *bound_port = SLOPVISOR_PORT;
-    slog("listener inherited fd=%d port=%d token=%llu", marked_fd, *bound_port, token);
-    boot_marker("listener-inherited");
+    (void)unlink(RECOVERY_PATH);
+    g_handoff_token = token;
+    g_session_role = mode ? 2 : 1;
+    *bound_port = marked_port;
+    slog("listener inherited fd=%d port=%d token=%llu role=%s", marked_fd,
+         *bound_port, token, session_role());
+    boot_marker(mode ? "listener-inherited-rollback" : "listener-inherited");
     return marked_fd;
+}
+
+/* Adopt the socket a previous payload generation handed off. The normal marker
+ * is tried first, then the rollback marker. Any failed check is read-only; the
+ * caller falls back to a normal bind attempt. */
+static int inherited_listener(int *bound_port) {
+    int fd = try_inherited_marker(HANDOFF_PATH, bound_port);
+    if (fd >= 0) return fd;
+    return try_inherited_marker(RECOVERY_PATH, bound_port);
 }
 
 static int open_listener(int *bound_port) {
@@ -2086,6 +2328,73 @@ static int open_listener(int *bound_port) {
     }
     close(fd);
     return -1;
+}
+
+/* Publish the listener and end only this payload thread. Returns 1 when the
+ * handoff could not be prepared, so main() can clear the reload flags and keep
+ * serving. Returns 2 only if SYS_thr_exit unexpectedly returned; the listener
+ * is already published, so the caller must park rather than accept a second
+ * stream on it. On success this function does not return. */
+static int reload_exit(int server, int port) {
+    const char *marker_path = g_reload_mode ? RECOVERY_PATH : HANDOFF_PATH;
+    const char *other_path = g_reload_mode ? HANDOFF_PATH : RECOVERY_PATH;
+    const char *mode = g_reload_mode ? "rollback" : "normal";
+
+    pad_disconnect();
+    (void)unlink(CLAIM_PATH);
+    (void)unlink(other_path);
+
+    if (write_handoff_marker(marker_path, server, port, mode, g_reload_token) != 0) {
+        const int saved = errno;
+        slog("handoff: marker write failed errno=%d; keeping listener", saved);
+        (void)unlink(marker_path);
+        (void)write_reload_state("aborted", g_reload_token, saved, server, port,
+                                 mode, g_commit_sha);
+        boot_marker("handoff-marker-failed");
+        errno = saved;
+        return 1;
+    }
+
+    if (write_reload_state("ready", g_reload_token, 0, server, port, mode,
+                           g_commit_sha) != 0) {
+        const int saved = errno;
+        slog("handoff: ready state failed errno=%d; keeping listener", saved);
+        (void)unlink(marker_path);
+        (void)write_reload_state("aborted", g_reload_token, saved, server, port,
+                                 mode, g_commit_sha);
+        boot_marker("handoff-state-failed");
+        errno = saved;
+        return 1;
+    }
+
+    if (write_reload_state("exiting", g_reload_token, 0, server, port, mode,
+                           g_commit_sha) != 0) {
+        const int saved = errno;
+        slog("handoff: exiting state failed errno=%d; keeping listener", saved);
+        (void)unlink(marker_path);
+        (void)write_reload_state("aborted", g_reload_token, saved, server, port,
+                                 mode, g_commit_sha);
+        boot_marker("handoff-exit-state-failed");
+        errno = saved;
+        return 1;
+    }
+
+    slog("listener handed off fd=%d mode=%s token=%llu", server, mode,
+         g_reload_token);
+    boot_marker(g_reload_mode ? "listener-handoff-rollback" : "listener-handoff");
+    boot_marker("creds-kept-for-reload");
+    if (g_log_fd >= 0) {
+        close(g_log_fd);
+        g_log_fd = -1;
+    }
+    errno = 0;
+    (void)syscall(SLOPVISOR_SYS_THR_EXIT, (long)0, (long)0, (long)0,
+                  (long)0, (long)0, (long)0);
+    const int saved_errno = errno;
+    (void)write_reload_state("failed", g_reload_token, saved_errno, server, port,
+                             mode, g_commit_sha);
+    boot_marker("reload-thread-exit-failed");
+    return 2;
 }
 
 int main(void) {
@@ -2145,10 +2454,12 @@ int main(void) {
             klog_perror("slopvisor: listener");
             slog("listener: no port available (%d, %d, %d)", SLOPVISOR_PORT, 9100, 9101);
             boot_marker("bind-failed");
-            restore_credentials();
+            (void)restore_credentials();
             park_forever();
         }
     }
+    g_listener_fd = server;
+    g_listener_port = bound_port;
     klog_printf("slopvisor: socket=%d port=%d\n", server, bound_port);
     boot_marker(inherited ? "bind-inherited" : "bind");
     int one = 1;
@@ -2157,61 +2468,60 @@ int main(void) {
         slog("listen: %s", strerror(errno));
         boot_marker("listen-failed");
         close(server);
-        restore_credentials();
+        (void)restore_credentials();
         park_forever();
     }
     klog_printf("slopvisor: listening on 0.0.0.0:%d\n", bound_port);
     boot_marker("listening");
-    slog("listening on 0.0.0.0:%d", bound_port);
+    slog("listening on 0.0.0.0:%d role=%s", bound_port, session_role());
     slog("accept waiting");
 
+    int cred_retry_done = 0;
     for (;;) {
         struct sockaddr_in peer;
         socklen_t peer_len = sizeof(peer);
         int fd = accept(server, (struct sockaddr *)&peer, &peer_len);
         if (fd < 0) {
             if (errno == EINTR) continue;
+            if ((errno == EPERM || errno == EACCES) && !cred_retry_done) {
+                cred_retry_done = 1;
+                slog("accept: errno=%d; retrying with raised credentials", errno);
+                if (raise_credentials() == 0) {
+                    boot_marker("accept-creds-raised");
+                    continue;
+                }
+            }
             slog("accept: %s", strerror(errno));
             sleep(1);
             continue;
         }
+        cred_retry_done = 0;
         (void)setsockopt(fd, SOL_SOCKET, 0x1022 /* SO_NOSIGPIPE */, &one, sizeof(one));
         (void)client_thread((void *)(intptr_t)fd);
-        if (g_quit) break;
+        if (!g_quit) continue;
+        if (!g_reload) break;
+
+        int reload_rc = reload_exit(server, bound_port);
+        if (reload_rc == 2) park_forever();
+        /* R1: a marker or state write failed. Nothing was handed off and the
+         * listener is still open; cancel the reload and keep serving instead of
+         * exiting into a replacement that would have to bind() and fail EPERM. */
+        g_reload = 0;
+        g_quit = 0;
+        g_reload_mode = 0;
+        slog("reload aborted; listener still serving fd=%d", server);
     }
 
-    /* A reload keeps the listening socket open for the replacement. Any other
-     * exit closes it so the port is free for the next payload-menu start. */
-    if (g_reload && handoff_listener(server, bound_port) == 0) {
-        slog("listener handed off fd=%d", server);
-        boot_marker("listener-handoff");
-    } else {
-        (void)unlink(HANDOFF_PATH);
-        close(server);
-        slog("listener stopped");
-    }
+    /* QUIT: close the listener so a later payload-menu start can bind normally,
+     * remove the pad, restore credentials when this generation saved them, and
+     * park. Never call exit() in GoldHEN's host process. */
+    (void)unlink(HANDOFF_PATH);
+    (void)unlink(RECOVERY_PATH);
+    (void)unlink(CLAIM_PATH);
+    close(server);
+    slog("listener stopped");
     boot_marker("stopped");
     pad_disconnect();
-    if (g_reload) {
-        boot_marker("creds-kept-for-reload");
-    } else {
-        restore_credentials();
-    }
-
-    if (g_reload) {
-        write_reload_state("exiting", 0);
-        boot_marker("reload-exiting");
-        if (g_log_fd >= 0) {
-            close(g_log_fd);
-            g_log_fd = -1;
-        }
-        errno = 0;
-        (void)syscall(SLOPVISOR_SYS_THR_EXIT, (long)0, (long)0, (long)0,
-                      (long)0, (long)0, (long)0);
-        const int saved_errno = errno;
-        write_reload_state("failed", saved_errno);
-        boot_marker("reload-thread-exit-failed");
-    }
-
+    (void)restore_credentials();
     park_forever();
 }

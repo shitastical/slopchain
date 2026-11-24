@@ -32,7 +32,8 @@ no imports and applies no relocations. The shipped ELF is:
 - one `PT_LOAD` with flags `RWE` at vaddr 0;
 - no undefined symbols and no `R_X86_64_*` relocations;
 - stack inside the image (`payload/start.S` sets `%rsp` to `g_stack_top`);
-- 484,232 bytes for 0.2.8.
+- 490,080 bytes for 0.3.0 (SHA-256
+  `55f94f0563d81e12ce3891311b9a13d500b7ede3c1fb80bf55052d016e2130b8`).
 
 **Build rule.** `payload/build.sh` fails if `readelf` finds an undefined symbol
 or any relocation. Do not "fix" this by allowing relocations; the loader will
@@ -106,17 +107,24 @@ and a failed normal bind restore them. A reboot is the only full credential
 restore after a hot reload. A replacement that adopts a listener skips the
 kernel credential primitive entirely.
 
-## 6. `/data` is not always `/user/data`
+## 6. `/data` and `/user/data` may be aliases
 
 **Documented/observed.** In GoldHEN's injected host, `/data` is the writable
 mount; in elfldr's `NPXS21016`, `/user/data` is the real mount and `/data` may
 not resolve. The payload writes its log and state under `/user/data/slopvisor`,
-and boot markers to both paths. GoldHEN's FTP exposes both path names for
-payload staging.
+and boot markers to both paths.
+
+**Observed on this console.** GoldHEN's FTP presents `/data/payloads` and
+`/user/data/payloads` as aliases: a file written under either name is
+immediately readable under the other. Staging both `.next` names is therefore
+one underlying file; the first rename moves it, and the second rename fails with
+a missing source after the final copy has already changed.
 
 **Consequence.** Do not assume a path written by the payload is visible at the
 same name in every host. The host's reload-state reader checks both
-`/user/data/slopvisor/reload-state` and `/data/slopvisor/reload-state`.
+`/user/data/slopvisor/reload-state` and `/data/slopvisor/reload-state`. Payload
+publication checks the AutoRun final after publishing `/data` and only stages
+AutoRun again when it is a genuinely distinct old file.
 
 ## 7. Port 9103 and the no-fallback rule
 
@@ -197,12 +205,15 @@ MCP process).
   GoldHEN/host combination. They have not been tested across GoldHEN versions,
   other loaders, or other firmware.
 - It is not proven that every loader preserves the host's open descriptors
-  across injection. The live 0.2.8 test proves it for this setup.
+  across injection. The live 0.2.8 handoff test proves it for this setup;
+  0.3.0 adds claims and commit/promote but has not yet been live-tested.
 - There is no authentication on 9103 or FTP. Treat the LAN as trusted.
 - The service handles one command at a time. Long `PAD RUN`/`WAIT` calls block
   other commands by design.
 - No arbitrary shell, kernel debugger, framebuffer, audio, or video access.
-- No automatic rollback/last-known-good yet; see `RELOAD.md` section 10.
+- Automatic rollback is limited to candidates that never claim the listener;
+  a claimed but hung candidate is deliberately not overwritten. See
+  `RELOAD.md` section 8.
 
 ## 14. How to collect evidence next time
 
@@ -212,8 +223,9 @@ MCP process).
    port, `bind` result (`rc`, raw, carry flag, errno), handoff lines, and every
    command.
 3. Read `/user/data/slopvisor/reload-state`; the token must match the `RELOAD`
-   reply.
-4. Check the handoff file; after a successful reload it must be gone.
+   reply and the state must reach `promoted` for success.
+4. Check `handoff` and `handoff.recovery`; after success both are gone. Check
+   `claim`; after promotion it is gone, and `last-good` names the new build.
 5. Read GoldHEN klog on 3232 for loader errors and VDA handle lines.
 6. On the host, `doctor --json` distinguishes a live/local build mismatch from a
    dead service.

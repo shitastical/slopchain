@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .client import SlopvisorError
+from .client import ReloadError, SlopvisorError
 from .console import Console, button_mask
 from .discovery import discover_console
 
@@ -116,9 +116,15 @@ def cmd_info(args) -> int:
 
 
 def cmd_reload(args) -> int:
-    result = _console(args).reload(
-        args.payload, allow_9090=args.allow_9090, loader_port=args.loader_port,
-        timeout_seconds=args.timeout)
+    try:
+        result = _console(args).reload(
+            args.payload, allow_9090=args.allow_9090,
+            loader_port=args.loader_port, timeout_seconds=args.timeout)
+    except ReloadError as exc:
+        if exc.result:
+            _print(exc.result, args.pretty)
+        print(f"ps4-slopvisor: {exc}", file=sys.stderr)
+        return 1
     _print(result, args.pretty)
     return 0
 

@@ -19,7 +19,7 @@ second port. If 9103 is occupied, the payload logs the bind failure and parks.
 | Command | Reply | Notes |
 |---|---|---|
 | `PING` | `OK <build> <uptime_ms> <pid>` | Always available |
-| `CAPS` | `OK core,pad,shot,install,launch,wait,logs,put[,reload]` | Older payloads return `ERR UNKNOWN_COMMAND`; `reload` appears on 0.2.5+; 0.2.8 is the first build safe to use as a hot-reload source |
+| `CAPS` | `OK core,pad,shot,install,launch,wait,logs,put,reload[,state,commit,promote,abort]` | Older payloads return `ERR UNKNOWN_COMMAND`; transactional commands appear on 0.3.0+ |
 | `LOGS [n]` | `OK n` + lines + `.` | `n` is clamped to 1..256; default 100 |
 | `PUT <path> <bytes>` | `OK <sha256>` | Followed by raw bytes; rejects short uploads |
 | `QUIT` | `OK` | Closes listener, removes pad, restores creds, parks |
@@ -48,47 +48,53 @@ payload hands its live listening descriptor to the replacement, so the new
 payload never calls `bind()` in GoldHEN's host process (where `bind()` returns
 `EPERM`). The full engineering record is in [RELOAD.md](RELOAD.md).
 
-### Handoff files
+### Handoff and transaction files
 
-`/user/data/slopvisor/handoff`, written once by the old generation:
+All files are written to a temporary name and atomically renamed.
 
-```
-token=<u64> fd=<int> port=<int>\n
-```
+| Path | Format |
+|---|---|
+| `/user/data/slopvisor/handoff` | `token=<u64> fd=<int> port=<int> mode=<normal\|rollback>` |
+| `/user/data/slopvisor/handoff.recovery` | same, written after `ABORT` |
+| `/user/data/slopvisor/claim` | `token=<u64> pid=<int> build=<build> mode=<mode>` |
+| `/user/data/slopvisor/reload-state` | `token=<u64> state=<state> errno=<int> pid=<int> fd=<int> port=<int> mode=<mode> build=<build> commit=<sha\|->` |
+| `/user/data/slopvisor/last-good` | `build=<build> sha256=<sha> token=<u64> pid=<int> uptime_ms=<u64>` |
 
-`/user/data/slopvisor/reload-state`, written before thread exit:
-
-```
-token=<u64> state=<exiting|failed> errno=<int> pid=<int>\n
-```
-
-The state file is not a lock. The host ignores any token that does not match
-the `RELOAD` reply. A stale file is harmless.
+States are `ready`, `exiting`, `failed`, `aborted`, `committed`, and
+`promoted`. The state file is not a lock. The host ignores any token that does
+not match the reload it started. A stale file is harmless.
 
 ### Old generation
 
 1. Compute a nonzero token and reply `OK RELOAD <token>`.
 2. Remove the virtual pad and break the accept loop.
-3. Write the handoff marker naming the actual listener fd and port; leave the
-   socket open. On a marker-write failure, close the listener instead.
-4. Keep the raised authid/caps (do not restore them).
-5. Write `state=exiting errno=0` and call `SYS_thr_exit` (FreeBSD 9 syscall
-   431) on its own thread. It never calls `exit()` in the host process.
-6. If `thr_exit` returns, overwrite the state with `state=failed` and the raw
-   errno. The host has already been told to abort.
+3. Atomically write the handoff marker naming the actual listener fd, port, and
+   mode; leave the socket open.
+4. Atomically write `state=ready`, then `state=exiting errno=0`.
+5. If any marker/state write fails, unlink the marker, write `state=aborted`,
+   clear the reload flags, and continue serving. The listener is not closed.
+6. Keep the raised authid/caps (do not restore them), close the log, and call
+   `SYS_thr_exit` (FreeBSD 9 syscall 431) on its own thread. It never calls
+   `exit()` in the host process.
+7. If `thr_exit` returns, write `state=failed` and park. The host has already
+   been told not to proceed.
 
 ### Replacement
 
-1. Read the handoff file before touching credentials or sockets.
-2. Parse exactly `token`, `fd`, `port`; require `0 <= fd <= 1023` and
-   `port == SLOPVISOR_PORT`.
+1. Try `handoff`, then `handoff.recovery`, before touching credentials or
+   sockets.
+2. Parse `token`, `fd`, `port`, and optional `mode`; require `0 <= fd <= 1023`,
+   `port == 9103`, and a known mode. Legacy three-field markers are accepted.
 3. Validate the descriptor with raw `getsockname` (syscall 32): `AF_INET`,
    `0.0.0.0`, port 9103. The bundled libc has no `getsockname` wrapper, and a
    direct call would add an unresolvable relocation.
-4. Unlink the marker and accept on the inherited descriptor. Skip credential
-   raising, `socket()`, `bind()`, and `listen()`.
-5. If any check fails, delete the marker and take the normal `bind()` path. A
-   manual payload start therefore degrades to a normal boot instead of
+4. Write the `claim` before unlinking the marker. If the claim cannot be
+   written, leave the marker and take the normal bind path.
+5. Unlink both markers and accept on the inherited descriptor. Skip credential
+   raising, `socket()`, `bind()`, and `listen()`. On the first `EPERM`/`EACCES`
+   accept failure, raise credentials once and retry.
+6. If any validation fails, delete that marker and try the normal `bind()` path.
+   A manual payload start therefore degrades to a normal boot instead of
    accepting on the same socket twice.
 
 ### Host sequence
@@ -96,24 +102,29 @@ the `RELOAD` reply. A stale file is harmless.
 1. Read the local ELF and extract its build string.
 2. `PING`/`CAPS`; no-op if that build is already live; reject a live build with
    no `reload` capability before any FTP write.
-3. Without explicit 9090 approval: return read-only preflight. Nothing is
-   uploaded.
-4. Upload both payload copies, download each, and compare SHA-256.
-5. Send `RELOAD`; parse `OK RELOAD <token>`.
-6. Poll the state file for that token. Require `state=exiting`; abort on
-   `state=failed`, a missing token, or timeout. 9103 stays bound, so port
-   closure is not evidence and is not awaited.
-7. Wait 0.5 s for asynchronous `thr_exit`, then send the ELF to 9090. This is
-   the first and only contact with 9090; a bare connection is treated by
-   GoldHEN as a failed payload.
-8. Poll 9103 `PING` until the new build answers.
+3. Verify a last-good copy whose embedded build matches the live build.
+4. Without explicit 9090 approval: return read-only preflight. Nothing is
+   uploaded and 9090 is untouched.
+5. Send `RELOAD`; parse `OK RELOAD <token>`. Require token-tagged
+   `state=exiting`; stop on `aborted`, `failed`, missing token, or timeout.
+6. Wait 0.5 s for asynchronous `thr_exit`, then send the candidate ELF to 9090.
+   This is an actual send, never a probe.
+7. Poll 9103 until the candidate build answers. If it never claims, send the
+   verified last-good. If it claims but hangs, do not inject and report manual
+   recovery.
+8. Require the `commit` capability; send `COMMIT <token> <sha256>`.
+9. Stage and publish `/data`, verify AutoRun, and only stage AutoRun if it is
+   distinct and old; verify both final paths. `/data` and `/user/data` are
+   aliases, so a second rename of the same `.next` source would fail.
+10. Send `PROMOTE <token> <sha256>`; this writes `last-good` and clears the
+    claim.
 
 Only a payload whose `CAPS` includes `reload` can be replaced this way. The
-first activation of a RELOAD-capable build still needs GoldHEN's payload menu
-or a reboot. `RELOAD` keeps credentials raised; a reboot is the only full
-credential restore after a hot reload.
+first activation of 0.3.0 still needs GoldHEN's payload menu or a reboot;
+0.2.8 cannot complete the 0.3.0 transaction. `RELOAD` keeps credentials raised;
+a reboot is the only full credential restore after a hot reload.
 
-### Observed trace (0.2.8)
+### Observed trace (0.2.8 handoff; 0.3.0 not yet live-tested)
 
 ```
 [27646] <- RELOAD
@@ -124,6 +135,15 @@ credential restore after a hot reload.
 [3] service: inherited listener; credentials left as-is
 [...] -> OK slopvisor-0.2.9-test <uptime_ms> 46
 ```
+
+### Transaction control
+
+| Command | Reply | Notes |
+|---|---|---|
+| `STATE` | `OK STATE build=<build> pid=<pid> role=<role> token=<t> committed=<0\|1> promoted=<0\|1> commit=<sha\|->` | Read-only |
+| `COMMIT <token> <sha256>` | `OK COMMIT <build> <sha256>` | Candidate only; writes `state=committed` |
+| `PROMOTE <token> <sha256>` | `OK PROMOTE <build> <sha256>` | Requires matching commit; writes `last-good` and clears claim |
+| `ABORT <token>` | `OK ABORT <new-token>` | Only before promotion; writes a rollback handoff |
 
 ## Virtual pad
 

@@ -25,6 +25,19 @@ class Unreachable(SlopvisorError):
     pass
 
 
+class ReloadError(SlopvisorError):
+    """A reload failed after it may already have changed the live payload.
+
+    ``result`` carries the structured state observed before the error so a
+    caller can decide whether the console is still serving, needs a fallback,
+    or needs a reboot. It is never a claim that the transaction completed.
+    """
+
+    def __init__(self, message: str, result: dict | None = None):
+        super().__init__(message)
+        self.result = result or {}
+
+
 class NoReply(SlopvisorError):
     pass
 

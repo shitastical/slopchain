@@ -18,14 +18,14 @@ from typing import Any
 
 try:
     from .console import Console, button_mask
-    from .client import SlopvisorError
+    from .client import ReloadError, SlopvisorError
 except ImportError:  # direct script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from ps4_slopvisor.console import Console, button_mask
-    from ps4_slopvisor.client import SlopvisorError
+    from ps4_slopvisor.client import ReloadError, SlopvisorError
 
 SERVER_NAME = "ps4-slopvisor"
-SERVER_VERSION = "0.2.8"
+SERVER_VERSION = "0.3.0"
 LATEST_PROTOCOL = "2024-11-05"
 
 
@@ -231,7 +231,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "ps4_reload",
-        "description": "Hot-reload the payload without rebooting. With allow_9090=false this is a read-only preflight: it checks the local ELF and live build, but uploads nothing and never contacts 9090. With allow_9090=true and explicit user approval, it uploads both verified ELF copies, ends only the old payload thread, sends the ELF to GoldHEN's 9090 loader, and waits for the new build. The live build must already have the RELOAD command; for the first activation use GoldHEN's payload menu instead.",
+        "description": "Transactionally hot-reload the payload without rebooting. With allow_9090=false this is a read-only preflight: it checks the local ELF, live build, and a verified last-good fallback, but uploads nothing and never contacts 9090. With allow_9090=true and explicit user approval, it activates the candidate in memory, waits for a token-tagged claim, sends COMMIT and PROMOTE, then stages and hash-verifies both disk copies. The old disk copies are not changed until the candidate answers. A candidate that never claims is rolled back to last-good automatically; a claimed but hung candidate is never overwritten and reports manual recovery. The live build must already have the RELOAD command; for the first activation use GoldHEN's payload menu or reboot.",
         "inputSchema": _schema({
             "allow_9090": {"type": "boolean",
                             "description": "Must be true. Only set after the user explicitly approves sending the payload to port 9090."},
@@ -383,10 +383,14 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
                 raise SlopvisorError(
                     "ps4_reload requires allow_9090 to be false for preflight or true "
                     "after explicit user approval")
-            return _text(console.reload(
-                args.get("local_path"), allow_9090=allow_9090,
-                loader_port=int(args.get("loader_port", 9090)),
-                timeout_seconds=float(args.get("timeout_seconds", 20))))
+            try:
+                result = console.reload(
+                    args.get("local_path"), allow_9090=allow_9090,
+                    loader_port=int(args.get("loader_port", 9090)),
+                    timeout_seconds=float(args.get("timeout_seconds", 20)))
+            except ReloadError as exc:
+                return _text({"error": str(exc), "result": exc.result}, True)
+            return _text(result)
         if name == "ps4_screenshot":
             save_to = args.get("save_to") or os.environ.get("PS4_SCREENSHOT_SAVE_DIR")
             save_dir = None

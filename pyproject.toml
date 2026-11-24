@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ps4-slopvisor"
-version = "0.2.8"
+version = "0.3.0"
 description = "Private MCP server and remote-control layer for an exploited PS4"
 readme = "README.md"
 requires-python = ">=3.10"

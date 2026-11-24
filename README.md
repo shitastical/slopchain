@@ -13,13 +13,13 @@ tied to Animal Crossing; that port is just the first workload.
 
 - [Architecture](docs/ARCHITECTURE.md) — process model, components, data paths,
   design rules.
-- [Hot reload](docs/RELOAD.md) — root cause, descriptor handoff, host state
-  machine, failure matrix, live evidence, rollback gap.
+- [Hot reload](docs/RELOAD.md) — root cause, descriptor handoff, transactional
+  commit/promote/rollback, failure matrix, and residual risks.
 - [Field notes](docs/FIELD-NOTES.md) — PS4/GoldHEN loader, syscall, credential
   and path findings.
 - [Runbook](docs/RUNBOOK.md) — install, update, verification, recovery.
 - [Protocol](docs/PROTOCOL.md) — every command and reply.
-- [Changelog](CHANGELOG.md) — version history and 0.2.8 verification.
+- [Changelog](CHANGELOG.md) — version history and release verification.
 - [Agent guidance](docs/AGENTS.md) — safe MCP usage.
 
 ## What you get
@@ -55,9 +55,10 @@ python3 tools/install.py --host auto
 
 The installer:
 
-1. creates `/data/payloads/` if it is missing, then uploads
-   `payload/slopvisor.elf` there;
-2. downloads it again and compares its SHA-256;
+1. stages `payload/slopvisor.elf` as `.next` under `/data/payloads/`, verifies
+   it, and publishes it; `/data` and `/user/data` are aliases here, so it then
+   checks the AutoRun path and only stages a distinct copy if needed;
+2. downloads both final paths and compares their SHA-256;
 3. adds `/user/data/payloads/slopvisor.elf = 1` under `[AutoRun]` in
    `/data/GoldHEN/payloads.ini`, after backing it up to
    `payloads.ini.bak-ps4-slopvisor`.
@@ -246,15 +247,18 @@ running process, so `PING` can keep answering with the old build. If `doctor`
 reports `build: live ... != local ...`, or `ps4_info` returns
 `"build_matches_local": false`, first run `ps4-slopvisor reload` without
 `--allow-9090`. It checks the local ELF and the live `reload` capability without
-uploading anything. With explicit approval, `--allow-9090` uploads both copies,
-verifies their SHA-256, sends `RELOAD`, waits for the payload's token-tagged
-`state=exiting` file (9103 stays bound by design), and only then sends the ELF to
-GoldHEN's 9090 loader. It deliberately does not health-check 9090 with a bare
-connection: GoldHEN's BinLoader treats an empty connection as a failed payload.
-The first 9090 contact is the actual ELF send. If the live build predates
-`RELOAD`, use GoldHEN's payload menu or reboot for that one activation. `/data/slopvisor-boot.txt` is
-rewritten on each real start; compare its timestamp with the ELF's upload time,
-and check the start line in `/user/data/slopvisor/service.log`.
+uploading anything. With explicit approval, `--allow-9090` activates the
+candidate in memory, waits for its token-tagged claim, sends `COMMIT`, stages and
+verifies both disk copies, then sends `PROMOTE`. No final copy is changed until
+the candidate answers. If it never claims the listener, the host re-injects the
+verified last-good build automatically; if it claims but hangs, the host does
+not overwrite it and tells you manual recovery is required. The host never
+health-checks 9090 with a bare connection: GoldHEN's BinLoader treats an empty
+connection as a failed payload. Every 9090 contact is an actual ELF send. If the
+live build predates `RELOAD`, use GoldHEN's payload menu or reboot for that one
+activation. `/data/slopvisor-boot.txt` is rewritten on each real start; compare
+its timestamp with the ELF's upload time, and check the start line in
+`/user/data/slopvisor/service.log`.
 
 ## Stability
 
@@ -279,12 +283,14 @@ The console side is deliberately conservative:
   listening socket to the replacement before ending its own thread with
   `thr_exit`; it never closes the port, so the replacement does not need
   `bind()` (the call that fails EPERM in GoldHEN's host process) and never
-  calls `exit()` inside that process. It deliberately keeps the raised
-  authid/caps for the replacement ELF; a reboot is the only full credential
-  restore after a hot reload. The host will not contact 9090 unless it sees the
-  matching exit-state file, and it never opens an empty connection just to test
-  9090. If BinLoader is disabled, the old payload can exit before the send
-  fails; that requires a reboot or a manual payload-menu start.
+  calls `exit()` inside that process. Marker, claim, state, and last-good files
+  are atomic. If the marker or state cannot be written, the old generation
+  aborts the reload and keeps serving instead of exiting into a failed bind.
+  It deliberately keeps the raised authid/caps for the replacement ELF; a
+  reboot is the only full credential restore after a hot reload. The host will
+  not contact 9090 without matching exit evidence, never opens an empty
+  connection just to test 9090, and never changes the final payload copies
+  until the candidate answers and commits.
 - **Serialized commands.** The service handles one connection at a time. That
   is intentional: there is no shared-state race between pad injection and a
   long install. Do not expect concurrent tool calls.
@@ -303,14 +309,16 @@ itself does not add a new freeze path.
 ## Limitations
 
 - Input and screenshots target firmware 10.01. The package and payload are
-  0.2.8. Hot reload is live-tested (`0.2.8 -> 0.2.9-test -> 0.2.8`, same pid
-  and descriptor, `doctor` 6/6). The first activation of a RELOAD-capable build
-  still needs a reboot or one manual payload-menu start; a reboot is also the
-  only full credential restore after a hot reload.
-- There is no automatic rollback yet. A reload overwrites both payload copies
-  before activation, so a bad build can require FTP plus a reboot or a manual
-  payload start. See [docs/RELOAD.md](docs/RELOAD.md) section 10.
-- 0.2.4's klog polling and AddDevice latch remain in 0.2.8. `doctor` and
+  0.3.0. The 0.2.8 descriptor handoff was live-tested (`0.2.8 -> 0.2.9-test ->
+  0.2.8`, same pid and descriptor, `doctor` 6/6). The 0.3.0 transaction is
+  locally built and unit-tested but not yet live-tested. The first activation
+  of 0.3.0 must be a reboot or one manual payload-menu start; a reboot is also
+  the only full credential restore after a hot reload.
+- Automatic fallback is deliberately limited. A candidate that never claims
+  the listener is replaced by verified last-good. A candidate that claims but
+  hangs is not overwritten; the host reports manual recovery. Failures after
+  activation are reported as `ReloadError` with the observed partial state.
+- 0.2.4's klog polling and AddDevice latch remain in 0.3.0. `doctor` and
   `ps4_info` report a live/local build mismatch instead of trusting an old
   in-memory build. The 0.1.0 and 0.2.1 payloads plus
   `/data/GoldHEN/payloads.ini.bak-ps4-slopvisor` remain on the console; the

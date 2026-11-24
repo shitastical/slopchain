@@ -5,6 +5,78 @@ reconstructed from the README, payload comments, and the working tree; they are
 deliberately conservative. Dates are the dates of the recorded work, not tag
 dates.
 
+## 0.3.0 — 2026-11-24
+
+**Transactional hot reload with automatic last-good fallback.**
+
+### Payload
+
+- Reload evidence is atomic: handoff markers, claim, state, and `last-good` are
+  written to a temp file and renamed. A failed marker/state write now writes
+  `state=aborted`, clears the reload flags, and keeps the old listener serving
+  instead of exiting into a replacement that would fail `bind()` with `EPERM`.
+- The replacement writes `claim` before consuming the handoff, so the host can
+  distinguish "never started" from "adopted the listener then hung".
+- New commands: `STATE`, `COMMIT <token> <sha256>`, `PROMOTE <token> <sha256>`,
+  and `ABORT <token>`. `CAPS` advertises `state,commit,promote,abort`.
+- `COMMIT` authorizes disk staging; `PROMOTE` writes `last-good` and clears the
+  claim. `ABORT` creates a rollback handoff through `handoff.recovery`.
+- A candidate preserves the reload token across the handoff; a normal payload
+  start has no token and cannot commit or promote itself.
+- The accept loop retries once with raised credentials after `EPERM`/`EACCES`,
+  which covers a replacement that inherits a listener from a generation whose
+  process credentials were reset.
+- `restore_credentials()` now reports failure and leaves the saved flag set for
+  a retry instead of silently clearing it.
+- Build string is `slopvisor-0.3.0`; release ELF is 490,080 bytes, SHA-256
+  `55f94f0563d81e12ce3891311b9a13d500b7ede3c1fb80bf55052d016e2130b8`.
+
+### Host
+
+- `Console.reload()` is now a transaction, not an upload-then-reload sequence:
+  1. verify a last-good fallback whose embedded build matches the live build;
+  2. activate the candidate in memory only;
+  3. wait for the candidate build, require its control capabilities, `COMMIT`;
+  4. stage and publish `/data`, verify AutoRun, and only stage AutoRun if it is
+     distinct (the two paths are aliases on this console); verify both final
+     paths;
+  5. `PROMOTE` and optionally read `STATE`.
+- No final payload copy is changed before the candidate answers. A candidate
+  that never claims the listener is automatically replaced by the verified
+  last-good build. A candidate that claims but does not answer is never
+  overwritten; the result says manual recovery is required.
+- A failed `COMMIT` triggers `ABORT`, waits for the rollback handoff, and sends
+  last-good. Failures after activation raise `ReloadError` with the observed
+  `result` instead of losing the partial state.
+- Preflight reports `last_good` and refuses activation without a verified
+  fallback. It still uploads nothing and never contacts 9090.
+- CLI prints the partial result and returns 1 on `ReloadError`; MCP returns
+  `{error, result}` with `isError=true`.
+- Server/package version is 0.3.0.
+
+### Verification
+
+- `payload/build.sh`: zero undefined symbols and zero relocations.
+- `python3 -m unittest discover -s tests -v`; new tests cover preflight,
+  aborted handoff, missing evidence, send failure, automatic fallback, claimed
+  but hung candidate, COMMIT failure with ABORT, ABORT failure, install failure,
+  alias payload paths, and refused activation without last-good.
+- The 0.3.0 transaction has **not** been live-tested on the console yet. The
+  first activation must be a reboot or one manual payload-menu start.
+
+### Installer
+
+- `tools/install.py` now publishes and hash-verifies `/data` and the AutoRun
+  path, detects when they are aliases, and only stages AutoRun separately when
+  it is a distinct old file.
+
+### Documentation
+
+- Rewrote `docs/RELOAD.md` for the atomic transaction, claims, commit/promote/
+  abort, host result fields, failure matrix, and residual risks.
+- Updated the runbook, protocol, architecture, field notes, README, agent
+  guidance, and payload README.
+
 ## 0.2.8 — 2026-11-24
 
 **Hot reload works without rebooting.**

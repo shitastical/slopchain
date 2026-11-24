@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Install ps4-slopvisor on a console over GoldHEN's FTP server.
 
-This changes two things on the console:
+This changes three things on the console:
   * /data/payloads/slopvisor.elf
+  * /user/data/payloads/slopvisor.elf
   * /data/GoldHEN/payloads.ini  (one canonical [AutoRun] entry, with a backup)
 
 Nothing is sent to port 9090, and /data/acnh is never touched.
@@ -24,6 +25,7 @@ from ps4_slopvisor.discovery import discover_console  # noqa: E402
 PAYLOAD_NAME = "slopvisor.elf"
 PAYLOAD_DIR = "/data/payloads"
 AUTORUN_PATH = "/user/data/payloads/slopvisor.elf"
+PAYLOAD_COPIES = (f"{PAYLOAD_DIR}/{PAYLOAD_NAME}", AUTORUN_PATH)
 INI_PATH = "/data/GoldHEN/payloads.ini"
 BACKUP_PATH = INI_PATH + ".bak-ps4-slopvisor"
 
@@ -128,6 +130,48 @@ def add_autorun_line(text: str, target: str = AUTORUN_PATH) -> tuple[str, bool]:
     return "".join(lines), True
 
 
+def install_payload(ftp: ConsoleFTP, payload: Path, copies: tuple[str, ...],
+                    local_sha: str) -> list[dict]:
+    """Publish and verify every payload copy, AutoRun last.
+
+    On this console `/data/payloads` and `/user/data/payloads` resolve to the
+    same files. Renaming both `.next` files therefore makes the second rename
+    fail. Publish the first copy, check the second final path, and only stage
+    the second when it is a genuinely distinct old file. A separate AutoRun
+    copy is still published last, so a partial failure leaves a bootable old
+    generation at the path GoldHEN executes.
+    """
+    def publish(remote: str) -> dict:
+        staging = remote + ".next"
+        ftp.ensure_dir(str(PurePosixPath(remote).parent))
+        ftp.upload(payload, staging)
+        remote_data = ftp.download(staging)
+        remote_sha = hashlib.sha256(remote_data).hexdigest()
+        if remote_sha != local_sha:
+            raise SlopvisorError(
+                f"staged verification failed at {staging} (console {remote_sha}, "
+                f"local {local_sha}); this final copy was not changed")
+        ftp.rename(staging, remote)
+        remote_data = ftp.download(remote)
+        remote_sha = hashlib.sha256(remote_data).hexdigest()
+        if remote_sha != local_sha:
+            raise SlopvisorError(
+                f"installed verification failed at {remote} "
+                f"(console {remote_sha}, local {local_sha}); inspect both copies")
+        return {"remote": remote, "bytes": len(remote_data),
+                "sha256": remote_sha}
+
+    installed = [publish(copies[0])]
+    for remote in copies[1:]:
+        data = ftp.download(remote)
+        if hashlib.sha256(data).hexdigest() == local_sha:
+            installed.append({"remote": remote, "bytes": len(data),
+                              "sha256": local_sha})
+            continue
+        installed.append(publish(remote))
+    return installed
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -183,46 +227,42 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: could not read {INI_PATH}: {exc}", file=sys.stderr)
             return 1
 
-    remote = f"{args.remote_dir.rstrip('/')}/{PAYLOAD_NAME}"
+    copies = (f"{args.remote_dir.rstrip('/')}/{PAYLOAD_NAME}", AUTORUN_PATH)
     local_sha = hashlib.sha256(payload.read_bytes()).hexdigest()
 
     print(f"payload : {payload} ({payload.stat().st_size} bytes, sha256 {local_sha[:16]}...)")
-    print(f"remote  : {remote}")
+    for remote in copies:
+        print(f"remote  : {remote}")
     print(f"autorun : {'no' if args.no_autorun else target}")
     if existing and target not in existing:
         print(f"migrate : {', '.join(existing)} -> {target}")
 
     if args.dry_run:
-        try:
-            entries = ftp.listdir(args.remote_dir)
-            print(f"ftp     : reachable, {len(entries)} entries in {args.remote_dir}")
-        except SlopvisorError as exc:
-            # A fresh GoldHEN install often has no payloads directory yet. Say
-            # so, but check the parent is reachable before promising an install.
-            parent = str(PurePosixPath(args.remote_dir).parent)
+        for directory in dict.fromkeys(str(PurePosixPath(p).parent) for p in copies):
             try:
-                parent_entries = ftp.listdir(parent)
-                print(f"ftp     : {args.remote_dir} is missing; install will create it "
-                      f"({len(parent_entries)} entries in {parent})")
-            except SlopvisorError as parent_exc:
-                print(f"ftp     : NOT reachable: {exc}; parent check: {parent_exc}",
-                      file=sys.stderr)
-                return 1
+                entries = ftp.listdir(directory)
+                print(f"ftp     : reachable, {len(entries)} entries in {directory}")
+            except SlopvisorError as exc:
+                # A fresh GoldHEN install often has no payloads directory yet.
+                # Check the parent before promising that install will create it.
+                parent = str(PurePosixPath(directory).parent)
+                try:
+                    parent_entries = ftp.listdir(parent)
+                    print(f"ftp     : {directory} is missing; install will create it "
+                          f"({len(parent_entries)} entries in {parent})")
+                except SlopvisorError as parent_exc:
+                    print(f"ftp     : NOT reachable: {exc}; parent check: {parent_exc}",
+                          file=sys.stderr)
+                    return 1
         return 0
 
     try:
-        ftp.ensure_dir(args.remote_dir)
-        ftp.upload(payload, remote)
-        downloaded = ftp.download(remote)
+        installed = install_payload(ftp, payload, copies, local_sha)
     except SlopvisorError as exc:
         print(f"error: upload failed: {exc}", file=sys.stderr)
         return 1
-    remote_sha = hashlib.sha256(downloaded).hexdigest()
-    if remote_sha != local_sha:
-        print(f"error: verification failed (console {remote_sha}, local {local_sha})",
-              file=sys.stderr)
-        return 1
-    print("upload  : verified")
+    for item in installed:
+        print(f"upload  : verified {item['remote']} ({item['bytes']} bytes)")
 
     if not args.no_autorun:
         try:
