@@ -136,12 +136,12 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "slopvisor_file_download",
-        "description": "Download any readable console file over FTP. Text logs and configs are returned inline (up to 64 KiB); pass save_to for binary files. For app logs, point remote_path at the app's log file.",
+        "description": "Download any readable console file over FTP. Text logs and configs are returned inline (up to 64 KiB); pass save_to for binary files or anything large, which defaults max_bytes to 16 MiB. For app logs, point remote_path at the app's log file.",
         "inputSchema": _schema({
             "remote_path": {"type": "string", "description": "Absolute console path"},
             "save_to": {"type": "string", "description": "Optional local file or directory"},
-            "max_bytes": {"type": "integer", "default": 1048576, "minimum": 1,
-                          "maximum": 16777216},
+            "max_bytes": {"type": "integer", "minimum": 1, "maximum": 16777216,
+                          "description": "Transfer cap; defaults to 16 MiB with save_to, 1 MiB inline"},
         }, ["remote_path"]),
     },
     {
@@ -361,9 +361,10 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
             return _text(console.listdir(str(args.get("remote_path", "/data")),
                                          int(args.get("limit", 500))))
         if name == "slopvisor_file_download":
+            cap = args.get("max_bytes")
             return _text(console.download(
                 str(args["remote_path"]), args.get("save_to"),
-                int(args.get("max_bytes", 1024 * 1024))))
+                int(cap) if cap is not None else None))
         if name == "slopvisor_directory_create":
             return _text(console.mkdir(str(args["remote_path"])))
         if name == "slopvisor_file_move":

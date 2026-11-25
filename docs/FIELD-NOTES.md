@@ -39,7 +39,9 @@ no imports and applies no relocations. The shipped ELF is:
 - 2,328,912 bytes for b00042 (SHA-256
   `1ec5116d9667e5199a25407bc3cb49054fd2ab817ebf7fda41a2e812e8d45786`);
 - 2,388,912 bytes for b00043 (SHA-256
-  `43344e3038b126f706948fd026d68188e00121af952f77349029f55c22d0d285`).
+  `43344e3038b126f706948fd026d68188e00121af952f77349029f55c22d0d285`);
+- 2,388,992 bytes for b00044 (SHA-256
+  `5a7281e4e5f5ccdc7e0200449b890f3e709995332d760386862c48800f4059e7`).
 
 **Build rule.** `payload/build.sh` fails if `readelf` finds an undefined symbol
 or any relocation. Do not "fix" this by allowing relocations; the loader will
@@ -244,13 +246,16 @@ ids, which `load_kernel_helpers()` already relies on. If no loaded module
 exports BGFT, log and refuse: an unrelocated copy is never a fallback.
 
 **Arena probe.** `sceBgftServiceIntInit` first builds a libc mspace over the
-heap it is handed, so b00043 probes that exact call before IntInit: it finds
-`sceLibcMspaceCreate` by the same id scan, creates an arena named
-`SlopvisorProbe` over `g_bgft_heap`, then destroys it. A NULL result is a
-logged `0x80990011` refusal, not a fault. The buffer is aligned to `0x4000`
-(the PS4 page size) instead of 16, because libc keeps arena metadata inside
-it. `BGFT` reports `probe=` (`1` okay, `0` rejected, `-1` libc symbol not
-visible so the probe was skipped).
+heap it is handed. b00043 probed that exact call once and hardware rejected the
+single 1 MiB static arena: `probe create(0x340000, 1048576)=0x0` with
+`register=1`, so the binding was sound and the arena was not. b00044 resolves
+create/destroy by NID, logs the owning dynlib id and both pointers, and tests
+four shapes in one run: static 1 MiB flags 0, static 256 KiB flags 0, static
+1 MiB flags 1, and an anonymous `mmap` outside the image. Every accepted arena
+is destroyed immediately; only base and size are kept for IntInit, because
+IntInit creates its own mspace over that base. A NULL result is still a logged
+`0x80990011` refusal, not a fault. `BGFT` reports `probe=` (`1` accepted,
+`0` rejected, `-1` create not visible) and `arena=<base>/<size>`.
 
 **Build trap.** The old `build.sh` linked `prebuilt/start-lnc.o`; editing
 `start.S` changed nothing. b00041 assembles `start.S` and the stack is 1 MiB.

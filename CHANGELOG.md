@@ -9,6 +9,47 @@ dates.
 > keep their historical version labels because those were the names shipped at
 > the time; they are not used for current builds.
 
+## b00044 — 2026-11-25
+
+**Ask libc which arena it accepts; make the build survive a reboot.**
+
+### Payload
+
+- b00043's single `sceLibcMspaceCreate("SlopvisorProbe", g_bgft_heap, 1 MiB, 0)`
+  returned NULL on hardware while the BGFT binding was correct (`register=1`),
+  so `BGFT` refused init with `0x80990011` and the port was blocked.
+- `probe_bgft_heap` now resolves create and destroy by NID (`-hn1tcVHq5Q`,
+  `W6SiVSiCDtI`) with a name fallback, logs the owning dynlib id and both
+  pointers, and tries four arenas: static 1 MiB with flags 0, static 256 KiB,
+  static 1 MiB with flags 1, and a fresh anonymous mapping (syscall 477, RW,
+  `MAP_PRIVATE|MAP_ANON`) outside the payload image. Each accepted probe arena
+  is destroyed at once; only its base and size are kept, because IntInit
+  creates its own mspace over that base and would collide with a live name.
+- `ensure_bgft` hands the accepted base and size to `sceBgftServiceIntInit`.
+  `BGFT` and `ERR BGFT_UNAVAILABLE` replies now end with `arena=<ptr>/<size>`,
+  so the next run says which shape won without reading klog.
+- The guard is unchanged: no accepted arena means IntInit is not called.
+- `map_anon` reads `slopvisor_last_syscall_raw()` because `syscall()` returns
+  `int` and would truncate a 64-bit mapping address.
+
+### Host
+
+- `file_download` defaults `max_bytes` to 16 MiB when `save_to` is given and
+  1 MiB inline, instead of failing a 1.5 MB system library with "file exceeds
+  the 1048576-byte limit". The MCP schema no longer supplies a 1 MiB default
+  of its own, and the cap error tells the caller the limit.
+- `payload/build.sh` keeps the payload SDK in
+  `${XDG_CACHE_HOME:-~/.cache}/slopvisor/ps4-payload-sdk` instead of `/tmp`,
+  clones it on demand, and accepts both the upstream `include/` layout (adding
+  `include/freebsd-9.3`) and a built `target/include` sysroot. A console reboot
+  no longer destroys the toolchain.
+
+### Verification
+
+- 75 pytest tests pass (30 subtests); b00044 is 2,388,992 bytes, SHA-256
+  `5a7281e4e5f5ccdc7e0200449b890f3e709995332d760386862c48800f4059e7`, entry
+  `0x1000`, zero undefined symbols, zero relocations.
+
 ## b00043 — 2026-11-25
 
 **Bind BGFT on the module the loader started; probe the libc arena first.**

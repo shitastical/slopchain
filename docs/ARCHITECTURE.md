@@ -5,13 +5,13 @@ shaped the way it is. It is the map; the detailed protocol is in
 [PROTOCOL.md](PROTOCOL.md), the reload design is in [RELOAD.md](RELOAD.md), and
 the platform findings are in [FIELD-NOTES.md](FIELD-NOTES.md).
 
-Current payload build: **b00043** (`slopvisor-b00043`). The shipped payload is a
+Current payload build: **b00044** (`slopvisor-b00044`). The shipped payload is a
 flat ELF, not a process. Payload iterations use five-digit build numbers in
 `payload/BUILD`; semantic version numbers were retired after the 0.4.0 crash,
-and b00040 is the declared baseline for the build-number scheme (b00043 starts
+and b00040 is the declared baseline for the build-number scheme (b00044 starts
 BGFT through the sysmodule manager, binds its exports on the module the loader
-already started instead of an unrelocated `dlopen` copy, and probes the libc
-arena before `sceBgftServiceIntInit`).
+already started instead of an unrelocated `dlopen` copy, and finds a libc
+mspace arena by testing several shapes before `sceBgftServiceIntInit`).
 
 ## 1. System shape
 

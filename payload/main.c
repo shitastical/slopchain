@@ -627,6 +627,9 @@ static int g_bgft_init_rc;
  * buffer. 0x4000 is the PS4 page size. */
 static unsigned char g_bgft_heap[1024 * 1024] __attribute__((aligned(0x4000)));
 static int g_bgft_heap_probe_rc;
+static void *g_bgft_arena_base;
+static size_t g_bgft_arena_size;
+static int g_bgft_arena_mapped;
 static int g_lnc_init_done;
 static int g_lnc_init_rc;
 
@@ -837,38 +840,97 @@ static int bgft_locate_module(void) {
     return -1;
 }
 
-/* IntInit builds a libc mspace over the heap passed to it. Create and destroy
- * that same arena first, so a buffer libc rejects becomes a logged refusal
- * instead of a fault inside libc with no diagnostic. */
+/* Anonymous mapping for arena experiments. syscall() returns int and would
+ * truncate a 64-bit address, so read the raw kernel return instead. */
+static void *map_anon(size_t len) {
+    (void)syscall(477, 0, len, 3 /* RW */, 0x1002 /* PRIVATE|ANON */, -1, 0);
+    long raw = slopvisor_last_syscall_raw();
+    if (raw < 0 && raw > -4096) return NULL;
+    return (void *)raw;
+}
+
+typedef void *(*mspace_create_fn)(const char *, void *, size_t, int);
+typedef int (*mspace_destroy_fn)(void *);
+
+/* IntInit builds a libc mspace over the heap passed to it, and libc rejected
+ * the single 1 MiB static arena in b00043. Ask libc what it accepts: try the
+ * static buffer, a smaller arena, a non-zero flag word, and an anonymous
+ * mapping outside the payload image. The winning base and size are what BGFT
+ * gets; every probe arena is destroyed so no name is left registered. */
 static int probe_bgft_heap(void) {
+    if (g_bgft_arena_base != NULL) return 1;
+
     int ids[256];
     size_t n = 0;
     void *create = NULL;
+    void *destroy = NULL;
+    int create_id = -1;
     if (loaded_module_list(ids, 256, &n) == 0) {
-        for (size_t i = 0; i < n && create == NULL; i++)
-            create = dlsym((void *)(intptr_t)ids[i], "sceLibcMspaceCreate");
+        for (size_t i = 0; i < n; i++) {
+            void *p = dlsym((void *)(intptr_t)ids[i], "-hn1tcVHq5Q");
+            if (p == NULL) p = dlsym((void *)(intptr_t)ids[i], "sceLibcMspaceCreate");
+            if (p != NULL && create == NULL) {
+                create = p;
+                create_id = ids[i];
+            }
+            if (destroy == NULL) {
+                destroy = dlsym((void *)(intptr_t)ids[i], "W6SiVSiCDtI");
+                if (destroy == NULL)
+                    destroy = dlsym((void *)(intptr_t)ids[i], "sceLibcMspaceDestroy");
+            }
+        }
     }
     if (create == NULL) {
         slog("bgft: libc mspace create not visible; probe skipped");
         return -1;
     }
-    typedef void *(*mspace_create_fn)(const char *, void *, size_t, int);
-    typedef int (*mspace_destroy_fn)(void *);
+    slog("bgft: mspace create id=%d ptr=%p destroy=%p", create_id, create, destroy);
     mspace_create_fn create_fn;
     memcpy(&create_fn, &create, sizeof(create_fn));
-    void *m = create_fn("SlopvisorProbe", g_bgft_heap, sizeof(g_bgft_heap), 0);
-    slog("bgft: heap probe create(%p, %lu)=%p", g_bgft_heap,
-         (unsigned long)sizeof(g_bgft_heap), m);
-    if (m == NULL) return 0;
-    void *d = NULL;
-    for (size_t i = 0; i < n && d == NULL; i++)
-        d = dlsym((void *)(intptr_t)ids[i], "sceLibcMspaceDestroy");
-    if (d != NULL) {
-        mspace_destroy_fn destroy_fn;
-        memcpy(&destroy_fn, &d, sizeof(destroy_fn));
-        int rc = destroy_fn(m);
-        slog("bgft: heap probe destroy rc=0x%08x", (unsigned)rc);
+    mspace_destroy_fn destroy_fn = NULL;
+    if (destroy != NULL) memcpy(&destroy_fn, &destroy, sizeof(destroy_fn));
+
+    size_t const heap_size = sizeof(g_bgft_heap);
+    void *mapped = map_anon(heap_size);
+    slog("bgft: probe map anon=%p size=%lu", mapped, (unsigned long)heap_size);
+
+    struct probe { const char *name; void *base; size_t size; int flags; int mapped; } tries[4];
+    int count = 0;
+    tries[count++] = (struct probe){"SlopvisorA", g_bgft_heap, heap_size, 0, 0};
+    tries[count++] = (struct probe){"SlopvisorB", g_bgft_heap, 256 * 1024, 0, 0};
+    tries[count++] = (struct probe){"SlopvisorC", g_bgft_heap, heap_size, 1, 0};
+    if (mapped != NULL)
+        tries[count++] = (struct probe){"SlopvisorD", mapped, heap_size, 0, 1};
+
+    void *winner = NULL;
+    size_t winner_size = 0;
+    int winner_mapped = 0;
+    for (int i = 0; i < count; i++) {
+        void *m = create_fn(tries[i].name, tries[i].base, tries[i].size, tries[i].flags);
+        slog("bgft: mspace try %d %s base=%p size=%lu flags=%d -> %p", i, tries[i].name,
+             tries[i].base, (unsigned long)tries[i].size, tries[i].flags, m);
+        if (m == NULL) continue;
+        if (winner == NULL && destroy_fn != NULL) {
+            int rc = destroy_fn(m);
+            slog("bgft: mspace try %d destroy rc=0x%08x", i, (unsigned)rc);
+        } else if (winner == NULL) {
+            slog("bgft: mspace try %d kept (no destroy export)", i);
+        }
+        if (winner == NULL) {
+            winner = tries[i].base;
+            winner_size = tries[i].size;
+            winner_mapped = tries[i].mapped;
+        }
     }
+    if (winner == NULL) {
+        slog("bgft: no arena accepted (tries=%d)", count);
+        return 0;
+    }
+    g_bgft_arena_base = winner;
+    g_bgft_arena_size = winner_size;
+    g_bgft_arena_mapped = winner_mapped;
+    slog("bgft: arena accepted base=%p size=%lu mapped=%d", winner,
+         (unsigned long)winner_size, winner_mapped);
     return 1;
 }
 
@@ -991,8 +1053,9 @@ static int ensure_bgft(void) {
         } else {
             bgft_init_params params;
             memset(&params, 0, sizeof(params));
-            params.heap = g_bgft_heap;
-            params.heap_size = sizeof(g_bgft_heap);
+            params.heap = g_bgft_arena_base != NULL ? g_bgft_arena_base : g_bgft_heap;
+            params.heap_size = g_bgft_arena_size != 0 ? g_bgft_arena_size
+                                                      : sizeof(g_bgft_heap);
             unsigned long sp;
             __asm__ volatile("movq %%rsp, %0" : "=r"(sp));
             slog("bgft: init enter rsp=0x%lx top=0x%lx heap=%p size=%lu", sp,
@@ -1578,13 +1641,15 @@ static int bgft_install_from_storage(const char *ipath, const char *title, int i
 static void cmd_bgft(int fd) {
     int ready = ensure_bgft();
     if (ready) {
-        reply(fd, "OK bgft ready started=%d init=0x%08x register=%d probe=%d",
+        reply(fd, "OK bgft ready started=%d init=0x%08x register=%d probe=%d arena=%p/%lu",
               g_bgft_started, (unsigned)g_bgft_init_rc,
-              g_bgft.register_storage != NULL, g_bgft_heap_probe_rc);
+              g_bgft.register_storage != NULL, g_bgft_heap_probe_rc,
+              g_bgft_arena_base, (unsigned long)g_bgft_arena_size);
     } else {
-        reply(fd, "ERR BGFT_UNAVAILABLE started=%d init=0x%08x register=%d probe=%d",
+        reply(fd, "ERR BGFT_UNAVAILABLE started=%d init=0x%08x register=%d probe=%d arena=%p/%lu",
               g_bgft_started, (unsigned)g_bgft_init_rc,
-              g_bgft.register_storage != NULL, g_bgft_heap_probe_rc);
+              g_bgft.register_storage != NULL, g_bgft_heap_probe_rc,
+              g_bgft_arena_base, (unsigned long)g_bgft_arena_size);
     }
 }
 

@@ -334,7 +334,8 @@ git diff --check
 ```
 
 The build uses `PS4_PAYLOAD_SDK` (default
-`/tmp/slopvisor-build/sdk/ps4-payload-sdk`) and `clang-18`. It must report zero
+`${XDG_CACHE_HOME:-~/.cache}/slopvisor/ps4-payload-sdk`, cloned on demand) and
+`clang-18`. It must report zero
 undefined symbols and zero relocations.
 
 ## 11. Residual risks

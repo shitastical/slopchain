@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import tempfile
 import unittest
 
 from ps4_slopvisor.client import KlogClient, RemoteFile, SlopvisorError
@@ -79,6 +80,13 @@ class TestConsoleFiles(unittest.TestCase):
         console = self.console(StubFTP(b"\x00\x01"))
         with self.assertRaises(SlopvisorError):
             console.download("/data/logs/app.bin")
+
+    def test_download_to_disk_defaults_to_the_large_cap(self):
+        # A 2 MiB file must not hit the old 1 MiB default once save_to is set.
+        data = b"\x00" * (2 * 1024 * 1024)
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.console(StubFTP(data)).download("/data/lib.sprx", save_to=tmp)
+        self.assertEqual(result["bytes"], len(data))
 
     def test_file_mutations(self):
         ftp = StubFTP()

@@ -59,8 +59,11 @@ export PS4_PAYLOAD_SDK=/path/to/ps4-payload-sdk
 SLOPVISOR_PORT=9103 ./build.sh
 ```
 
-`clang-18`, `ld.lld`, `readelf` and a payload SDK with `target/include/ps4` are
-required. The build fails if the result has any undefined symbol or relocation,
+`clang-18`, `ld.lld` and `readelf` are required. The payload SDK is looked up
+in `${XDG_CACHE_HOME:-~/.cache}/slopvisor/ps4-payload-sdk` and cloned there on
+first use; set `PS4_PAYLOAD_SDK` to point at an existing checkout. Both the
+upstream `include/ps4` + `include/freebsd-9.3` layout and a built
+`target/include` sysroot work. The build fails if the result has any undefined symbol or relocation,
 because the loader cannot resolve them.
 
 Verify the image before uploading:

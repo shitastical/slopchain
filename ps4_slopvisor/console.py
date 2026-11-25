@@ -58,6 +58,10 @@ HANDOFF_PATHS = ("/user/data/slopvisor/handoff",
 CLAIM_PATHS = ("/user/data/slopvisor/claim", "/data/slopvisor/claim")
 LAST_GOOD_PATH = "/user/data/slopvisor/last-good"
 MAX_PAYLOAD_BYTES = 4 * 1024 * 1024
+# file_download defaults: a save_to target may be a system library or log of
+# several megabytes, while inline text is returned truncated anyway.
+INLINE_DOWNLOAD_BYTES = 1024 * 1024
+MAX_DOWNLOAD_BYTES = 16 * 1024 * 1024
 
 _BUILD_RE = re.compile(
     rb"slopvisor-(?:b\d{5}|\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?)")
@@ -301,8 +305,15 @@ class Console:
                              "mtime": entry.mtime} for entry in shown]}
 
     def download(self, remote: str, save_to: str | Path | None = None,
-                 max_bytes: int = 1024 * 1024) -> dict:
+                 max_bytes: int | None = None) -> dict:
         remote = checked_remote(remote)
+        # A file bound for disk is not truncated in the reply, so allow the
+        # protocol maximum; inline text is still cut to 64 KiB below.
+        if max_bytes is None:
+            max_bytes = MAX_DOWNLOAD_BYTES if save_to else INLINE_DOWNLOAD_BYTES
+        if max_bytes > MAX_DOWNLOAD_BYTES:
+            raise SlopvisorError(
+                f"max_bytes is capped at {MAX_DOWNLOAD_BYTES}; split the file instead")
         data = self._ftp.download(remote, max_bytes=max_bytes)
         result: dict = {"remote": remote, "bytes": len(data),
                         "sha256": hashlib.sha256(data).hexdigest()}

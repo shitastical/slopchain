@@ -13,12 +13,26 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-SDK="${PS4_PAYLOAD_SDK:-/tmp/slopvisor-build/sdk/ps4-payload-sdk}"
-INCLUDE="$SDK/target/include"
+# Persistent SDK cache: /tmp does not survive a reboot, and every rebuild
+# needs target/include. Clone once on demand instead of failing.
+SDK="${PS4_PAYLOAD_SDK:-${XDG_CACHE_HOME:-$HOME/.cache}/slopvisor/ps4-payload-sdk}"
+if [[ ! -f "$SDK/target/include/ps4/klog.h" && ! -f "$SDK/include/ps4/klog.h" ]]; then
+    echo "payload SDK missing at $SDK; cloning ps4-payload-sdk" >&2
+    mkdir -p "$(dirname "$SDK")"
+    git clone --depth 1 https://github.com/ps4-payload-dev/sdk.git "$SDK" >&2
+fi
+# The upstream SDK keeps its headers in include/; older checkouts used
+# target/include, so accept either.
+if [[ -d "$SDK/target/include" ]]; then INCLUDE="$SDK/target/include"
+else INCLUDE="$SDK/include"; fi
 CC="${CLANG:-clang-18}"
 LD="${LDLLD:-ld.lld}"
 RES="$("$CC" -print-resource-dir)/include"
 PORT="${SLOPVISOR_PORT:-9103}"
+# The upstream SDK ships the FreeBSD 9.3 userland headers beside include/ps4;
+# a built sysroot (target/include) already contains them.
+FREEBSD_INC=""
+if [[ -d "$INCLUDE/freebsd-9.3" ]]; then FREEBSD_INC="$INCLUDE/freebsd-9.3"; fi
 BUILD_FILE="$HERE/BUILD"
 TMP="$(mktemp -d "${TMPDIR:-/dev/shm}/slopvisor-build.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
@@ -44,7 +58,7 @@ for f in "$HERE"/prebuilt/mini-lnc.o "$HERE"/prebuilt/sha256-lnc.o \
          "$HERE"/prebuilt/nid-lnc.o; do
     [[ -f "$f" ]] || { echo "missing build object: $f" >&2; exit 1; }
 done
-[[ -f "$INCLUDE/ps4/klog.h" ]] || { echo "missing payload SDK: $SDK" >&2; exit 1; }
+[[ -f "$INCLUDE/ps4/klog.h" ]] || { echo "missing payload SDK headers: $INCLUDE" >&2; exit 1; }
 
 "$CC" --target=x86_64-pc-freebsd12-elf \
     -D__SCE__ -D__PS4__ -D__ORBIS__ -D__OPENORBIS__ \
@@ -55,6 +69,7 @@ done
     -D__SCE__ -D__PS4__ -D__ORBIS__ -D__OPENORBIS__ \
     -O2 -g -fPIC -mstackrealign -march=btver2 -nostdinc \
     -isystem "$RES" -isystem "$INCLUDE" \
+    ${FREEBSD_INC:+-isystem "$FREEBSD_INC"} \
     -DSLOPVISOR_PORT="$PORT" -DSLOPVISOR_RAISE_CREDENTIALS=1 \
     -DSLOPVISOR_BUILD_STR="\"slopvisor-$BUILD_ID\"" \
     -c "$HERE/main.c" -o "$OBJ"
