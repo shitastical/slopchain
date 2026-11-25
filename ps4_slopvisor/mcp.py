@@ -24,7 +24,7 @@ except ImportError:  # direct script execution
     from ps4_slopvisor.console import Console, button_mask
     from ps4_slopvisor.client import ReloadError, SlopvisorError
 
-SERVER_NAME = "ps4-slopvisor"
+SERVER_NAME = "PS4-Slopvisor"
 
 
 def _server_build() -> str:
