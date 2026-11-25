@@ -19,7 +19,7 @@ tied to Animal Crossing; that port is just the first workload.
   and path findings.
 - [Runbook](docs/RUNBOOK.md) — install, update, verification, recovery.
 - [Protocol](docs/PROTOCOL.md) — every command and reply.
-- [Changelog](CHANGELOG.md) — version history and release verification.
+- [Changelog](CHANGELOG.md) — build history and release verification.
 - [Agent guidance](docs/AGENTS.md) — safe MCP usage.
 
 ## What you get
@@ -30,10 +30,25 @@ tied to Animal Crossing; that port is just the first workload.
   from GoldHEN's payload menu.
 - A dependency-free Python MCP server (stdio JSON-RPC 2.0) that works with
   Claude Code, opencode, Freebuff, or any MCP client that can spawn a command.
-- Granular tools for one-off commands, plus `slopvisor_sequence` for fast chains  such as install -> launch -> tap -> screenshot.
+- Granular tools for one-off commands, plus `slopvisor_sequence` for fast chains
+  such as install -> launch -> tap -> screenshot.
+- BGFT storage installation on current builds (b00041+). `INSTALL` does not
+  report success until the app metadata (`app.xml`) exists, so a large package
+  cannot be returned as installed while it is still unlaunchable.
 - Sony's virtual-device API for input, so buttons reach the home screen, system
   dialogs and games, not just one homebrew app.
 - Screenshots through the system SHARE shortcut, fetched over GoldHEN FTP.
+
+## Build numbering
+
+Payload builds use `b000NN`, not semantic versions. `payload/BUILD` holds the
+last successful number; `payload/build.sh` increments it only after a clean
+link and writes `payload/slopvisor-b000NN.elf` (plus `payload/slopvisor.elf` for
+the installer). `b00040` is the declared baseline and `b00041` is current; the
+earlier version-labeled payloads are historical and are not counted.
+`payload/BUILDS.tsv`
+records every successful build with its UTC time and SHA-256, so b00041 onward
+is a real incrementing count.
 
 ## Requirements
 
@@ -344,12 +359,16 @@ itself does not add a new freeze path.
 
 ## Limitations
 
-- Input and screenshots target firmware 13.52. The package and payload are
-  0.3.0. The 0.2.8 descriptor handoff was live-tested (`0.2.8 -> 0.2.9-test ->
-  0.2.8`, same pid and descriptor, `doctor` 6/6). The 0.3.0 transaction is
-  locally built and unit-tested but not yet live-tested. The first activation
-  of 0.3.0 must be a reboot or one manual payload-menu start; a reboot is also
-  the only full credential restore after a hot reload.
+- Input and screenshots target firmware 13.52. The payload is **b00041**
+  (`slopvisor-b00041`); the host MCP package reports the same build. Build
+  numbers are the only payload identifiers. b00040 was the declared baseline;
+  b00041 is the first real increment and fixes the inverted BGFT guard. The
+  0.2.8 descriptor handoff was live-tested (`0.2.8 -> 0.2.9-test -> 0.2.8`,
+  same pid and descriptor, `doctor` 6/6). The transactional reload is locally
+  built and unit-tested. The b00041 BGFT install is built and verified locally
+  but its first live use is the ACNH install. 0.4.0 crashed at BGFT init, so it
+  cannot reload itself; b00041 needs one 9090 send or one manual payload-menu
+  start. A reboot is also the only full credential restore after a hot reload.
 - Automatic fallback is deliberately limited. A candidate that never claims
   the listener is replaced by verified last-good. A candidate that claims but
   hangs is not overwritten; the host reports manual recovery. Failures after

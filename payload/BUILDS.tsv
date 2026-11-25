@@ -1,0 +1,3 @@
+# build	utc	sha256	note
+b00040	2026-11-25T04:19:38Z	8e805eb4ae8f7f1837505d08e3caca3d0bd5fdf43b234ea2cd73a6d9b3883272	Declared baseline b00040: BGFT LoadStartModule; public init before uninstall; 1 MiB stack; cold-boot + ledger
+b00041	2026-11-25T04:20:50Z	78aef3918f51e955713615dfd5076fec3ae55c12ceac462cc23e30e13f5f853d	Fix inverted BGFT readiness guard in cmd_install; first real increment after b00040

@@ -70,6 +70,7 @@ class TestMCP(unittest.TestCase):
         self.assertIn("slopvisor_file_list", names)
         self.assertIn("slopvisor_file_download", names)
         self.assertIn("slopvisor_payload_reload", names)
+        self.assertIn("slopvisor_payload_boot", names)
         content = responses[2]["result"]["content"][0]["text"]
         self.assertIn("slopvisor-test", content)
 

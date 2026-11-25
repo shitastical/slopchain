@@ -18,8 +18,8 @@ second port. If 9103 is occupied, the payload logs the bind failure and parks.
 
 | Command | Reply | Notes |
 |---|---|---|
-| `PING` | `OK <build> <uptime_ms> <pid>` | Always available |
-| `CAPS` | `OK core,pad,shot,install,launch,wait,logs,put,reload[,state,commit,promote,abort]` | Older payloads return `ERR UNKNOWN_COMMAND`; transactional commands appear on 0.3.0+ |
+| `PING` | `OK <build> <uptime_ms> <pid>` | Build is `slopvisor-b000NN` (current b00041) |
+| `CAPS` | `OK core,pad,shot,install,launch,wait,logs,put[,bgft],reload[,state,commit,promote,abort]` | Older payloads return `ERR UNKNOWN_COMMAND`; `bgft` appears on 0.4.0+ and is current in b00041 |
 | `LOGS [n]` | `OK n` + lines + `.` | `n` is clamped to 1..256; default 100 |
 | `PUT <path> <bytes>` | `OK <sha256>` | Followed by raw bytes; rejects short uploads |
 | `QUIT` | `OK` | Closes listener, removes pad, restores creds, parks |
@@ -29,7 +29,7 @@ second port. If 9103 is occupied, the payload logs the bind failure and parks.
 
 | Command | Reply | Notes |
 |---|---|---|
-| `INSTALL <path>` | `OK <title_id>` | Path is a `.pkg` visible to the payload |
+| `INSTALL <path>` | `OK <title_id>` | Current b00041 loads/starts BGFT, initializes it before uninstalling, registers a storage task, and returns success only when `app.xml` exists. Direct fallback returns `INSTALL_INCOMPLETE` if metadata is missing |
 | `UNINSTALL <title>` | `OK` | Calls AppInstUtil initialize first |
 | `LAUNCH <title>` | `OK <app_id>` | Resolves the foreground user |
 | `LAUNCHT <title> <check> [thread]` | `OK LAUNCHT <rc>` | Direct LNC on the command thread; legacy `thread` token is accepted and ignored |

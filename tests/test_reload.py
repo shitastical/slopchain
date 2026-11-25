@@ -7,13 +7,22 @@ from pathlib import Path
 
 from ps4_slopvisor.client import ReloadError, SlopvisorError, Unreachable
 from ps4_slopvisor.console import (AUTORUN_PAYLOAD, PAYLOAD_COPIES, Config,
-                                   Console)
+                                   Console, payload_build_bytes)
 
 
 OLD = b"\x7fELF slopvisor-0.2.8 old-payload"
 CANDIDATE = b"\x7fELF slopvisor-0.3.0 candidate-payload"
 OLD_BUILD = "slopvisor-0.2.8"
 NEW_BUILD = "slopvisor-0.3.0"
+
+
+class TestBuildString(unittest.TestCase):
+    def test_accepts_build_numbers_and_legacy_versions(self):
+        self.assertEqual(payload_build_bytes(b"\x7fELF slopvisor-b00041 tail"),
+                         "slopvisor-b00041")
+        self.assertEqual(payload_build_bytes(b"\x7fELF slopvisor-0.4.0 tail"),
+                         "slopvisor-0.4.0")
+        self.assertIsNone(payload_build_bytes(b"\x7fELF no build here"))
 
 
 class ReloadClient:

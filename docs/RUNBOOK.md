@@ -15,9 +15,9 @@ failure analysis are in [ARCHITECTURE.md](ARCHITECTURE.md) and
 | GoldHEN FTP | TCP 2121, anonymous |
 | GoldHEN klog | TCP 3232 |
 | GoldHEN loader | TCP 9090, raw ELF, no probe |
-| Release build | `slopvisor-0.3.1` |
-| Release ELF | `payload/slopvisor.elf`, 488,240 bytes |
-| Release SHA-256 | `cc4db65b9dd98754a8dff8075562f90770864b4e0dcf30700a177f5310690996` |
+| Release build | `slopvisor-b00041` |
+| Release ELF | `payload/slopvisor-b00041.elf`, 2,327,528 bytes |
+| Release SHA-256 | `78aef3918f51e955713615dfd5076fec3ae55c12ceac462cc23e30e13f5f853d` |
 | AutoRun entry | `/user/data/payloads/slopvisor.elf = 1` |
 | Payload copies | `/data/payloads/slopvisor.elf`, `/user/data/payloads/slopvisor.elf` |
 
@@ -104,8 +104,8 @@ A healthy result:
   "promoted": true,
   "rolled_back": false,
   "sent_9090": true,
-  "live_build": "slopvisor-0.2.8",
-  "local_build": "slopvisor-0.3.1",
+  "live_build": "slopvisor-b00041",
+  "local_build": "slopvisor-b00042",
   "pid": 46,
   "token": "1701069916484",
   "uploaded": ["..."]
@@ -130,8 +130,8 @@ Look for:
 listener inherited fd=24 port=9103 token=<token> role=candidate
 service: inherited listener; credentials left as-is
 listening on 0.0.0.0:9103 role=candidate
-commit: build=slopvisor-0.3.1 sha256=<sha> token=<token>
-promote: build=slopvisor-0.3.1 sha256=<sha> token=<token>
+commit: build=slopvisor-b00042 sha256=<sha> token=<token>
+promote: build=slopvisor-b00042 sha256=<sha> token=<token>
 ```
 
 The handoff and claim files must be absent after promotion. `last-good` must
@@ -223,15 +223,17 @@ so the replacement can accept. There is no per-thread restore.
 
 ## 7. Test-build procedure
 
-The 0.3.1 release ELF at `payload/slopvisor.elf` is the only build to use for
-first activation. Its size and SHA-256 are in the canonical table above. Do not
-hot-reload 0.3.0 from 0.2.8: 0.2.8 has no `COMMIT`/`PROMOTE`, so the candidate
-would come up but the transaction could not be completed.
+The b00041 release ELF at `payload/slopvisor-b00041.elf` is the only build to
+use for first activation. `payload/slopvisor.elf` is its deployment copy. Its
+size and SHA-256 are in the canonical table above. 0.4.0 crashed at BGFT init
+and cannot act as a reload source; b00041 needs one 9090 send (or one manual
+payload-menu start), after which `RELOAD` works normally. The build strings in
+the example JSON above are placeholders for the source/candidate pair.
 
-A disposable build is only for local experiments. Copy `main.c`, `build.sh`,
-`flat.script`, and `sha256.h` to a temporary directory, symlink `prebuilt`,
-change the build string, and run the build with `OUT=...`. Copying `sha256.h` is
-required; the SDK's header shadows the local one and breaks the build.
+Build a disposable payload with `OUT=/tmp/slopvisor-test.elf payload/build.sh`.
+The build still consumes the next `payload/BUILD` number on success; copy
+`sha256.h` only if you build outside this tree, because the SDK's header shadows
+the local one.
 
 Test sequence:
 

@@ -5,7 +5,11 @@ shaped the way it is. It is the map; the detailed protocol is in
 [PROTOCOL.md](PROTOCOL.md), the reload design is in [RELOAD.md](RELOAD.md), and
 the platform findings are in [FIELD-NOTES.md](FIELD-NOTES.md).
 
-Current release: **0.3.1**. The shipped payload is a flat ELF, not a process.
+Current payload build: **b00041** (`slopvisor-b00041`). The shipped payload is a
+flat ELF, not a process. Payload iterations use five-digit build numbers in
+`payload/BUILD`; semantic version numbers were retired after the 0.4.0 crash,
+and b00040 is the declared baseline for the build-number scheme (b00041 is the
+first real increment).
 
 ## 1. System shape
 

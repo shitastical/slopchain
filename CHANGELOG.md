@@ -5,6 +5,80 @@ reconstructed from the README, payload comments, and the working tree; they are
 deliberately conservative. Dates are the dates of the recorded work, not tag
 dates.
 
+> Payload iteration now uses build numbers (`b000NN`). Entries through 0.4.0
+> keep their historical version labels because those were the names shipped at
+> the time; they are not used for current builds.
+
+## b00041 — 2026-11-24
+
+**Fix the inverted BGFT readiness guard; first real increment after b00040.**
+
+### Payload
+
+- `cmd_install` rejected every install when `ensure_bgft()` returned success:
+  the guard was `ensure_bgft() == 0 && register_storage != NULL`, so a working
+  BGFT path produced `ERR INSTALL_BGFT_UNAVAILABLE`. It is now
+  `ensure_bgft() == 0 || register_storage == NULL`, which rejects only a failed
+  init or a missing storage export.
+- b00041: 2,327,528 bytes, SHA-256
+  `78aef3918f51e955713615dfd5076fec3ae55c12ceac462cc23e30e13f5f853d`,
+  entry `0x1000`, one RWE PT_LOAD, no undefined symbols, no relocations.
+
+## b00040 — 2026-11-24
+
+**BGFT gets a started module; init runs before uninstall; build numbers
+start at a declared baseline.**
+
+**BGFT gets a started module; init runs before uninstall; payload builds are
+numbered.**
+
+### Payload
+
+- `dlopen` in this payload is only `sys_dynlib_load_prx` (syscall 594) with an
+  out module id. It maps `libSceBgft.sprx` but never runs the PRX `module_start`.
+  That is why 0.4.0 faulted inside `sceBgftServiceIntInit` with no
+  `bgft init rc=` line after a successful map.
+- `load_bgft` now resolves `sceKernelLoadStartModule` from libkernel and calls
+  it on `/system/common/lib/libSceBgft.sprx`. If libkernel refuses a second map,
+  it probes module ids 1..127 for the export. `dlopen` is only the last fallback.
+- Init priority is public `sceBgftInitialize`, then `sceBgftServiceInit`, then
+  private `sceBgftServiceIntInit`; the chosen symbol and address are logged.
+- `INSTALL` initializes BGFT before `sceAppInstUtilAppUnInstall`, so a failed
+  init returns `INSTALL_BGFT_UNAVAILABLE` and leaves the installed title alone.
+- BGFT `content_name` is the title id, matching ps4-ipi's working storage form.
+- `build.sh` now assembles `start.S`; it previously linked
+  `prebuilt/start-lnc.o`, so the source stack edit did nothing. The payload
+  stack is 1 MiB.
+- Build strings are `slopvisor-b000NN`. `payload/BUILD` holds the last
+  successful number; successful builds increment it, write
+  `payload/slopvisor-b000NN.elf`, and append number/UTC/SHA-256 to
+  `payload/BUILDS.tsv`. b00040 is the declared baseline; b00041 onward is a real
+  incrementing count, and the earlier version-labeled payloads are historical
+  and are not counted.
+- b00040: 2,327,496 bytes, SHA-256
+  `8e805eb4ae8f7f1837505d08e3caca3d0bd5fdf43b234ea2cd73a6d9b3883272`,
+  entry `0x1000`, one RWE PT_LOAD, no undefined symbols, no relocations.
+- The b00028-b00030 artifacts were pre-numbering smoke tests and were moved out
+  of the repo; do not use them.
+
+## 0.4.0 — 2026-11-24
+
+**Failed on console at BGFT init; kept for the install-flow design. Use b00041.**
+
+### Payload
+
+- `INSTALL` now registers a BGFT download task from the existing package path
+  with `sceBgftServiceIntDownloadRegisterTaskByStorageEx`, starts it, and polls
+  progress. It reports success only after `/user/app/<title>/app.xml` exists.
+- The parameters match SSPI's working ABI: entitlement type 5, empty package
+  type/subtype, `package_size` from the file, option `0x10000`, and the primary
+  app slot from `sceAppInstUtilGetPrimaryAppSlot` when available (default 0).
+- `CAPS` advertises `bgft`. The direct `sceAppInstUtilAppInstallPkg` call is a
+  fallback only when storage registration is not exported; it cannot report a
+  metadata-less install as complete.
+- Build string is `slopvisor-0.4.0`; release ELF is 1,540,168 bytes, SHA-256
+  `5d5d66df070581faa6a3d8da5fea95f6fa769abba6a384396022673e02fd2775`.
+
 ## 0.3.1 — 2026-11-24
 
 **Removed `LAUNCHT` thread mode after a host crash; direct LNC only.**

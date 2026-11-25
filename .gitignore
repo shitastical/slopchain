@@ -9,3 +9,4 @@ runs/
 screenshots/
 *.log
 !payload/service.log
+payload/slopvisor-*.elf

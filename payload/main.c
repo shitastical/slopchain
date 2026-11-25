@@ -74,7 +74,10 @@
 #define RECOVERY_PATH DATA_DIR "/handoff.recovery"
 #define CLAIM_PATH DATA_DIR "/claim"
 #define LAST_GOOD_PATH DATA_DIR "/last-good"
-#define BUILD "slopvisor-0.3.1"
+#ifndef SLOPVISOR_BUILD_STR
+#define SLOPVISOR_BUILD_STR "slopvisor-b00000"
+#endif
+#define BUILD SLOPVISOR_BUILD_STR
 
 /* The listening socket is carried across a hot reload on the descriptor the old
  * thread already owns. A descriptor belongs to the process, not to the payload
@@ -527,15 +530,88 @@ typedef struct {
     int (*prepare)(const char *);
     int (*install)(const char *, void *);
     int (*uninstall)(const char *);
+    int (*get_slot)(const char *, unsigned int *);
 } appinst_api;
+
+/* BGFT installs a package from a path already on the console. The direct
+ * sceAppInstUtilAppInstallPkg call moves app.pkg but leaves app.xml/app.json
+ * behind on this firmware, so launch fails with 0x8002000c. Storage
+ * registration makes BGFT own the preallocate, copy, promote and metadata
+ * steps. Layouts match flatz's ps4_stub_lib_maker_v2 and SSPI. */
+typedef struct {
+    int user_id;
+    int entitlement_type;
+    const char *id;
+    const char *content_url;
+    const char *content_ex_url;
+    const char *content_name;
+    const char *icon_path;
+    const char *sku_id;
+    unsigned int option;
+    const char *playgo_scenario_id;
+    const char *release_date;
+    const char *package_type;
+    const char *package_sub_type;
+    unsigned long package_size;
+} bgft_download_param;
+
+typedef struct {
+    bgft_download_param param;
+    unsigned int slot;
+} bgft_download_param_ex;
+
+typedef struct {
+    void *heap;
+    size_t heap_size;
+} bgft_init_params;
+
+typedef struct {
+    unsigned int bits;
+    int error_result;
+    unsigned long length;
+    unsigned long transferred;
+    unsigned long length_total;
+    unsigned long transferred_total;
+    unsigned int num_index;
+    unsigned int num_total;
+    unsigned int rest_sec;
+    unsigned int rest_sec_total;
+    int preparing_percent;
+    int local_copy_percent;
+} bgft_progress;
+
+_Static_assert(sizeof(bgft_download_param) == 104, "BGFT download parameter ABI");
+_Static_assert(sizeof(bgft_download_param_ex) == 112, "BGFT download parameter ex ABI");
+_Static_assert(sizeof(bgft_progress) == 64, "BGFT progress ABI");
+
+typedef struct {
+    void *h;
+    int (*initialize)(bgft_init_params *);
+    int (*register_storage)(bgft_download_param_ex *, int *);
+    int (*start)(int);
+    int (*progress)(int, bgft_progress *);
+} bgft_api;
+
+/* sceKernelLoadStartModule maps a PRX and runs its module_start. dlopen in
+ * this payload is the raw sys_dynlib_load_prx call, which only maps the
+ * image; libSceBgft then faults inside libc because its start never ran. */
+typedef int (*load_start_module_fn)(const char *, size_t, const void *, unsigned int,
+                                   void *, int *);
+static load_start_module_fn g_load_start_module;
+
+extern char g_stack_top[];
 
 static sys_api g_sys;
 static user_api g_user;
 static appinst_api g_app;
+static bgft_api g_bgft;
 static pthread_mutex_t g_api_mu = PTHREAD_MUTEX_INITIALIZER;
 static int g_sys_loaded;
 static int g_user_loaded;
 static int g_app_loaded;
+static int g_bgft_loaded;
+static int g_bgft_ready;
+static unsigned char g_bgft_heap[1024 * 1024] __attribute__((aligned(16)));
 static int g_lnc_init_done;
 static int g_lnc_init_rc;
 
@@ -668,6 +744,106 @@ static void load_appinst(void) {
             sizeof(g_app.prepare));
     load_fn(g_app.h, "sceAppInstUtilAppInstallPkg", &g_app.install, sizeof(g_app.install));
     load_fn(g_app.h, "sceAppInstUtilAppUnInstall", &g_app.uninstall, sizeof(g_app.uninstall));
+    load_fn(g_app.h, "sceAppInstUtilGetPrimaryAppSlot", &g_app.get_slot,
+            sizeof(g_app.get_slot));
+}
+
+static void load_kernel_helpers(void) {
+    void *k = open_sprx("libkernel.sprx");
+    if (k != NULL) {
+        load_fn(k, "sceKernelLoadStartModule", &g_load_start_module,
+                sizeof(g_load_start_module));
+    }
+    /* libkernel is already resident, so some firmware refuses to map it a
+     * second time. Its export is still reachable by module id; try the small
+     * id range instead of giving up and mapping BGFT without a start. */
+    if (g_load_start_module == NULL) {
+        for (int id = 1; id < 128; id++) {
+            void *p = dlsym((void *)(intptr_t)id, "sceKernelLoadStartModule");
+            if (p != NULL) {
+                memcpy(&g_load_start_module, &p, sizeof(p));
+                slog("kernel: load-start-module id=%d ptr=%p", id, p);
+                break;
+            }
+        }
+    }
+    if (g_load_start_module == NULL) slog("kernel: load-start-module unavailable");
+}
+
+static void load_bgft(void) {
+    /* Prefer a real load+start over the raw mapping. Fall back to dlopen only
+     * for older payload SDKs or a firmware that hides the kernel export. */
+    load_kernel_helpers();
+    if (g_load_start_module != NULL) {
+        const char *paths[] = {
+            "/system/common/lib/libSceBgft.sprx",
+            "/system/priv/lib/libSceBgft.sprx",
+            "libSceBgft.sprx",
+        };
+        for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+            int h = g_load_start_module(paths[i], 0, NULL, 0, NULL, NULL);
+            slog("bgft: LoadStartModule %s rc=0x%08x", paths[i], (unsigned)h);
+            if (h >= 0) {
+                g_bgft.h = (void *)(intptr_t)h;
+                break;
+            }
+        }
+    }
+    if (g_bgft.h == NULL) g_bgft.h = open_sprx("libSceBgft.sprx");
+    if (g_bgft.h == NULL) return;
+
+    /* The public initializer is the one normal apps link against. The private
+     * Int spelling expects more process setup and crashed in libc here. */
+    void *init = dlsym(g_bgft.h, "sceBgftInitialize");
+    const char *init_name = "sceBgftInitialize";
+    if (init == NULL) {
+        init = dlsym(g_bgft.h, "sceBgftServiceInit");
+        init_name = "sceBgftServiceInit";
+    }
+    if (init == NULL) {
+        init = dlsym(g_bgft.h, "sceBgftServiceIntInit");
+        init_name = "sceBgftServiceIntInit";
+    }
+    if (init != NULL) {
+        memcpy(&g_bgft.initialize, &init, sizeof(init));
+        slog("bgft: init symbol %s=%p", init_name, init);
+    } else {
+        slog("bgft: no init symbol");
+    }
+
+    load_fn(g_bgft.h, "sceBgftServiceIntDownloadRegisterTaskByStorageEx",
+            &g_bgft.register_storage, sizeof(g_bgft.register_storage));
+    load_fn(g_bgft.h, "sceBgftServiceDownloadStartTask", &g_bgft.start, sizeof(g_bgft.start));
+    if (g_bgft.start == NULL)
+        load_fn(g_bgft.h, "sceBgftServiceIntDownloadStartTask", &g_bgft.start,
+                sizeof(g_bgft.start));
+    load_fn(g_bgft.h, "sceBgftServiceDownloadGetProgress", &g_bgft.progress,
+            sizeof(g_bgft.progress));
+}
+
+static int ensure_bgft(void) {
+    pthread_mutex_lock(&g_api_mu);
+    if (!g_bgft_loaded) {
+        load_bgft();
+        g_bgft_loaded = 1;
+    }
+    if (!g_bgft_ready && g_bgft.initialize != NULL) {
+        bgft_init_params params;
+        memset(&params, 0, sizeof(params));
+        params.heap = g_bgft_heap;
+        params.heap_size = sizeof(g_bgft_heap);
+        unsigned long sp;
+        __asm__ volatile("movq %%rsp, %0" : "=r"(sp));
+        slog("bgft: init enter rsp=0x%lx top=0x%lx heap=%p size=%lu", sp,
+             (unsigned long)g_stack_top, params.heap, (unsigned long)params.heap_size);
+        int rc = g_bgft.initialize(&params);
+        slog("bgft init rc=0x%08x", (unsigned)rc);
+        /* 0x80990001 means another caller already initialized the service. */
+        if (rc == 0 || (unsigned)rc == 0x80990001u) g_bgft_ready = 1;
+    }
+    int ready = g_bgft_ready;
+    pthread_mutex_unlock(&g_api_mu);
+    return ready;
 }
 
 static void ensure_sys(void) {
@@ -1114,6 +1290,121 @@ static void cmd_uninstall(int fd, const char *title) {
     }
 }
 
+static int app_metadata_ready(const char *title) {
+    char path[128];
+    snprintf(path, sizeof(path), "/user/app/%s/app.xml", title);
+    return file_size(path) > 0;
+}
+
+static int bgft_install_from_storage(const char *ipath, const char *title, int is_app,
+                                     int *out_rc, char *err, size_t err_cap) {
+    ensure_bgft();
+    if (!g_bgft_ready || g_bgft.register_storage == NULL || g_bgft.start == NULL) {
+        snprintf(err, err_cap, "bgft unavailable");
+        *out_rc = -1;
+        return -1;
+    }
+
+    ensure_user();
+    int32_t user_id = resolve_user();
+
+    bgft_download_param_ex params;
+    memset(&params, 0, sizeof(params));
+    params.param.user_id = user_id;
+    params.param.entitlement_type = 5;
+    params.param.id = "";
+    params.param.content_url = ipath;
+    params.param.content_name = title;
+    params.param.icon_path = "";
+    params.param.playgo_scenario_id = "0";
+    /* Storage registration reads the package metadata itself; SSPI leaves the
+     * type/subtype empty and declares only the file length. Do not invent a
+     * PS4GD label here, or BGFT rejects the declaration. */
+    params.param.package_type = "";
+    params.param.package_sub_type = "";
+    params.param.package_size = (unsigned long)file_size(ipath);
+    params.param.option = 0x10000; /* BGFT_TASK_OPTION_DISABLE_CDN_QUERY_PARAM */
+    params.slot = 0;
+    if (g_app.get_slot != NULL) {
+        unsigned int slot = 0;
+        int src = g_app.get_slot(title, &slot);
+        slog("bgft: primary slot %s rc=0x%08x slot=%u", title, (unsigned)src, slot);
+        if (src == 0) params.slot = slot;
+        /* 0x80a3000e is APP_SLOT_NOT_FOUND before the first install. */
+    }
+
+    int task = -1;
+    int rc = g_bgft.register_storage(&params, &task);
+    slog("bgft: register %s title=%s app=%d size=%lu user=%d slot=%u task=%d rc=0x%08x",
+         ipath, title, is_app, params.param.package_size, (int)user_id, params.slot,
+         task, (unsigned)rc);
+    if (rc != 0) {
+        snprintf(err, err_cap, "register 0x%08x", (unsigned)rc);
+        *out_rc = rc;
+        return -1;
+    }
+
+    rc = g_bgft.start(task);
+    slog("bgft: start task=%d rc=0x%08x", task, (unsigned)rc);
+    if (rc != 0) {
+        snprintf(err, err_cap, "start 0x%08x", (unsigned)rc);
+        *out_rc = rc;
+        return -1;
+    }
+
+    if (g_bgft.progress == NULL) {
+        snprintf(err, err_cap, "progress unavailable");
+        *out_rc = -1;
+        return -1;
+    }
+
+    int last_pct = -1;
+    for (int i = 0; i < 720; i++) { /* 180 s at 250 ms */
+        usleep(250000);
+        bgft_progress p;
+        memset(&p, 0, sizeof(p));
+        int prc = g_bgft.progress(task, &p);
+        if (prc != 0) {
+            slog("bgft: progress task=%d rc=0x%08x", task, (unsigned)prc);
+            snprintf(err, err_cap, "progress 0x%08x", (unsigned)prc);
+            *out_rc = prc;
+            return -1;
+        }
+        if (p.error_result != 0) {
+            slog("bgft: task=%d error=0x%08x transferred=%lu/%lu copy=%d", task,
+                 (unsigned)p.error_result, p.transferred_total, p.length_total,
+                 p.local_copy_percent);
+            snprintf(err, err_cap, "task 0x%08x", (unsigned)p.error_result);
+            *out_rc = p.error_result;
+            return -1;
+        }
+        if (p.local_copy_percent != last_pct && (p.local_copy_percent % 10) == 0) {
+            slog("bgft: task=%d copy=%d%% %lu/%lu", task, p.local_copy_percent,
+                 p.transferred_total, p.length_total);
+            last_pct = p.local_copy_percent;
+        }
+        if (p.local_copy_percent >= 100 ||
+            (p.length_total > 0 && p.transferred_total >= p.length_total &&
+             p.local_copy_percent > 0)) {
+            if (app_metadata_ready(title)) {
+                slog("bgft: %s complete copy=%d%%", title, p.local_copy_percent);
+                *out_rc = 0;
+                return 0;
+            }
+            slog("bgft: %s reached copy=%d%% but app.xml is missing", title,
+                 p.local_copy_percent);
+            snprintf(err, err_cap, "metadata missing");
+            *out_rc = -1;
+            return -1;
+        }
+    }
+
+    slog("bgft: %s timed out task=%d", title, task);
+    snprintf(err, err_cap, "timeout task %d", task);
+    *out_rc = -1;
+    return -1;
+}
+
 static void cmd_install(int fd, const char *path) {
     if (!safe_path(path)) {
         reply(fd, "ERR BAD_PATH");
@@ -1126,7 +1417,7 @@ static void cmd_install(int fd, const char *path) {
         return;
     }
     ensure_appinst();
-    if (g_app.install == NULL) {
+    if (g_app.get_title == NULL) {
         reply(fd, "ERR INSTALL_UNAVAILABLE");
         return;
     }
@@ -1157,24 +1448,50 @@ static void cmd_install(int fd, const char *path) {
         return;
     }
 
+    /* Initialize BGFT before touching the installed title. A failed init used
+     * to leave ACNH uninstalled with no way back except another payload. */
+    if (ensure_bgft() == 0 || g_bgft.register_storage == NULL) {
+        reply(fd, "ERR INSTALL_BGFT_UNAVAILABLE");
+        return;
+    }
+
     if (g_app.uninstall != NULL) {
         int urc = g_app.uninstall(title);
         slog("install: uninstall %s rc=0x%08x", title, (unsigned)urc);
     }
-    if (g_app.prepare != NULL) {
-        int prc = g_app.prepare(ipath);
-        slog("install: prepare %s rc=0x%08x", ipath, (unsigned)prc);
+
+    char bgft_err[64];
+    int brc = -1;
+    slog("install: %s title %s via bgft storage", ipath, title);
+    if (bgft_install_from_storage(ipath, title, is_app, &brc, bgft_err,
+                                  sizeof(bgft_err)) == 0) {
+        reply(fd, "OK %s", title);
+        return;
     }
 
-    slog("install: %s title %s", ipath, title);
-    rc = g_app.install(ipath, NULL);
-    if (rc == 0) {
-        slog("install: %s complete", title);
-        reply(fd, "OK %s", title);
-    } else {
-        slog("install: %s failed rc=0x%08x", title, (unsigned)rc);
-        err_reply(fd, "INSTALL_FAILED", rc);
+    /* Direct install is retained only for firmware without the storage
+     * registration export. It is known to leave app.pkg without metadata, so
+     * never report it as a complete install. */
+    if (g_bgft.register_storage == NULL && g_app.install != NULL) {
+        if (g_app.prepare != NULL) {
+            int prc = g_app.prepare(ipath);
+            slog("install: direct prepare %s rc=0x%08x", ipath, (unsigned)prc);
+        }
+        slog("install: %s title %s via direct fallback", ipath, title);
+        rc = g_app.install(ipath, NULL);
+        if (rc == 0 && app_metadata_ready(title)) {
+            slog("install: %s complete", title);
+            reply(fd, "OK %s", title);
+        } else {
+            slog("install: direct rc=0x%08x metadata=%d", (unsigned)rc,
+                 app_metadata_ready(title));
+            err_reply(fd, rc == 0 ? "INSTALL_INCOMPLETE" : "INSTALL_FAILED", rc);
+        }
+        return;
     }
+
+    slog("install: bgft failed (%s)", bgft_err);
+    err_reply(fd, "INSTALL_BGFT_FAILED", brc);
 }
 
 static void cmd_status(int fd, const char *title) {
@@ -1965,7 +2282,7 @@ static void *client_thread(void *arg) {
     if (strcmp(cmd, "PING") == 0) {
         cmd_ping(fd);
     } else if (strcmp(cmd, "CAPS") == 0) {
-        reply(fd, "OK core,pad,shot,install,launch,wait,logs,put,reload,state,commit,promote,abort");
+        reply(fd, "OK core,pad,shot,install,launch,wait,logs,put,bgft,reload,state,commit,promote,abort");
     } else if (strcmp(cmd, "PAD") == 0) {
         cmd_pad(fd, line);
     } else if (strcmp(cmd, "SHOT") == 0) {

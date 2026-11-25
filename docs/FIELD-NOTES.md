@@ -32,10 +32,10 @@ no imports and applies no relocations. The shipped ELF is:
 - one `PT_LOAD` with flags `RWE` at vaddr 0;
 - no undefined symbols and no `R_X86_64_*` relocations;
 - stack inside the image (`payload/start.S` sets `%rsp` to `g_stack_top`);
-- 490,080 bytes for 0.3.0 (SHA-256
-  `55f94f0563d81e12ce3891311b9a13d500b7ede3c1fb80bf55052d016e2130b8`);
-- 488,240 bytes for 0.3.1 (SHA-256
-  `cc4db65b9dd98754a8dff8075562f90770864b4e0dcf30700a177f5310690996`).
+- 488,240 bytes for the pre-numbering payload (historical label 0.3.1, SHA-256
+  `cc4db65b9dd98754a8dff8075562f90770864b4e0dcf30700a177f5310690996`);
+- 2,327,528 bytes for b00041 (SHA-256
+  `78aef3918f51e955713615dfd5076fec3ae55c12ceac462cc23e30e13f5f853d`).
 
 **Build rule.** `payload/build.sh` fails if `readelf` finds an undefined symbol
 or any relocation. Do not "fix" this by allowing relocations; the loader will
@@ -191,7 +191,26 @@ take down the host process.
 appears. The host returns a clear error instead of hanging. Screenshot capture
 also requires the virtual pad to be attached and assigned.
 
-## 12. Discovery
+## 12. BGFT and PRX module start
+
+**Observed.** `dlopen` in this payload is `sys_dynlib_load_prx` (syscall 594)
+with the module id written through the third argument. It maps a PRX and returns
+an id; it does **not** call the PRX `module_start`. The 0.4.0 payload mapped
+`libSceBgft.sprx`, resolved every export, and then faulted at `0x38` inside
+`sceBgftServiceIntInit` without reaching the `bgft init rc=` log. Normal apps
+that link `libSceBgft` get a started module from the loader instead.
+
+**Fix in b00041.** Resolve `sceKernelLoadStartModule` from libkernel (by name,
+falling back to probing module ids 1..127 when a second map of libkernel is
+refused) and call it on `libSceBgft.sprx`. Prefer the public
+`sceBgftInitialize`, then `sceBgftServiceInit`, then the private
+`sceBgftServiceIntInit`, and log which symbol was chosen. Initialize BGFT before
+uninstalling a title.
+
+**Build trap.** The old `build.sh` linked `prebuilt/start-lnc.o`; editing
+`start.S` changed nothing. b00041 assembles `start.S` and the stack is 1 MiB.
+
+## 13. Discovery
 
 **Observed.** The console is DHCP. `discover_console()` scans the local IPv4
 `/24` and identifies a candidate by `PING` plus FTP (2121) or klog (3232).
@@ -200,7 +219,7 @@ bound-but-unresponsive service is still a candidate so it can be repaired.
 Results are cached briefly (15 s in discovery, 60 s re-scan in the long-lived
 MCP process).
 
-## 13. Environment and unknowns
+## 14. Environment and unknowns
 
 - Firmware target: 13.52. GoldHEN 2.4b18.10+ is required for ELF AutoRun.
 - `EPERM` behavior and descriptor inheritance are specific to the observed

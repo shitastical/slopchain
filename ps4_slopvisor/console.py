@@ -59,7 +59,8 @@ CLAIM_PATHS = ("/user/data/slopvisor/claim", "/data/slopvisor/claim")
 LAST_GOOD_PATH = "/user/data/slopvisor/last-good"
 MAX_PAYLOAD_BYTES = 4 * 1024 * 1024
 
-_BUILD_RE = re.compile(rb"slopvisor-\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?")
+_BUILD_RE = re.compile(
+    rb"slopvisor-(?:b\d{5}|\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?)")
 
 
 def _kv(text: str | None) -> dict[str, str]:
@@ -882,6 +883,94 @@ class Console:
         except SlopvisorError:
             pass
         return base_result
+
+    def boot(self, local: str | Path | None = None, allow_9090: bool = False,
+             loader_port: int = 9090, timeout_seconds: float = 30.0,
+             loader: PayloadLoader | None = None) -> dict:
+        """Cold-start a payload through 9090 when 9103 is not serving.
+
+        This is the recovery path after a failed generation: it never unloads a
+        live payload, so it refuses to touch 9090 while another build is still
+        answering and can hand off through RELOAD. With explicit approval it
+        sends the verified ELF, waits for that exact build to answer, then stages
+        and verifies both final disk copies so the next boot starts it too.
+        """
+        path = (Path(local).expanduser() if local else
+                Path(__file__).resolve().parent.parent / "payload" / "slopvisor.elf")
+        if not path.is_file():
+            raise SlopvisorError(f"local payload not found: {path}")
+        data = path.read_bytes()
+        build = payload_build_bytes(data)
+        if not build:
+            raise SlopvisorError(f"no build string in payload: {path}")
+        if len(data) > MAX_PAYLOAD_BYTES:
+            raise SlopvisorError(f"payload is unexpectedly large: {len(data)} bytes")
+        if data[:4] != b"\x7fELF":
+            raise SlopvisorError(f"payload is not an ELF: {path}")
+
+        common = {
+            "local_payload": str(path),
+            "local_build": build,
+            "payload_bytes": len(data),
+            "payload_sha256": hashlib.sha256(data).hexdigest(),
+            "allow_9090": bool(allow_9090),
+            "upload_targets": list(PAYLOAD_COPIES),
+        }
+        info = None
+        try:
+            info = self.info()
+        except SlopvisorError as exc:
+            common["service_error"] = str(exc)
+        if info is not None:
+            live_build = info.get("build")
+            common["live_build"] = live_build
+            if live_build == build:
+                return {**common, "ready": True, "already_live": True,
+                        "activated": False, "sent_9090": False, "uploaded": [],
+                        "note": ("this build already answers on 9103; nothing was "
+                                 "sent and no disk copy was changed")}
+            if "reload" in set(info.get("capabilities") or []):
+                return {**common, "ready": False, "already_live": False,
+                        "activated": False, "sent_9090": False, "uploaded": [],
+                        "note": (f"9103 is serving {live_build}; use "
+                                 "slopvisor_payload_reload for a transactional "
+                                 "handoff instead of a cold 9090 boot")}
+        if not allow_9090:
+            return {**common, "ready": True, "already_live": False,
+                    "activated": False, "sent_9090": False, "uploaded": [],
+                    "note": ("cold-boot preflight only: nothing was sent to 9090. "
+                             "Re-run with explicit 9090 approval to start this "
+                             "build and stage both disk copies.")}
+
+        timeout_seconds = max(5.0, min(60.0, float(timeout_seconds)))
+        loader = loader or PayloadLoader(self.config.host, loader_port,
+                                         timeout=min(10.0, timeout_seconds))
+        try:
+            sent = loader.send(data)
+        except SlopvisorError as exc:
+            raise SlopvisorError(f"could not send {build} to 9090: {exc}") from exc
+        new_info, last = self._wait_for_build(build, timeout_seconds)
+        if new_info is None:
+            raise SlopvisorError(
+                f"{build} was sent to 9090 but did not answer on 9103 within "
+                f"{timeout_seconds:.0f}s ({last}); do not reboot until this is "
+                "understood")
+
+        result = {**common, "ready": True, "already_live": False,
+                  "activated": True, "sent_9090": True, "loader_bytes": sent,
+                  "pid": new_info.get("pid"), "uploaded": []}
+        try:
+            result["uploaded"] = self._install_candidate(
+                path, data, common["payload_sha256"])
+        except SlopvisorError as exc:
+            result.update({"install_error": str(exc),
+                           "manual_recovery_required": True})
+            raise ReloadError(
+                f"{build} is live, but staging the disk copies failed ({exc}); "
+                "do not reboot until both copies verify", result) from exc
+        result["note"] = ("cold-booted through 9090; both disk copies staged, "
+                          "verified and ready for the next boot")
+        return result
 
     # -- controller ---------------------------------------------------------------------
     def pad_connect(self, user_id: int = 1, assign: bool = True) -> dict:

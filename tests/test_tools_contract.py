@@ -86,6 +86,10 @@ class FakeConsole:
                timeout_seconds=20):
         return {"activated": True, "sent_9090": allow_9090}
 
+    def boot(self, local=None, allow_9090=False, loader_port=9090,
+             timeout_seconds=30):
+        return {"activated": True, "sent_9090": allow_9090}
+
 
 SAMPLES = {
     "slopvisor_console_info": {},
@@ -112,6 +116,7 @@ SAMPLES = {
     "slopvisor_controller_run": {"duration_ms": 100},
     "slopvisor_controller_neutral": {},
     "slopvisor_screenshot": {},
+    "slopvisor_payload_boot": {"allow_9090": True},
     "slopvisor_payload_reload": {"allow_9090": True},
     "slopvisor_sequence": {"steps": [{"tool": "slopvisor_console_info"}]},
 }

@@ -25,7 +25,17 @@ except ImportError:  # direct script execution
     from ps4_slopvisor.client import ReloadError, SlopvisorError
 
 SERVER_NAME = "ps4-slopvisor"
-SERVER_VERSION = "0.3.1"
+
+
+def _server_build() -> str:
+    try:
+        value = (Path(__file__).resolve().parent.parent / "payload" / "BUILD").read_text().strip()
+    except OSError:
+        return "b00000"
+    return f"b{int(value):05d}" if value.isdigit() else "b00000"
+
+
+SERVER_VERSION = _server_build()
 LATEST_PROTOCOL = "2024-11-05"
 
 
@@ -228,6 +238,19 @@ TOOLS: list[dict[str, Any]] = [
         }),
     },
     {
+        "name": "slopvisor_payload_boot",
+        "description": "Cold-start a payload through GoldHEN's 9090 loader when 9103 is offline. Requires allow_9090=true after explicit user approval. It refuses to touch 9090 while another build is still serving, waits for the exact build to answer, then stages and verifies both disk copies. Use slopvisor_payload_reload for a live transactional handoff.",
+        "inputSchema": _schema({
+            "allow_9090": {"type": "boolean",
+                            "description": "Must be true. Only set after the user explicitly approves sending the payload to port 9090."},
+            "local_path": {"type": "string", "description": "Local ELF; defaults to payload/slopvisor.elf"},
+            "loader_port": {"type": "integer", "default": 9090,
+                            "minimum": 1, "maximum": 65535},
+            "timeout_seconds": {"type": "number", "default": 30,
+                                "minimum": 5, "maximum": 60},
+        }, ["allow_9090"]),
+    },
+    {
         "name": "slopvisor_payload_reload",
         "description": "Transactionally hot-reload the payload without rebooting. With allow_9090=false this is a read-only preflight: it checks the local ELF, live build, and a verified last-good fallback, but uploads nothing and never contacts 9090. With allow_9090=true and explicit user approval, it activates the candidate in memory, waits for a token-tagged claim, sends COMMIT and PROMOTE, then stages and hash-verifies both disk copies. The old disk copies are not changed until the candidate answers. A candidate that never claims is rolled back to last-good automatically; a claimed but hung candidate is never overwritten and reports manual recovery. The live build must already have the RELOAD command; for the first activation use GoldHEN's payload menu or reboot.",
         "inputSchema": _schema({
@@ -375,6 +398,20 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
             return _text({**state, "duration_ms": duration})
         if name == "slopvisor_controller_neutral":
             return _text(console.pad_neutral())
+        if name == "slopvisor_payload_boot":
+            allow_9090 = args.get("allow_9090")
+            if not isinstance(allow_9090, bool):
+                raise SlopvisorError(
+                    "slopvisor_payload_boot requires allow_9090 to be false for preflight or true "
+                    "after explicit user approval")
+            try:
+                result = console.boot(
+                    args.get("local_path"), allow_9090=allow_9090,
+                    loader_port=int(args.get("loader_port", 9090)),
+                    timeout_seconds=float(args.get("timeout_seconds", 30)))
+            except ReloadError as exc:
+                return _text({"error": str(exc), "result": exc.result}, True)
+            return _text(result)
         if name == "slopvisor_payload_reload":
             allow_9090 = args.get("allow_9090")
             if not isinstance(allow_9090, bool):

@@ -285,8 +285,9 @@ class TestDoctor(unittest.TestCase):
 
 
 class TestPayloadVersion(unittest.TestCase):
-    def test_payload_matches_package_version(self):
+    def test_payload_matches_build_counter(self):
         self.assertEqual(local_payload_build(), f"slopvisor-{__version__}")
+        self.assertRegex(__version__, r"^b\d{5}$")
 
 
 if __name__ == "__main__":

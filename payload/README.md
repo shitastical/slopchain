@@ -6,20 +6,45 @@ line protocol in `../docs/PROTOCOL.md`. The installer places it in
 `/data/payloads/` and adds it to the `[AutoRun]` list, so GoldHEN 2.4b18.10+
 starts it on every boot.
 
-A live 0.3.0 build can replace itself transactionally through `RELOAD` and
-GoldHEN's 9090 loader. The first activation of 0.3.0 still needs one manual
-payload-menu start or reboot. 0.2.8 has descriptor handoff but no
-`COMMIT`/`PROMOTE`, so it cannot complete the 0.3.0 transaction. Do not use
-0.2.5 or 0.2.7-test as a reload source.
+A live build-numbered payload (b00041+) can replace itself transactionally
+through `RELOAD` and GoldHEN's 9090 loader. 0.4.0 crashed at BGFT init and cannot
+reload itself; b00041 needs one 9090 send or one manual payload-menu start. 0.2.8
+has
+descriptor handoff but no `COMMIT`/`PROMOTE`, so it cannot complete a
+transaction. Do not use 0.2.5 or 0.2.7-test as a reload source.
+
+b00041 installs packages through BGFT storage registration
+(`sceBgftServiceIntDownloadRegisterTaskByStorageEx`) rather than the direct
+`sceAppInstUtilAppInstallPkg` path. The direct path returns success for a large
+package but leaves only `app.pkg`, with no `app.xml`/`app.json`/`app.pbm`; the
+next launch then fails `0x8002000c` before any game code runs. `INSTALL` now
+requires `app.xml` before it reports success. It keeps a direct fallback only
+for a firmware that does not export storage registration, and that fallback
+reports `INSTALL_INCOMPLETE` instead of a false success.
+
+BGFT must be a **started** module, not just a mapped one. `load_bgft` resolves
+`sceKernelLoadStartModule` from libkernel and loads/starts `libSceBgft.sprx`
+before calling the initializer; raw `dlopen` is only the fallback. `INSTALL`
+initializes BGFT before uninstalling the title, so a failed init cannot leave
+ACNH removed.
+
+## Build numbers
+
+Payload builds are `slopvisor-b000NN`. `BUILD` holds the last successful number;
+`build.sh` increments it only after a clean link, writes `slopvisor-b000NN.elf`,
+and appends number/UTC/SHA-256 to `BUILDS.tsv`. `b00040` is the declared baseline;
+b00041 onward increments for real, and the earlier version-labeled payloads are
+historical and are not counted.
 
 ## What is in here
 
 - `main.c` — the service, virtual-pad and screenshot code.
+- `start.S` — entry trampoline and the in-image stack; `build.sh` assembles it.
 - `build.sh` — links the editable source with the bundled objects.
-- `prebuilt/` — SDK/runtime objects: `start-lnc.o`, `mini-lnc.o`,
-  `sha256-lnc.o`, `dlfcn.o`, plus `kernel-lnc.o` and `nid-lnc.o` for the
-  credential/authid path.
-- `slopvisor.elf` — the prebuilt payload installed by `tools/install.py`.
+- `prebuilt/` — SDK/runtime objects: `mini-lnc.o`, `sha256-lnc.o`, `dlfcn.o`,
+  plus `kernel-lnc.o` and `nid-lnc.o` for the credential/authid path.
+- `slopvisor.elf` — copy of the newest `slopvisor-b000NN.elf`, installed by
+  `tools/install.py`.
 
 The prebuilt objects are built from
 [ps4-payload-sdk](https://github.com/ps4-payload-dev/sdk) (GPL-3.0-or-later).

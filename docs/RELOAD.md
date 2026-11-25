@@ -1,12 +1,11 @@
 # Hot reload without rebooting
 
-Status: **0.3.1 current; 0.3.0 transactional reload implemented and unit-tested**,
-2026-11-24. The 0.3.1 payload removes `LAUNCHT` thread mode after that path
-crashed the GoldHEN host at `rip=0`; the reload transaction is unchanged.
-The previous 0.2.8 handoff was live-tested on the console
-(`0.2.8 -> 0.2.9-test -> 0.2.8`, same pid and descriptor, no reboot). The 0.3.0
-transaction has not yet been exercised on the live console; the first
-activation of 0.3.0 must be a reboot or one manual payload-menu start.
+Status: **b00041 current**, 2026-11-24. The reload transaction is unchanged from
+the 0.3.x design. 0.4.0 is not a reload source: it crashed inside BGFT init
+before it could serve. b00041 therefore needs one 9090 send (or one manual
+payload-menu start); after that, `RELOAD` works normally. The 0.2.8 handoff was
+live-tested on the console (`0.2.8 -> 0.2.9-test -> 0.2.8`, same pid and
+descriptor, no reboot). The transaction itself is locally built and unit-tested.
 
 This document is the authoritative record of the problem, rejected designs,
 on-console protocol, host transaction, invariants, failure/recovery matrix, and
