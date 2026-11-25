@@ -37,7 +37,9 @@ no imports and applies no relocations. The shipped ELF is:
 - 2,327,528 bytes for b00041 (SHA-256
   `78aef3918f51e955713615dfd5076fec3ae55c12ceac462cc23e30e13f5f853d`);
 - 2,328,912 bytes for b00042 (SHA-256
-  `1ec5116d9667e5199a25407bc3cb49054fd2ab817ebf7fda41a2e812e8d45786`).
+  `1ec5116d9667e5199a25407bc3cb49054fd2ab817ebf7fda41a2e812e8d45786`);
+- 2,388,912 bytes for b00043 (SHA-256
+  `43344e3038b126f706948fd026d68188e00121af952f77349029f55c22d0d285`).
 
 **Build rule.** `payload/build.sh` fails if `readelf` finds an undefined symbol
 or any relocation. Do not "fix" this by allowing relocations; the loader will
@@ -220,6 +222,35 @@ clean `ERR` instead of a crash. Initialize BGFT before uninstalling a title.
 
 **Probe.** `BGFT` loads and initializes the service without registering a task,
 so readiness can be proven before a 348 MB install risks the app.
+
+**Root cause of the b00042 crash (found in b00043).** The sysmodule manager did
+start BGFT (`bgft: sysmodule load 0x8000002a rc=0x00000000`), but `load_bgft()`
+then called `open_sprx("libSceBgft.sprx")` anyway, because the sysmodule call
+returns no module id. `dlopen` here is raw `sys_dynlib_load_prx` (syscall 594,
+flags 0): it maps the PRX without relocating it and without resolving imports.
+The payload therefore resolved `sceBgftServiceIntInit` from an **unrelocated
+second copy** and called it; the call went through a GOT slot still holding the
+loader fill pattern and died inside libSceLibcInternal (`rax=0x58585858`)
+before any `bgft init rc=` line. The same mistake explains the 0.4.0 fault.
+
+**Fix in b00043.** Never dlopen a library the loader may already own. When the
+sysmodule path reports success, enumerate dynlib ids with
+`sys_dynlib_get_list` (syscall 592: `int *list, size_t max, size_t *actual`)
+and dlsym each id for `sceBgftServiceIntInit`,
+`sceBgftServiceDownloadStartTask`,
+`sceBgftServiceIntDownloadRegisterTaskByStorageEx`, and `sceBgftInitialize`;
+bind every later export on that id. `sys_dynlib_dlsym` accepts kernel module
+ids, which `load_kernel_helpers()` already relies on. If no loaded module
+exports BGFT, log and refuse: an unrelocated copy is never a fallback.
+
+**Arena probe.** `sceBgftServiceIntInit` first builds a libc mspace over the
+heap it is handed, so b00043 probes that exact call before IntInit: it finds
+`sceLibcMspaceCreate` by the same id scan, creates an arena named
+`SlopvisorProbe` over `g_bgft_heap`, then destroys it. A NULL result is a
+logged `0x80990011` refusal, not a fault. The buffer is aligned to `0x4000`
+(the PS4 page size) instead of 16, because libc keeps arena metadata inside
+it. `BGFT` reports `probe=` (`1` okay, `0` rejected, `-1` libc symbol not
+visible so the probe was skipped).
 
 **Build trap.** The old `build.sh` linked `prebuilt/start-lnc.o`; editing
 `start.S` changed nothing. b00041 assembles `start.S` and the stack is 1 MiB.

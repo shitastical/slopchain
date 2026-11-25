@@ -622,7 +622,11 @@ static int g_bgft_loaded;
 static int g_bgft_started;
 static int g_bgft_ready;
 static int g_bgft_init_rc;
-static unsigned char g_bgft_heap[1024 * 1024] __attribute__((aligned(16)));
+/* libSceLibcInternal's mspace allocator keeps its own metadata inside the
+ * arena and expects page-aligned storage; b00042 handed it a 16-byte-aligned
+ * buffer. 0x4000 is the PS4 page size. */
+static unsigned char g_bgft_heap[1024 * 1024] __attribute__((aligned(0x4000)));
+static int g_bgft_heap_probe_rc;
 static int g_lnc_init_done;
 static int g_lnc_init_rc;
 
@@ -794,6 +798,80 @@ static void load_sysmodule_helper(void) {
     slog("api: sysmodule load internal=%p", p);
 }
 
+/* Raw dlopen in this payload is sys_dynlib_load_prx with flags 0: it maps a
+ * PRX but never relocates it, so a second copy of a system library is poison
+ * (that is how b00042 faulted inside libc after the sysmodule manager had
+ * already started the real one). Bind to the copy the loader started by
+ * walking the kernel's dynlib list instead. */
+static int loaded_module_list(int *ids, size_t cap, size_t *count) {
+    *count = 0;
+    int rc = syscall(0x250, ids, cap, count);
+    if (rc != 0) {
+        slog("dynlib: get_list rc=0x%08x errno=%d", (unsigned)rc, errno);
+        return -1;
+    }
+    if (*count > cap) *count = cap;
+    return 0;
+}
+
+static int bgft_locate_module(void) {
+    static const char *const names[] = {
+        "sceBgftServiceIntInit",
+        "sceBgftServiceDownloadStartTask",
+        "sceBgftServiceIntDownloadRegisterTaskByStorageEx",
+        "sceBgftInitialize",
+    };
+    int ids[256];
+    size_t n = 0;
+    if (loaded_module_list(ids, 256, &n) != 0) return -1;
+    slog("dynlib: %lu modules loaded", (unsigned long)n);
+    for (size_t i = 0; i < n; i++) {
+        for (size_t k = 0; k < sizeof(names) / sizeof(names[0]); k++) {
+            void *p = dlsym((void *)(intptr_t)ids[i], names[k]);
+            if (p == NULL) continue;
+            slog("dynlib: bgft id=%d %s=%p", ids[i], names[k], p);
+            return ids[i];
+        }
+    }
+    slog("dynlib: no loaded module exports bgft symbols");
+    return -1;
+}
+
+/* IntInit builds a libc mspace over the heap passed to it. Create and destroy
+ * that same arena first, so a buffer libc rejects becomes a logged refusal
+ * instead of a fault inside libc with no diagnostic. */
+static int probe_bgft_heap(void) {
+    int ids[256];
+    size_t n = 0;
+    void *create = NULL;
+    if (loaded_module_list(ids, 256, &n) == 0) {
+        for (size_t i = 0; i < n && create == NULL; i++)
+            create = dlsym((void *)(intptr_t)ids[i], "sceLibcMspaceCreate");
+    }
+    if (create == NULL) {
+        slog("bgft: libc mspace create not visible; probe skipped");
+        return -1;
+    }
+    typedef void *(*mspace_create_fn)(const char *, void *, size_t, int);
+    typedef int (*mspace_destroy_fn)(void *);
+    mspace_create_fn create_fn;
+    memcpy(&create_fn, &create, sizeof(create_fn));
+    void *m = create_fn("SlopvisorProbe", g_bgft_heap, sizeof(g_bgft_heap), 0);
+    slog("bgft: heap probe create(%p, %lu)=%p", g_bgft_heap,
+         (unsigned long)sizeof(g_bgft_heap), m);
+    if (m == NULL) return 0;
+    void *d = NULL;
+    for (size_t i = 0; i < n && d == NULL; i++)
+        d = dlsym((void *)(intptr_t)ids[i], "sceLibcMspaceDestroy");
+    if (d != NULL) {
+        mspace_destroy_fn destroy_fn;
+        memcpy(&destroy_fn, &d, sizeof(destroy_fn));
+        int rc = destroy_fn(m);
+        slog("bgft: heap probe destroy rc=0x%08x", (unsigned)rc);
+    }
+    return 1;
+}
+
 static void load_bgft(void) {
     /* The sysmodule manager loads *and starts* libSceBgft. In this host
      * sceKernelLoadStartModule returns EINVAL, and a bare dlopen only maps the
@@ -838,8 +916,6 @@ static void load_bgft(void) {
         }
     }
 
-    if (g_bgft.h == NULL) g_bgft.h = open_sprx("libSceBgft.sprx");
-    if (g_bgft.h == NULL) return;
     if (!started) {
         /* A mapped image with no module_start is not callable: its globals
          * still hold loader fill and the first internal call jumps to trash. */
@@ -847,6 +923,16 @@ static void load_bgft(void) {
         return;
     }
     g_bgft_started = 1;
+
+    if (g_bgft.h == NULL) {
+        int id = bgft_locate_module();
+        if (id < 0) {
+            slog("bgft: started but no loaded module exposes its symbols");
+            return;
+        }
+        g_bgft.h = (void *)(intptr_t)id;
+        slog("bgft: bound to loaded module id=%d", id);
+    }
 
     /* IntInit is what the internal installer uses and is the entry point that
      * takes the heap; the public name is what normal apps link against. The
@@ -897,19 +983,28 @@ static int ensure_bgft(void) {
         g_bgft_loaded = 1;
     }
     if (!g_bgft_ready && g_bgft_started && g_bgft.initialize != NULL) {
-        bgft_init_params params;
-        memset(&params, 0, sizeof(params));
-        params.heap = g_bgft_heap;
-        params.heap_size = sizeof(g_bgft_heap);
-        unsigned long sp;
-        __asm__ volatile("movq %%rsp, %0" : "=r"(sp));
-        slog("bgft: init enter rsp=0x%lx top=0x%lx heap=%p size=%lu", sp,
-             (unsigned long)g_stack_top, params.heap, (unsigned long)params.heap_size);
-        int rc = g_bgft.initialize(&params);
-        g_bgft_init_rc = rc;
-        slog("bgft init rc=0x%08x", (unsigned)rc);
-        /* 0x80990001 means another caller already initialized the service. */
-        if (rc == 0 || (unsigned)rc == 0x80990001u) g_bgft_ready = 1;
+        int probe = probe_bgft_heap();
+        g_bgft_heap_probe_rc = probe;
+        if (probe == 0) {
+            g_bgft_init_rc = 0x80990011;
+            slog("bgft: heap probe rejected the arena; refusing init");
+        } else {
+            bgft_init_params params;
+            memset(&params, 0, sizeof(params));
+            params.heap = g_bgft_heap;
+            params.heap_size = sizeof(g_bgft_heap);
+            unsigned long sp;
+            __asm__ volatile("movq %%rsp, %0" : "=r"(sp));
+            slog("bgft: init enter rsp=0x%lx top=0x%lx heap=%p size=%lu", sp,
+                 (unsigned long)g_stack_top, params.heap,
+                 (unsigned long)params.heap_size);
+            slog("bgft: calling init %p", (void *)g_bgft.initialize);
+            int rc = g_bgft.initialize(&params);
+            g_bgft_init_rc = rc;
+            slog("bgft init rc=0x%08x", (unsigned)rc);
+            /* 0x80990001 means another caller already initialized the service. */
+            if (rc == 0 || (unsigned)rc == 0x80990001u) g_bgft_ready = 1;
+        }
     } else if (!g_bgft_ready) {
         slog("bgft: not ready (started=%d init=%p)", g_bgft_started,
              (void *)g_bgft.initialize);
@@ -1483,12 +1578,13 @@ static int bgft_install_from_storage(const char *ipath, const char *title, int i
 static void cmd_bgft(int fd) {
     int ready = ensure_bgft();
     if (ready) {
-        reply(fd, "OK bgft ready started=%d init=0x%08x register=%d", g_bgft_started,
-              (unsigned)g_bgft_init_rc, g_bgft.register_storage != NULL);
-    } else {
-        reply(fd, "ERR BGFT_UNAVAILABLE started=%d init=0x%08x register=%d",
+        reply(fd, "OK bgft ready started=%d init=0x%08x register=%d probe=%d",
               g_bgft_started, (unsigned)g_bgft_init_rc,
-              g_bgft.register_storage != NULL);
+              g_bgft.register_storage != NULL, g_bgft_heap_probe_rc);
+    } else {
+        reply(fd, "ERR BGFT_UNAVAILABLE started=%d init=0x%08x register=%d probe=%d",
+              g_bgft_started, (unsigned)g_bgft_init_rc,
+              g_bgft.register_storage != NULL, g_bgft_heap_probe_rc);
     }
 }
 

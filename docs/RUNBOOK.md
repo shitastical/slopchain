@@ -230,10 +230,10 @@ so the replacement can accept. There is no per-thread restore.
 
 ## 7. Test-build procedure
 
-The b00042 release ELF at `payload/slopvisor-b00042.elf` is the only build to
-use for first activation. `payload/slopvisor.elf` is its deployment copy. Its
-size and SHA-256 are in the canonical table above. 0.4.0 and b00041 both crashed
-inside BGFT init and cannot act as reload sources; b00042 needs one 9090 send
+The current build is `payload/slopvisor-b00043.elf`; `payload/slopvisor.elf` is
+its deployment copy. Its size and SHA-256 are in the canonical table above. It
+has not been activated on hardware yet. b00042, b00041, and 0.4.0 all crashed
+inside BGFT init and cannot act as reload sources; b00043 needs one 9090 send
 (or one manual payload-menu start), after which `RELOAD` works normally. The
 build strings in the example JSON above are placeholders for the source and
 candidate pair.
