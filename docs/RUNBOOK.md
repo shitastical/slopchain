@@ -21,6 +21,13 @@ failure analysis are in [ARCHITECTURE.md](ARCHITECTURE.md) and
 | AutoRun entry | `/user/data/payloads/slopvisor.elf = 1` |
 | Payload copies | `/data/payloads/slopvisor.elf`, `/user/data/payloads/slopvisor.elf` |
 
+If you update the host package while an MCP client is connected, restart the MCP
+server afterwards. Python imports `ps4_slopvisor` once at process start, so a
+running server keeps the old command set and parsers even after `git pull`: a
+stale server reports the previous build and can reject a newer payload's build
+string (this happened with the b000NN switch). Restarting the server does not
+touch the console.
+
 ## 1. First install
 
 ```bash
