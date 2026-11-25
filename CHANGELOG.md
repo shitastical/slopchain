@@ -9,6 +9,38 @@ dates.
 > keep their historical version labels because those were the names shipped at
 > the time; they are not used for current builds.
 
+## b00042 — 2026-11-24
+
+**Start libSceBgft through the sysmodule manager; make a BGFT failure survivable.**
+
+### Payload
+
+- b00041 still faulted: `sceKernelLoadStartModule` returns `0x80020016`
+  (`EINVAL`) for every libSceBgft path on this host, so the fallback mapped the
+  PRX and called into it with uninitialized globals (`rip=0x8000bb358` in
+  libSceLibcInternal, fault address `0x38`, `rax=0x58585858`).
+- `load_bgft` now calls `sceSysmoduleLoadModuleInternal` (`39iV5E1HoCk`) with
+  `ORBIS_SYSMODULE_INTERNAL_BGFT` (`0x8000002A`), which maps **and** starts the
+  module. `sceKernelLoadStartModule` remains a fallback and its start result is
+  checked instead of being ignored.
+- Init prefers `sceBgftServiceIntInit` (1 MiB heap), then `sceBgftInitialize` by
+  name and NID (`BZ0olR8Da0g`), then `sceBgftServiceInit`. Register, start and
+  progress have NID fallbacks (`nd+0DEOC68A`, `HRDHLMA9Y7s`, `5txx+w0HYOs`).
+- The payload records whether the module actually started and refuses to
+  resolve or call any export otherwise, so a start failure produces an error
+  reply instead of a VSH crash.
+- New `BGFT` command initializes the service without uninstalling anything or
+  registering a task: `OK bgft ready started=… init=… register=…` or
+  `ERR BGFT_UNAVAILABLE …`. Exposed as `slopvisor_bgft_probe`.
+- b00042: 2,328,912 bytes, SHA-256
+  `1ec5116d9667e5199a25407bc3cb49054fd2ab817ebf7fda41a2e812e8d45786`,
+  entry `0x1000`, one RWE PT_LOAD, no undefined symbols, no relocations.
+
+### Host
+
+- `Console.bgft()` parses the probe reply into `ready`, `started`, `init` and
+  `register`; the tool contract test covers the new tool.
+
 ## b00041 — 2026-11-24
 
 **Fix the inverted BGFT readiness guard; first real increment after b00040.**

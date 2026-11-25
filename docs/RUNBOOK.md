@@ -15,9 +15,9 @@ failure analysis are in [ARCHITECTURE.md](ARCHITECTURE.md) and
 | GoldHEN FTP | TCP 2121, anonymous |
 | GoldHEN klog | TCP 3232 |
 | GoldHEN loader | TCP 9090, raw ELF, no probe |
-| Release build | `slopvisor-b00041` |
-| Release ELF | `payload/slopvisor-b00041.elf`, 2,327,528 bytes |
-| Release SHA-256 | `78aef3918f51e955713615dfd5076fec3ae55c12ceac462cc23e30e13f5f853d` |
+| Release build | `slopvisor-b00042` |
+| Release ELF | `payload/slopvisor-b00042.elf`, 2,328,912 bytes |
+| Release SHA-256 | `1ec5116d9667e5199a25407bc3cb49054fd2ab817ebf7fda41a2e812e8d45786` |
 | AutoRun entry | `/user/data/payloads/slopvisor.elf = 1` |
 | Payload copies | `/data/payloads/slopvisor.elf`, `/user/data/payloads/slopvisor.elf` |
 
@@ -223,12 +223,13 @@ so the replacement can accept. There is no per-thread restore.
 
 ## 7. Test-build procedure
 
-The b00041 release ELF at `payload/slopvisor-b00041.elf` is the only build to
+The b00042 release ELF at `payload/slopvisor-b00042.elf` is the only build to
 use for first activation. `payload/slopvisor.elf` is its deployment copy. Its
-size and SHA-256 are in the canonical table above. 0.4.0 crashed at BGFT init
-and cannot act as a reload source; b00041 needs one 9090 send (or one manual
-payload-menu start), after which `RELOAD` works normally. The build strings in
-the example JSON above are placeholders for the source/candidate pair.
+size and SHA-256 are in the canonical table above. 0.4.0 and b00041 both crashed
+inside BGFT init and cannot act as reload sources; b00042 needs one 9090 send
+(or one manual payload-menu start), after which `RELOAD` works normally. The
+build strings in the example JSON above are placeholders for the source and
+candidate pair.
 
 Build a disposable payload with `OUT=/tmp/slopvisor-test.elf payload/build.sh`.
 The build still consumes the next `payload/BUILD` number on success; copy

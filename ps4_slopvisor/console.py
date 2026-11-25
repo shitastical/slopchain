@@ -262,6 +262,26 @@ class Console:
                     f"{local}; reboot or reload the console to activate it")
         return data
 
+    def bgft(self) -> dict:
+        """Load and initialize the installer without touching any title.
+
+        The payload only starts BGFT; it registers no task here, so a failed
+        init costs a reply instead of an installed app.
+        """
+        reply = self.client.exchange("BGFT", timeout=30).strip()
+        fields: dict = {}
+        for token in reply.replace(",", " ").split():
+            if "=" not in token:
+                continue
+            key, _, value = token.partition("=")
+            if value.startswith("0x"):
+                fields[key] = int(value, 16)
+            elif value.isdigit():
+                fields[key] = int(value)
+            else:
+                fields[key] = value
+        return {"reply": reply, "ready": reply.startswith("OK"), **fields}
+
     def logs(self, lines: int = 200) -> list[str]:
         return self.client.logs(lines)
 

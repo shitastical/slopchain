@@ -35,7 +35,9 @@ no imports and applies no relocations. The shipped ELF is:
 - 488,240 bytes for the pre-numbering payload (historical label 0.3.1, SHA-256
   `cc4db65b9dd98754a8dff8075562f90770864b4e0dcf30700a177f5310690996`);
 - 2,327,528 bytes for b00041 (SHA-256
-  `78aef3918f51e955713615dfd5076fec3ae55c12ceac462cc23e30e13f5f853d`).
+  `78aef3918f51e955713615dfd5076fec3ae55c12ceac462cc23e30e13f5f853d`);
+- 2,328,912 bytes for b00042 (SHA-256
+  `1ec5116d9667e5199a25407bc3cb49054fd2ab817ebf7fda41a2e812e8d45786`).
 
 **Build rule.** `payload/build.sh` fails if `readelf` finds an undefined symbol
 or any relocation. Do not "fix" this by allowing relocations; the loader will
@@ -200,12 +202,24 @@ an id; it does **not** call the PRX `module_start`. The 0.4.0 payload mapped
 `sceBgftServiceIntInit` without reaching the `bgft init rc=` log. Normal apps
 that link `libSceBgft` get a started module from the loader instead.
 
-**Fix in b00041.** Resolve `sceKernelLoadStartModule` from libkernel (by name,
-falling back to probing module ids 1..127 when a second map of libkernel is
-refused) and call it on `libSceBgft.sprx`. Prefer the public
-`sceBgftInitialize`, then `sceBgftServiceInit`, then the private
-`sceBgftServiceIntInit`, and log which symbol was chosen. Initialize BGFT before
-uninstalling a title.
+**Observed in b00041.** `sceKernelLoadStartModule`, resolved by name, returns
+`0x80020016` (`EINVAL`) for every libSceBgft path on this host. The fallback
+then mapped the PRX again and called `sceBgftServiceIntInit`, which faulted at
+`rip=0x8000bb358` in libSceLibcInternal, fault address `0x38`, `rax=0x58585858`:
+the loader fill pattern, i.e. the module's globals were never initialized
+because `module_start` never ran.
+
+**Fix in b00042.** Load the module through the sysmodule manager:
+`sceSysmoduleLoadModuleInternal` (`39iV5E1HoCk`) with
+`ORBIS_SYSMODULE_INTERNAL_BGFT` (`0x8000002A`). That is ps4-ipi's path and it
+both maps and starts the PRX. Initialize with `sceBgftServiceIntInit` first
+(it takes the 1 MiB heap), then `sceBgftInitialize` (by name, then NID
+`BZ0olR8Da0g`), then `sceBgftServiceInit`. Track `g_bgft_started` and refuse to
+resolve or call any export when the start did not happen, so a failure is a
+clean `ERR` instead of a crash. Initialize BGFT before uninstalling a title.
+
+**Probe.** `BGFT` loads and initializes the service without registering a task,
+so readiness can be proven before a 348 MB install risks the app.
 
 **Build trap.** The old `build.sh` linked `prebuilt/start-lnc.o`; editing
 `start.S` changed nothing. b00041 assembles `start.S` and the stack is 1 MiB.

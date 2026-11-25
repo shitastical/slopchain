@@ -79,6 +79,11 @@ TOOLS: list[dict[str, Any]] = [
         }, ["title_id"]),
     },
     {
+        "name": "slopvisor_bgft_probe",
+        "description": "Load and initialize the BGFT install service without touching any title, and report whether a storage install is possible. Run this before a large install: it separates an init failure from an install failure.",
+        "inputSchema": _schema({}),
+    },
+    {
         "name": "slopvisor_package_install",
         "description": "Upload a .pkg over FTP and install it. Optionally launch the installed title and wait. One call for the whole install workflow.",
         "inputSchema": _schema({
@@ -332,6 +337,8 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
         if name == "slopvisor_app_wait":
             return _text(console.wait(str(args["title_id"]),
                                       float(args.get("timeout_seconds", 60))))
+        if name == "slopvisor_bgft_probe":
+            return _text(console.bgft())
         if name == "slopvisor_package_install":
             local = Path(str(args["local_path"])).expanduser()
             launch_arg = args.get("launch")

@@ -24,6 +24,9 @@ class FakeConsole:
     def wait(self, title, timeout_seconds=60):
         return {"title_id": title, "outcome": "not_running"}
 
+    def bgft(self):
+        return {"ready": True, "started": 1, "init": 0}
+
     def install(self, local, remote=None, launch=None, wait_seconds=0, skip_upload=False):
         return {"title_id": "CUSA00001", "installed": True}
 
@@ -97,6 +100,7 @@ SAMPLES = {
     "slopvisor_app_kill": {"title_id": "CUSA00001"},
     "slopvisor_app_status": {"title_id": "CUSA00001"},
     "slopvisor_app_wait": {"title_id": "CUSA00001", "timeout_seconds": 1},
+    "slopvisor_bgft_probe": {},
     "slopvisor_package_install": {"local_path": "/tmp/game.pkg"},
     "slopvisor_package_uninstall": {"title_id": "CUSA00001"},
     "slopvisor_file_upload": {"local_path": "/tmp/x", "remote_path": "/data/x"},

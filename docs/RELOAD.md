@@ -1,9 +1,9 @@
 # Hot reload without rebooting
 
-Status: **b00041 current**, 2026-11-24. The reload transaction is unchanged from
-the 0.3.x design. 0.4.0 is not a reload source: it crashed inside BGFT init
-before it could serve. b00041 therefore needs one 9090 send (or one manual
-payload-menu start); after that, `RELOAD` works normally. The 0.2.8 handoff was
+Status: **b00042 current**, 2026-11-24. The reload transaction is unchanged from
+the 0.3.x design. 0.4.0 and b00041 are not reload sources: both crashed inside
+BGFT init before they could serve. b00042 therefore needs one 9090 send (or one
+manual payload-menu start); after that, `RELOAD` works normally. The 0.2.8 handoff was
 live-tested on the console (`0.2.8 -> 0.2.9-test -> 0.2.8`, same pid and
 descriptor, no reboot). The transaction itself is locally built and unit-tested.
 

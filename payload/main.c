@@ -599,6 +599,15 @@ typedef int (*load_start_module_fn)(const char *, size_t, const void *, unsigned
                                    void *, int *);
 static load_start_module_fn g_load_start_module;
 
+typedef int (*sysmodule_load_fn)(unsigned int);
+static sysmodule_load_fn g_sysmodule_load;
+
+/* ORBIS_SYSMODULE_INTERNAL_BGFT. The sysmodule manager loads *and starts*
+ * libSceBgft; sceKernelLoadStartModule returns EINVAL for it in this host. */
+#define SCE_SYSMODULE_INTERNAL_BGFT 0x8000002au
+#define SCE_SYSMODULE_ERROR_ALREADY_LOADED 0x805a1002u
+#define SCE_KERNEL_ERROR_EEXIST_ 0x80020011u
+
 extern char g_stack_top[];
 
 static sys_api g_sys;
@@ -610,7 +619,9 @@ static int g_sys_loaded;
 static int g_user_loaded;
 static int g_app_loaded;
 static int g_bgft_loaded;
+static int g_bgft_started;
 static int g_bgft_ready;
+static int g_bgft_init_rc;
 static unsigned char g_bgft_heap[1024 * 1024] __attribute__((aligned(16)));
 static int g_lnc_init_done;
 static int g_lnc_init_rc;
@@ -770,39 +781,90 @@ static void load_kernel_helpers(void) {
     if (g_load_start_module == NULL) slog("kernel: load-start-module unavailable");
 }
 
+static void load_sysmodule_helper(void) {
+    void *m = open_sprx("libSceSysmodule.sprx");
+    if (m == NULL) return;
+    void *p = load_nid(m, "39iV5E1HoCk", "sceSysmoduleLoadModuleInternal");
+    if (p == NULL) p = dlsym(m, "sceSysmoduleLoadModuleInternal");
+    if (p == NULL) {
+        slog("api: sysmodule internal load unavailable");
+        return;
+    }
+    memcpy(&g_sysmodule_load, &p, sizeof(p));
+    slog("api: sysmodule load internal=%p", p);
+}
+
 static void load_bgft(void) {
-    /* Prefer a real load+start over the raw mapping. Fall back to dlopen only
-     * for older payload SDKs or a firmware that hides the kernel export. */
-    load_kernel_helpers();
-    if (g_load_start_module != NULL) {
-        const char *paths[] = {
-            "/system/common/lib/libSceBgft.sprx",
-            "/system/priv/lib/libSceBgft.sprx",
-            "libSceBgft.sprx",
-        };
-        for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
-            int h = g_load_start_module(paths[i], 0, NULL, 0, NULL, NULL);
-            slog("bgft: LoadStartModule %s rc=0x%08x", paths[i], (unsigned)h);
-            if (h >= 0) {
-                g_bgft.h = (void *)(intptr_t)h;
-                break;
+    /* The sysmodule manager loads *and starts* libSceBgft. In this host
+     * sceKernelLoadStartModule returns EINVAL, and a bare dlopen only maps the
+     * PRX: calling into a mapped-but-unstarted module faults inside libc
+     * (the 0.4.0 and b00041 crashes). Only the sysmodule path runs the start. */
+    load_sysmodule_helper();
+
+    int started = 0;
+    if (g_sysmodule_load != NULL) {
+        int rc = g_sysmodule_load(SCE_SYSMODULE_INTERNAL_BGFT);
+        slog("bgft: sysmodule load 0x%x rc=0x%08x", SCE_SYSMODULE_INTERNAL_BGFT,
+             (unsigned)rc);
+        if (rc == 0 || (unsigned)rc == SCE_SYSMODULE_ERROR_ALREADY_LOADED ||
+            (unsigned)rc == SCE_KERNEL_ERROR_EEXIST_)
+            started = 1;
+    }
+
+    if (!started) {
+        load_kernel_helpers();
+        if (g_load_start_module != NULL) {
+            const char *paths[] = {
+                "/system/common/lib/libSceBgft.sprx",
+                "/system/priv/lib/libSceBgft.sprx",
+                "libSceBgft.sprx",
+            };
+            for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+                int res = 0;
+                int h = g_load_start_module(paths[i], 0, NULL, 0, NULL, &res);
+                slog("bgft: LoadStartModule %s rc=0x%08x start=0x%08x", paths[i],
+                     (unsigned)h, (unsigned)res);
+                if (h >= 0) {
+                    g_bgft.h = (void *)(intptr_t)h;
+                    started = 1;
+                    break;
+                }
+                if ((unsigned)h == SCE_SYSMODULE_ERROR_ALREADY_LOADED ||
+                    (unsigned)h == SCE_KERNEL_ERROR_EEXIST_) {
+                    started = 1;
+                    break;
+                }
             }
         }
     }
+
     if (g_bgft.h == NULL) g_bgft.h = open_sprx("libSceBgft.sprx");
     if (g_bgft.h == NULL) return;
+    if (!started) {
+        /* A mapped image with no module_start is not callable: its globals
+         * still hold loader fill and the first internal call jumps to trash. */
+        slog("bgft: mapped only, start failed; refusing to use it");
+        return;
+    }
+    g_bgft_started = 1;
 
-    /* The public initializer is the one normal apps link against. The private
-     * Int spelling expects more process setup and crashed in libc here. */
-    void *init = dlsym(g_bgft.h, "sceBgftInitialize");
-    const char *init_name = "sceBgftInitialize";
+    /* IntInit is what the internal installer uses and is the entry point that
+     * takes the heap; the public name is what normal apps link against. The
+     * bare sceBgftServiceInit is a different service entry point and cannot
+     * prepare a storage task. */
+    void *init = dlsym(g_bgft.h, "sceBgftServiceIntInit");
+    const char *init_name = "sceBgftServiceIntInit";
+    if (init == NULL) {
+        init = dlsym(g_bgft.h, "sceBgftInitialize");
+        init_name = "sceBgftInitialize";
+    }
+    if (init == NULL) {
+        init = load_nid(g_bgft.h, "BZ0olR8Da0g", "sceBgftInitialize");
+        init_name = "sceBgftInitialize(NID)";
+    }
     if (init == NULL) {
         init = dlsym(g_bgft.h, "sceBgftServiceInit");
         init_name = "sceBgftServiceInit";
-    }
-    if (init == NULL) {
-        init = dlsym(g_bgft.h, "sceBgftServiceIntInit");
-        init_name = "sceBgftServiceIntInit";
     }
     if (init != NULL) {
         memcpy(&g_bgft.initialize, &init, sizeof(init));
@@ -813,12 +875,19 @@ static void load_bgft(void) {
 
     load_fn(g_bgft.h, "sceBgftServiceIntDownloadRegisterTaskByStorageEx",
             &g_bgft.register_storage, sizeof(g_bgft.register_storage));
+    if (g_bgft.register_storage == NULL)
+        load_fn(g_bgft.h, "nd+0DEOC68A", &g_bgft.register_storage,
+                sizeof(g_bgft.register_storage));
     load_fn(g_bgft.h, "sceBgftServiceDownloadStartTask", &g_bgft.start, sizeof(g_bgft.start));
     if (g_bgft.start == NULL)
         load_fn(g_bgft.h, "sceBgftServiceIntDownloadStartTask", &g_bgft.start,
                 sizeof(g_bgft.start));
+    if (g_bgft.start == NULL)
+        load_fn(g_bgft.h, "HRDHLMA9Y7s", &g_bgft.start, sizeof(g_bgft.start));
     load_fn(g_bgft.h, "sceBgftServiceDownloadGetProgress", &g_bgft.progress,
             sizeof(g_bgft.progress));
+    if (g_bgft.progress == NULL)
+        load_fn(g_bgft.h, "5txx+w0HYOs", &g_bgft.progress, sizeof(g_bgft.progress));
 }
 
 static int ensure_bgft(void) {
@@ -827,7 +896,7 @@ static int ensure_bgft(void) {
         load_bgft();
         g_bgft_loaded = 1;
     }
-    if (!g_bgft_ready && g_bgft.initialize != NULL) {
+    if (!g_bgft_ready && g_bgft_started && g_bgft.initialize != NULL) {
         bgft_init_params params;
         memset(&params, 0, sizeof(params));
         params.heap = g_bgft_heap;
@@ -837,9 +906,13 @@ static int ensure_bgft(void) {
         slog("bgft: init enter rsp=0x%lx top=0x%lx heap=%p size=%lu", sp,
              (unsigned long)g_stack_top, params.heap, (unsigned long)params.heap_size);
         int rc = g_bgft.initialize(&params);
+        g_bgft_init_rc = rc;
         slog("bgft init rc=0x%08x", (unsigned)rc);
         /* 0x80990001 means another caller already initialized the service. */
         if (rc == 0 || (unsigned)rc == 0x80990001u) g_bgft_ready = 1;
+    } else if (!g_bgft_ready) {
+        slog("bgft: not ready (started=%d init=%p)", g_bgft_started,
+             (void *)g_bgft.initialize);
     }
     int ready = g_bgft_ready;
     pthread_mutex_unlock(&g_api_mu);
@@ -1405,6 +1478,20 @@ static int bgft_install_from_storage(const char *ipath, const char *title, int i
     return -1;
 }
 
+/* Non-destructive readiness probe: loads and initializes BGFT without
+ * touching any installed title, so a bad init cannot cost us the app. */
+static void cmd_bgft(int fd) {
+    int ready = ensure_bgft();
+    if (ready) {
+        reply(fd, "OK bgft ready started=%d init=0x%08x register=%d", g_bgft_started,
+              (unsigned)g_bgft_init_rc, g_bgft.register_storage != NULL);
+    } else {
+        reply(fd, "ERR BGFT_UNAVAILABLE started=%d init=0x%08x register=%d",
+              g_bgft_started, (unsigned)g_bgft_init_rc,
+              g_bgft.register_storage != NULL);
+    }
+}
+
 static void cmd_install(int fd, const char *path) {
     if (!safe_path(path)) {
         reply(fd, "ERR BAD_PATH");
@@ -1461,6 +1548,7 @@ static void cmd_install(int fd, const char *path) {
     }
 
     char bgft_err[64];
+    bgft_err[0] = 0;
     int brc = -1;
     slog("install: %s title %s via bgft storage", ipath, title);
     if (bgft_install_from_storage(ipath, title, is_app, &brc, bgft_err,
@@ -2283,6 +2371,8 @@ static void *client_thread(void *arg) {
         cmd_ping(fd);
     } else if (strcmp(cmd, "CAPS") == 0) {
         reply(fd, "OK core,pad,shot,install,launch,wait,logs,put,bgft,reload,state,commit,promote,abort");
+    } else if (strcmp(cmd, "BGFT") == 0) {
+        cmd_bgft(fd);
     } else if (strcmp(cmd, "PAD") == 0) {
         cmd_pad(fd, line);
     } else if (strcmp(cmd, "SHOT") == 0) {
