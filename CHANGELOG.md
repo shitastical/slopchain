@@ -5,6 +5,32 @@ reconstructed from the README, payload comments, and the working tree; they are
 deliberately conservative. Dates are the dates of the recorded work, not tag
 dates.
 
+## 0.3.1 — 2026-11-24
+
+**Removed `LAUNCHT` thread mode after a host crash; direct LNC only.**
+
+### Payload
+
+- `LAUNCHT` no longer resolves or calls `scePthreadCreate`/`scePthreadJoin`.
+  The 0.3.0 thread path crashed the GoldHEN host at `rip=0` immediately after
+  the resolved `pthread: create=...` log line; the payload links a
+  single-threaded libc.
+- The legacy `thread` token is still parsed for wire compatibility and is
+  ignored with a log line. Every launch calls LNC on the command thread.
+- Build string is `slopvisor-0.3.1`; release ELF is 488,240 bytes, SHA-256
+  `cc4db65b9dd98754a8dff8075562f90770864b4e0dcf30700a177f5310690996`.
+
+### Host
+
+- `Console.launch()` always sends `LAUNCH`. The `threaded` argument was removed
+  from the MCP schema and the CLI.
+- `Console.upload()` now falls back to GoldHEN FTP when 9103 is unreachable and
+  verifies the bytes read back from the console by SHA-256. This keeps
+  `slopvisor_file_upload` usable to stage a recovery payload while the service
+  is down.
+- Added a regression test that `launch()` never sends `LAUNCHT`, and a contract
+  test that the MCP schema does not advertise a thread mode.
+
 ## 0.3.0 — 2026-11-24
 
 **Transactional hot reload with automatic last-good fallback.**

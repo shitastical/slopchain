@@ -337,9 +337,23 @@ class Console:
         if not path.is_file():
             raise SlopvisorError(f"local file not found: {path}")
         started = time.monotonic()
-        digest = self.client.put(remote, path, timeout=self.config.transfer_timeout)
-        return {"remote": remote, "bytes": path.stat().st_size, "sha256": digest,
-                "seconds": round(time.monotonic() - started, 3)}
+        size = path.stat().st_size
+        try:
+            digest = self.client.put(remote, path, timeout=self.config.transfer_timeout)
+            transport = "service"
+        except Unreachable:
+            # The service may be down while GoldHEN FTP is still alive. Stage the
+            # file over FTP and verify the bytes that actually landed on disk.
+            self._ftp.upload(path, remote)
+            remote_bytes = self._ftp.download(remote, max_bytes=size + 1)
+            if len(remote_bytes) != size:
+                raise ProtocolError(
+                    f"FTP STOR {remote}: wrote {len(remote_bytes)} bytes, expected {size}")
+            digest = hashlib.sha256(remote_bytes).hexdigest()
+            transport = "ftp"
+        return {"remote": remote, "bytes": size, "sha256": digest,
+                "seconds": round(time.monotonic() - started, 3),
+                "transport": transport}
 
     def install(self, local: str | Path, remote: str | None = None,
                 launch: str | bool | None = None, wait_seconds: float = 0,
@@ -365,13 +379,9 @@ class Console:
         self.client.command(f"UNINSTALL {title}")
         return {"title_id": title, "uninstalled": True}
 
-    def launch(self, title: str, threaded: bool = False) -> int:
-        if threaded:
-            reply = self.client.command(f"LAUNCHT {title} 1 thread", timeout=60)
-            tail = reply.split()[-1]
-            if tail.startswith("0x"):
-                return int(tail, 16)
-            return int(tail)
+    def launch(self, title: str) -> int:
+        # Always direct: the payload links a single-threaded libc and the 0.3.0
+        # LAUNCHT thread path crashed the GoldHEN host at rip=0.
         return int(self.client.command(f"LAUNCH {title}", timeout=60))
 
     def kill(self, title: str | None = None, app_id: int | None = None) -> dict:

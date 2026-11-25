@@ -16,7 +16,7 @@ from pathlib import Path
 from ps4_slopvisor import __version__
 from ps4_slopvisor.cli import cmd_doctor
 from ps4_slopvisor.client import (ConsoleFTP, RemoteFile, ScreenshotError,
-                                 ServerError, ServiceClient)
+                                 ServerError, ServiceClient, Unreachable)
 from ps4_slopvisor.console import (Config, Console, button_mask, buttons_text,
                                    local_payload_build)
 from ps4_slopvisor.discovery import probe_host
@@ -136,8 +136,25 @@ class FakeFTP:
             return []
         return [RemoteFile(root + "/CUSA00001/shot.png", "shot.png", 8, time.time())]
 
-    def download(self, path):
+    def download(self, path, max_bytes=None):
         return b"\x89PNG\r\n\x1a\nDATA"
+
+
+class RecordingFTP(FakeFTP):
+    def __init__(self):
+        super().__init__()
+        self.uploads = {}
+
+    def upload(self, local, remote):
+        self.uploads[remote] = Path(local).read_bytes()
+
+    def download(self, path, max_bytes=None):
+        return self.uploads[path]
+
+
+class UploadFallbackClient(StubClient):
+    def put(self, remote, path, timeout=None):
+        raise Unreachable("service down")
 
 
 class TestConsole(unittest.TestCase):
@@ -156,6 +173,23 @@ class TestConsole(unittest.TestCase):
         self.assertEqual(result["title_id"], "CUSA00001")
         self.assertTrue(result["upload"]["remote"].endswith("game.pkg"))
         self.assertIn("INSTALL /data/pkg/game.pkg", client.commands)
+
+    def test_upload_falls_back_to_ftp_when_service_is_down(self):
+        ftp = RecordingFTP()
+        console = self.console(UploadFallbackClient(), ftp)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "recovery.elf"
+            path.write_bytes(b"recovery-payload")
+            result = console.upload(path, "/data/payloads/slopvisor.elf")
+        self.assertEqual(result["transport"], "ftp")
+        self.assertEqual(result["sha256"], hashlib.sha256(b"recovery-payload").hexdigest())
+        self.assertEqual(ftp.uploads["/data/payloads/slopvisor.elf"], b"recovery-payload")
+
+    def test_launch_is_direct_and_never_sends_thread_mode(self):
+        client = StubClient()
+        self.assertEqual(self.console(client).launch("CUSA00001"), 1)
+        self.assertIn("LAUNCH CUSA00001", client.commands)
+        self.assertFalse(any(cmd.startswith("LAUNCHT") for cmd in client.commands))
 
     def test_wait_chunks_and_reports_stopped(self):
         client = StubClient()

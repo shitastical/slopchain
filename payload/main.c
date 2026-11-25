@@ -74,7 +74,7 @@
 #define RECOVERY_PATH DATA_DIR "/handoff.recovery"
 #define CLAIM_PATH DATA_DIR "/claim"
 #define LAST_GOOD_PATH DATA_DIR "/last-good"
-#define BUILD "slopvisor-0.3.0"
+#define BUILD "slopvisor-0.3.1"
 
 /* The listening socket is carried across a hot reload on the descriptor the old
  * thread already owns. A descriptor belongs to the process, not to the payload
@@ -529,21 +529,13 @@ typedef struct {
     int (*uninstall)(const char *);
 } appinst_api;
 
-typedef struct {
-    void *h;
-    int (*create)(uintptr_t *, const void *, void *(*)(void *), void *, const char *);
-    int (*join)(uintptr_t, void **);
-} thread_api;
-
 static sys_api g_sys;
 static user_api g_user;
 static appinst_api g_app;
-static thread_api g_thread;
 static pthread_mutex_t g_api_mu = PTHREAD_MUTEX_INITIALIZER;
 static int g_sys_loaded;
 static int g_user_loaded;
 static int g_app_loaded;
-static int g_thread_loaded;
 static int g_lnc_init_done;
 static int g_lnc_init_rc;
 
@@ -696,42 +688,6 @@ static void ensure_user(void) {
     pthread_mutex_unlock(&g_api_mu);
 }
 
-static void load_thread_api(void) {
-    /* libkernel_web exports the real pthread entry points. The name lookup is
-     * tried first; NID lookup and an export-table offset are the fallbacks. */
-    void *h = open_sprx("libkernel_web.sprx");
-    if (h == NULL) h = open_sprx("libkernel.sprx");
-    g_thread.h = h;
-    if (h == NULL) return;
-
-    load_fn(h, "scePthreadCreate", &g_thread.create, sizeof(g_thread.create));
-    if (g_thread.create == NULL) {
-        void *p = load_nid(h, "6UgtwV+0zb4", "scePthreadCreate");
-        if (p != NULL) memcpy(&g_thread.create, &p, sizeof(p));
-    }
-    load_fn(h, "scePthreadJoin", &g_thread.join, sizeof(g_thread.join));
-    if (g_thread.join == NULL) {
-        void *p = load_nid(h, "onNY9Byn-W8", "scePthreadJoin");
-        if (p != NULL) memcpy(&g_thread.join, &p, sizeof(p));
-    }
-    if (g_thread.create == NULL) {
-        void *p = dlsym(RTLD_DEFAULT, "scePthreadCreate");
-        if (p == NULL) p = dlsym(RTLD_DEFAULT, "6UgtwV+0zb4");
-        if (p != NULL) memcpy(&g_thread.create, &p, sizeof(p));
-    }
-    slog("pthread: create=%p join=%p handle=%p", (void *)g_thread.create,
-         (void *)g_thread.join, h);
-}
-
-static void ensure_thread_api(void) {
-    pthread_mutex_lock(&g_api_mu);
-    if (!g_thread_loaded) {
-        load_thread_api();
-        g_thread_loaded = 1;
-    }
-    pthread_mutex_unlock(&g_api_mu);
-}
-
 static void ensure_appinst(void) {
     pthread_mutex_lock(&g_api_mu);
     if (!g_app_loaded) {
@@ -798,19 +754,6 @@ typedef struct {
     uint64_t crash_report;
     uint32_t check_flag;
 } lnc_param;
-
-static volatile int g_launcht_thread_done;
-static volatile int g_launcht_thread_rc;
-static char g_launcht_thread_title[16];
-static lnc_param g_launcht_thread_param;
-
-static void *launcht_thread_main(void *arg) {
-    (void)arg;
-    g_launcht_thread_rc = g_sys.lnc_launch_app(g_launcht_thread_title, NULL,
-                                               &g_launcht_thread_param);
-    g_launcht_thread_done = 1;
-    return NULL;
-}
 
 static void cmd_ping(int fd) {
     reply(fd, "OK %s %llu %d", BUILD, (unsigned long long)(now_ms() - g_start_ms), (int)getpid());
@@ -1041,7 +984,11 @@ static void cmd_launch(int fd, const char *title) {
     reply(fd, "OK %d", appid);
 }
 
-static void cmd_launcht(int fd, const char *title, unsigned check_flag, int thread_mode) {
+/* LNC is called on the command thread only. The payload links a single-threaded
+ * libc (mini.c). Resolving libkernel_web's real scePthreadCreate and calling it
+ * from this process crashed the GoldHEN host at rip=0 in 0.3.0; do not put a
+ * thread here again. The legacy `thread` token is accepted but ignored. */
+static void cmd_launcht(int fd, const char *title, unsigned check_flag) {
     if (!title_ok(title) || check_flag > 1u) {
         reply(fd, "ERR BAD_REQUEST");
         return;
@@ -1072,54 +1019,13 @@ static void cmd_launcht(int fd, const char *title, unsigned check_flag, int thre
     param.sz = (uint32_t)sizeof(param);
     param.user_id = (uint32_t)user;
     param.check_flag = check_flag;
-    slog("launcht %s param sz=%u user=0x%08x check=%u thread=%d", title,
-         (unsigned)param.sz, (unsigned)param.user_id, (unsigned)param.check_flag,
-         thread_mode);
+    slog("launcht %s param sz=%u user=0x%08x check=%u", title,
+         (unsigned)param.sz, (unsigned)param.user_id, (unsigned)param.check_flag);
 
-    if (!thread_mode) {
-        int rc = g_sys.lnc_launch_app(title, NULL, &param);
-        slog("launcht %s direct LNC raw rc=0x%08x", title, (unsigned)rc);
-        if (rc > 0) remember_launch(title, rc, 1);
-        reply(fd, "OK LAUNCHT 0x%08x", (unsigned)rc);
-        return;
-    }
-
-    ensure_thread_api();
-    if (g_thread.create == NULL) {
-        reply(fd, "ERR LAUNCHT_THREAD_UNAVAILABLE");
-        return;
-    }
-
-    snprintf(g_launcht_thread_title, sizeof(g_launcht_thread_title), "%s", title);
-    g_launcht_thread_param = param;
-    g_launcht_thread_rc = 0;
-    g_launcht_thread_done = 0;
-
-    uintptr_t thread = 0;
-    int create_rc = g_thread.create(&thread, NULL, launcht_thread_main, NULL,
-                                    "slopvisor-launcht");
-    slog("launcht %s thread create raw rc=0x%08x handle=0x%lx", title,
-         (unsigned)create_rc, (unsigned long)thread);
-    if (create_rc != 0) {
-        err_reply(fd, "LAUNCHT_THREAD_CREATE", create_rc);
-        return;
-    }
-
-    for (int i = 0; i < 2000 && !g_launcht_thread_done; i++) usleep(10000);
-    if (!g_launcht_thread_done) {
-        slog("launcht %s thread timed out", title);
-        reply(fd, "ERR LAUNCHT_THREAD_TIMEOUT");
-        return;
-    }
-
-    int rc = g_launcht_thread_rc;
-    slog("launcht %s threaded LNC raw rc=0x%08x", title, (unsigned)rc);
+    int rc = g_sys.lnc_launch_app(title, NULL, &param);
+    slog("launcht %s direct LNC raw rc=0x%08x", title, (unsigned)rc);
     if (rc > 0) remember_launch(title, rc, 1);
-    if (g_thread.join != NULL) {
-        int join_rc = g_thread.join(thread, NULL);
-        slog("launcht %s thread join raw rc=0x%08x", title, (unsigned)join_rc);
-    }
-    reply(fd, "OK LAUNCHT 0x%08x thread=1", (unsigned)rc);
+    reply(fd, "OK LAUNCHT 0x%08x", (unsigned)rc);
 }
 
 static void cmd_kill(int fd, const char *title) {
@@ -2142,8 +2048,11 @@ static void *client_thread(void *arg) {
         int n = sscanf(line, "LAUNCHT %15s %u %7s", title, &check_flag, mode);
         if (n < 2 || (n == 3 && strcmp(mode, "thread") != 0))
             reply(fd, "ERR BAD_REQUEST");
-        else
-            cmd_launcht(fd, title, check_flag, n == 3);
+        else {
+            if (n == 3)
+                slog("launcht %s: legacy thread token ignored", title);
+            cmd_launcht(fd, title, check_flag);
+        }
     } else if (strcmp(cmd, "STATUS") == 0) {
         char title[16] = {0};
         if (sscanf(line, "STATUS %15s", title) != 1)

@@ -33,7 +33,9 @@ no imports and applies no relocations. The shipped ELF is:
 - no undefined symbols and no `R_X86_64_*` relocations;
 - stack inside the image (`payload/start.S` sets `%rsp` to `g_stack_top`);
 - 490,080 bytes for 0.3.0 (SHA-256
-  `55f94f0563d81e12ce3891311b9a13d500b7ede3c1fb80bf55052d016e2130b8`).
+  `55f94f0563d81e12ce3891311b9a13d500b7ede3c1fb80bf55052d016e2130b8`);
+- 488,240 bytes for 0.3.1 (SHA-256
+  `cc4db65b9dd98754a8dff8075562f90770864b4e0dcf30700a177f5310690996`).
 
 **Build rule.** `payload/build.sh` fails if `readelf` finds an undefined symbol
 or any relocation. Do not "fix" this by allowing relocations; the loader will

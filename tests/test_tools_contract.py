@@ -12,7 +12,7 @@ class FakeConsole:
     def info(self):
         return {"build": "test", "pid": 1}
 
-    def launch(self, title, threaded=False):
+    def launch(self, title):
         return 1
 
     def kill(self, title=None, app_id=None):
@@ -126,6 +126,10 @@ class TestToolContract(unittest.TestCase):
         names = {tool["name"] for tool in TOOLS}
         self.assertTrue(all(name.startswith("slopvisor_") for name in names), names)
         self.assertNotIn("ps4", {name.split("_")[0] for name in names})
+
+    def test_app_launch_does_not_advertise_a_thread_mode(self):
+        tool = next(tool for tool in TOOLS if tool["name"] == "slopvisor_app_launch")
+        self.assertNotIn("threaded", tool["inputSchema"]["properties"])
 
     def test_every_handler_returns_content(self):
         console = FakeConsole()

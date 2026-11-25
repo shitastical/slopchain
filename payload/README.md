@@ -54,7 +54,11 @@ fails.
 
 The bundled libc is intentionally single-threaded: `pthread_create` returns -1,
 and mutex calls are no-ops. The service therefore never starts a background
-thread. Pad packets are sent synchronously while a command is executing; a
+thread. Never resolve `libkernel_web`'s `scePthreadCreate`/`scePthreadJoin` and
+call them from this payload: 0.3.0 did that for `LAUNCHT` and the GoldHEN host
+died at `rip=0`. `LAUNCHT` now always calls LNC on the command thread; the
+legacy `thread` token is accepted and ignored. Pad packets are sent
+synchronously while a command is executing; a
 `PAD RUN` command sends at ~60 Hz for its bounded duration. This is slower than
 a free-running thread but cannot deadlock, leak a thread, or leave a stale pad
 device sending input after the service stops.

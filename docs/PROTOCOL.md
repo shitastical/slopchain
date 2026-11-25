@@ -32,7 +32,7 @@ second port. If 9103 is occupied, the payload logs the bind failure and parks.
 | `INSTALL <path>` | `OK <title_id>` | Path is a `.pkg` visible to the payload |
 | `UNINSTALL <title>` | `OK` | Calls AppInstUtil initialize first |
 | `LAUNCH <title>` | `OK <app_id>` | Resolves the foreground user |
-| `LAUNCHT <title> <check> [thread]` | `OK <app_id>` or `OK <rc>` | LNC threaded launch |
+| `LAUNCHT <title> <check> [thread]` | `OK LAUNCHT <rc>` | Direct LNC on the command thread; legacy `thread` token is accepted and ignored |
 | `KILL <title>` | `OK <app_id>` | |
 | `KILLID <app_id>` | `OK <app_id>` | Decimal or `0x` |
 | `STATUS <title>` | `OK RUNNING <app_id> <uptime_ms>` or `OK STOPPED` | |
@@ -167,6 +167,11 @@ Credentials are raised to the VDA authid at payload startup. `QUIT` and
 bind/listen failure restore the saved credentials. `RELOAD` keeps them raised
 for the replacement ELF, so a reboot is the only full credential restore after
 a hot reload.
+
+`LAUNCHT` never creates a thread. It calls LNC directly on the command thread;
+the legacy `thread` token is parsed for wire compatibility and ignored. The
+payload links a single-threaded libc, and resolving `libkernel_web`'s real
+`scePthreadCreate` crashed the GoldHEN host at `rip=0` in 0.3.0.
 
 There is no background thread. `PAD SET` updates state and replies immediately;
 call `PAD RUN` to hold it. `PAD TAP` and `PAD RUN` block the service for their

@@ -25,7 +25,7 @@ except ImportError:  # direct script execution
     from ps4_slopvisor.client import ReloadError, SlopvisorError
 
 SERVER_NAME = "ps4-slopvisor"
-SERVER_VERSION = "0.3.0"
+SERVER_VERSION = "0.3.1"
 LATEST_PROTOCOL = "2024-11-05"
 
 
@@ -45,8 +45,6 @@ TOOLS: list[dict[str, Any]] = [
         "description": "Launch an installed PS4 application by title id (for example CUSA12345).",
         "inputSchema": _schema({
             "title_id": {"type": "string", "description": "9-character title id"},
-            "threaded": {"type": "boolean", "default": False,
-                         "description": "Ask the service to launch without waiting for LNC to return"},
         }, ["title_id"]),
     },
     {
@@ -90,7 +88,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "slopvisor_file_upload",
-        "description": "Upload a local file to the console over the service connection and verify its SHA-256.",
+        "description": "Upload a local file to the console, using the service or GoldHEN FTP when 9103 is down, and verify the remote SHA-256.",
         "inputSchema": _schema({
             "local_path": {"type": "string"},
             "remote_path": {"type": "string", "description": "Absolute console path"},
@@ -298,7 +296,7 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
         if name == "slopvisor_console_info":
             return _text(console.info())
         if name == "slopvisor_app_launch":
-            app_id = console.launch(str(args["title_id"]), bool(args.get("threaded", False)))
+            app_id = console.launch(str(args["title_id"]))
             return _text({"title_id": args["title_id"], "app_id": app_id, "running": True})
         if name == "slopvisor_app_kill":
             app_id = args.get("app_id")

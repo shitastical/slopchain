@@ -5,7 +5,7 @@ shaped the way it is. It is the map; the detailed protocol is in
 [PROTOCOL.md](PROTOCOL.md), the reload design is in [RELOAD.md](RELOAD.md), and
 the platform findings are in [FIELD-NOTES.md](FIELD-NOTES.md).
 
-Current release: **0.3.0**. The shipped payload is a flat ELF, not a process.
+Current release: **0.3.1**. The shipped payload is a flat ELF, not a process.
 
 ## 1. System shape
 

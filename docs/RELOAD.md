@@ -1,6 +1,8 @@
 # Hot reload without rebooting
 
-Status: **0.3.0 transactional reload implemented and unit-tested**, 2026-11-24.
+Status: **0.3.1 current; 0.3.0 transactional reload implemented and unit-tested**,
+2026-11-24. The 0.3.1 payload removes `LAUNCHT` thread mode after that path
+crashed the GoldHEN host at `rip=0`; the reload transaction is unchanged.
 The previous 0.2.8 handoff was live-tested on the console
 (`0.2.8 -> 0.2.9-test -> 0.2.8`, same pid and descriptor, no reboot). The 0.3.0
 transaction has not yet been exercised on the live console; the first

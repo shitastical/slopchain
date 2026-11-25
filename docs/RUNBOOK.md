@@ -15,9 +15,9 @@ failure analysis are in [ARCHITECTURE.md](ARCHITECTURE.md) and
 | GoldHEN FTP | TCP 2121, anonymous |
 | GoldHEN klog | TCP 3232 |
 | GoldHEN loader | TCP 9090, raw ELF, no probe |
-| Release build | `slopvisor-0.3.0` |
-| Release ELF | `payload/slopvisor.elf`, 490,080 bytes |
-| Release SHA-256 | `55f94f0563d81e12ce3891311b9a13d500b7ede3c1fb80bf55052d016e2130b8` |
+| Release build | `slopvisor-0.3.1` |
+| Release ELF | `payload/slopvisor.elf`, 488,240 bytes |
+| Release SHA-256 | `cc4db65b9dd98754a8dff8075562f90770864b4e0dcf30700a177f5310690996` |
 | AutoRun entry | `/user/data/payloads/slopvisor.elf = 1` |
 | Payload copies | `/data/payloads/slopvisor.elf`, `/user/data/payloads/slopvisor.elf` |
 
@@ -105,7 +105,7 @@ A healthy result:
   "rolled_back": false,
   "sent_9090": true,
   "live_build": "slopvisor-0.2.8",
-  "local_build": "slopvisor-0.3.0",
+  "local_build": "slopvisor-0.3.1",
   "pid": 46,
   "token": "1701069916484",
   "uploaded": ["..."]
@@ -130,8 +130,8 @@ Look for:
 listener inherited fd=24 port=9103 token=<token> role=candidate
 service: inherited listener; credentials left as-is
 listening on 0.0.0.0:9103 role=candidate
-commit: build=slopvisor-0.3.0 sha256=<sha> token=<token>
-promote: build=slopvisor-0.3.0 sha256=<sha> token=<token>
+commit: build=slopvisor-0.3.1 sha256=<sha> token=<token>
+promote: build=slopvisor-0.3.1 sha256=<sha> token=<token>
 ```
 
 The handoff and claim files must be absent after promotion. `last-good` must
@@ -223,7 +223,7 @@ so the replacement can accept. There is no per-thread restore.
 
 ## 7. Test-build procedure
 
-The 0.3.0 release ELF at `payload/slopvisor.elf` is the only build to use for
+The 0.3.1 release ELF at `payload/slopvisor.elf` is the only build to use for
 first activation. Its size and SHA-256 are in the canonical table above. Do not
 hot-reload 0.3.0 from 0.2.8: 0.2.8 has no `COMMIT`/`PROMOTE`, so the candidate
 would come up but the transaction could not be completed.

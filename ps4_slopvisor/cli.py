@@ -135,7 +135,7 @@ def cmd_status(args) -> int:
 
 
 def cmd_launch(args) -> int:
-    _print({"app_id": _console(args).launch(args.title_id, args.threaded)}, args.pretty)
+    _print({"app_id": _console(args).launch(args.title_id)}, args.pretty)
     return 0
 
 
@@ -263,7 +263,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     launch = sub.add_parser("launch")
     launch.add_argument("title_id")
-    launch.add_argument("--threaded", action="store_true")
     launch.set_defaults(func=cmd_launch)
 
     kill = sub.add_parser("kill")

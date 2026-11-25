@@ -299,6 +299,10 @@ The console side is deliberately conservative:
 - **No background threads.** The flat libc has stub pthreads, so all input is
   sent on the command thread while an action is running. There is no keepalive
   thread to die silently or race the command handler.
+- **No libkernel thread entry points.** `LAUNCHT` always calls LNC directly. A
+  0.3.0 experiment resolved `libkernel_web`'s real `scePthreadCreate` and
+  crashed the GoldHEN host at `rip=0`; 0.3.1 removed the resolver, and the
+  legacy `thread` token is ignored.
 - **Bounded waits.** `WAIT` is capped at 10 seconds per protocol call by the
   host, which repeats it until the requested timeout. Screenshots and input are
   not blocked for minutes by one call.
