@@ -208,6 +208,19 @@ class Screenshot:
         return target
 
 
+def _number(text: str):
+    """Parse a payload reply scalar: hex address, decimal, or verbatim text."""
+    text = text.strip()
+    if text.startswith("0x") or text.startswith("-0x"):
+        try:
+            return int(text, 16)
+        except ValueError:
+            return text
+    if text.lstrip("-").isdigit():
+        return int(text)
+    return text
+
+
 @dataclass
 class Console:
     config: Config
@@ -278,12 +291,12 @@ class Console:
             if "=" not in token:
                 continue
             key, _, value = token.partition("=")
-            if value.startswith("0x"):
-                fields[key] = int(value, 16)
-            elif value.isdigit():
-                fields[key] = int(value)
+            # arena=<base>/<size> is the one reply field with two numbers; keep
+            # it a list so a future probe field cannot break the whole call.
+            if "/" in value:
+                fields[key] = [_number(part) for part in value.split("/", 1)]
             else:
-                fields[key] = value
+                fields[key] = _number(value)
         return {"reply": reply, "ready": reply.startswith("OK"), **fields}
 
     def logs(self, lines: int = 200) -> list[str]:

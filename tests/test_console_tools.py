@@ -81,6 +81,16 @@ class TestConsoleFiles(unittest.TestCase):
         with self.assertRaises(SlopvisorError):
             console.download("/data/logs/app.bin")
 
+    def test_bgft_reply_parses_arena_pair(self):
+        class StubClient:
+            def exchange(self, command, timeout=None):
+                return ("OK bgft ready started=1 init=0x00000000 register=1 "
+                        "probe=1 arena=0x584000/1048576")
+        result = Console(Config(host="127.0.0.1"), client=StubClient()).bgft()
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["init"], 0)
+        self.assertEqual(result["arena"], [0x584000, 1048576])
+
     def test_download_to_disk_defaults_to_the_large_cap(self):
         # A 2 MiB file must not hit the old 1 MiB default once save_to is set.
         data = b"\x00" * (2 * 1024 * 1024)
