@@ -28,7 +28,7 @@ class TestButtons(unittest.TestCase):
         self.assertEqual(button_mask("x"), 0x00004000)
         self.assertEqual(button_mask("l1+cross"), 0x00004400)
         self.assertEqual(button_mask("0x80000"), 0x00080000)
-        self.assertEqual(button_mask("share"), 0x00080000)
+        self.assertEqual(button_mask("share"), 0x00000001)
         self.assertEqual(button_mask("none"), 0)
 
     def test_unknown_rejected(self):
@@ -121,7 +121,7 @@ class StubClient:
 
 class PadUnavailableClient(StubClient):
     def command(self, line, timeout=None):
-        if line == "SHOT":
+        if line.startswith("PAD TAP"):
             raise ServerError("PAD_UNAVAILABLE", "0x1", "ERR PAD_UNAVAILABLE 0x1")
         return super().command(line, timeout)
 
@@ -130,11 +130,16 @@ class FakeFTP:
     def __init__(self):
         self.calls = 0
 
+    def listdir(self, path):
+        names = ("CUSA00001", "NPXS20001")
+        return [RemoteFile(f"{path}/{name}", name, 512, 0.0) for name in names]
+
     def list_images(self, root, depth=2):
         self.calls += 1
-        if self.calls == 1:
+        self.roots = getattr(self, "roots", []) + [root]
+        if self.calls <= 2:
             return []
-        return [RemoteFile(root + "/CUSA00001/shot.png", "shot.png", 8, time.time())]
+        return [RemoteFile(root + "/370/shot.jpg", "shot.jpg", 8, time.time())]
 
     def download(self, path, max_bytes=None):
         return b"\x89PNG\r\n\x1a\nDATA"
@@ -200,11 +205,19 @@ class TestConsole(unittest.TestCase):
         self.assertTrue(any(line.startswith("WAIT ") for line in client.commands))
 
     def test_screenshot_picks_new_file(self):
-        console = self.console()
-        shot = console.screenshot()
-        self.assertEqual(shot.path, "/user/av_contents/photo/CUSA00001/shot.png")
+        ftp = FakeFTP()
+        console = self.console(ftp=ftp)
+        shot = console.screenshot(title_id="CUSA00001")
+        self.assertIn("/user/av_contents/photo/NPXS20001/CUSA00001", ftp.roots)
+        self.assertIn("/user/av_contents/photo/NPXS20001/NPXS20001", ftp.roots)
+        self.assertTrue(shot.path.endswith("/370/shot.jpg"))
         self.assertTrue(shot.data.startswith(b"\x89PNG"))
         self.assertEqual(shot.mime, "image/png")
+
+    def test_share_bit_is_one_not_r1(self):
+        self.assertEqual(button_mask("share"), 0x00000001)
+        self.assertEqual(button_mask("ps"), 0x00010000)
+        self.assertEqual(button_mask("touchpad"), 0x00100000)
 
     def test_screenshot_pad_unavailable_is_not_reported_as_missing_shot(self):
         with self.assertRaises(ScreenshotError) as ctx:

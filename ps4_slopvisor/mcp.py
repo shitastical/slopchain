@@ -118,12 +118,14 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "slopvisor_kernel_log",
-        "description": "Read the console kernel/system log from GoldHEN's klog stream (default port 3232). Use for boot and loader errors, crashes, and system messages. One bounded read; GoldHEN allows one klog reader at a time.",
+        "description": "Read the console kernel/system log from GoldHEN's klog stream (default port 3232). Use for boot and loader errors, crashes, and system messages. Set capture_seconds to keep the socket open across a launch: the app crash lines (SIGSYS, App Crash, coredump path) arrive after the app has already been killed. GoldHEN allows one klog reader at a time.",
         "inputSchema": _schema({
             "max_bytes": {"type": "integer", "default": 65536, "minimum": 1024,
                           "maximum": 1048576},
             "timeout_seconds": {"type": "number", "default": 2, "minimum": 0.2,
                                 "maximum": 10},
+            "capture_seconds": {"type": "number", "default": 0, "minimum": 0,
+                                "maximum": 120},
         }),
     },
     {
@@ -237,9 +239,10 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "slopvisor_screenshot",
-        "description": "Take a screenshot with the system SHARE shortcut and return it as an image. Saves to save_to if supplied. The virtual pad must be attached and assigned first.",
+        "description": "Take a screenshot with the system SHARE shortcut and return it as an image. Taps SHARE for 150 ms (a short press; a long hold records video). Saves to save_to if supplied. The virtual pad must be attached and assigned first. Pass title_id when a game is in front: captures are filed under photo/NPXS20001/<title>/ or under NPXS20001 while the app has no capturable surface.",
         "inputSchema": _schema({
             "save_to": {"type": "string", "description": "Optional local PNG path or directory"},
+            "title_id": {"type": "string", "description": "Title whose photo folder to scan, e.g. ACNH00001"},
         }),
     },
     {
@@ -355,8 +358,11 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
         if name == "slopvisor_service_log":
             return _text(console.logs(int(args.get("lines", 100))))
         if name == "slopvisor_kernel_log":
+            seconds = float(args.get("capture_seconds") or 0)
             return _text(console.klog(int(args.get("max_bytes", 65536)),
-                                      float(args.get("timeout_seconds", 2))))
+                                      max(2.0, seconds + 1) if seconds else
+                                      float(args.get("timeout_seconds", 2)),
+                                      seconds or None))
         if name == "slopvisor_file_list":
             return _text(console.listdir(str(args.get("remote_path", "/data")),
                                          int(args.get("limit", 500))))
@@ -443,7 +449,8 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
                     save_dir = candidate
                 else:
                     save_to = str(candidate)
-            shot = console.screenshot(None if save_dir else save_to)
+            shot = console.screenshot(None if save_dir else save_to,
+                                      args.get("title_id") or None)
             if save_dir:
                 target = save_dir / Path(shot.path).name
                 shot.save(target)

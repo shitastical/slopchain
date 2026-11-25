@@ -182,7 +182,12 @@ PS4_HOST=auto python3 -m ps4_slopvisor info
 PS4_HOST=auto python3 -m ps4_slopvisor logs --lines 200
 PS4_HOST=auto python3 -m ps4_slopvisor doctor --json
 # kernel log: use the slopvisor_kernel_log MCP tool; the CLI has no klog subcommand
+# app crash: launch, then call slopvisor_kernel_log with capture_seconds=45 and grep
+# for "fatal signal", "SIGSYS", "App Crash" and "coredump"
 ```
+
+A capture that starts before the launch and stays open covers the death; a single read after the
+app is gone can still see the lines in the backlog, but a second reader may have consumed them.
 
 Over FTP or `slopvisor_file_download`:
 

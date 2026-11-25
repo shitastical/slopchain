@@ -10,9 +10,9 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Callable
 
-from .client import (ConsoleFTP, KlogClient, NoReply, PayloadLoader, ProtocolError,
-                     ReloadError, RemoteFile, ScreenshotError, ServerError,
-                     ServiceClient, SlopvisorError, Unreachable)
+from .client import (ConsoleFTP, KlogClient, MissingFile, NoReply, PayloadLoader,
+                     ProtocolError, ReloadError, RemoteFile, ScreenshotError,
+                     ServerError, ServiceClient, SlopvisorError, Unreachable)
 from .discovery import discover_console
 
 BUTTONS = {
@@ -32,7 +32,7 @@ BUTTONS = {
     "cross": 0x00004000,
     "square": 0x00008000,
     "ps": 0x00010000,
-    "share": 0x00080000,
+    "share": 0x00000001,
     "touchpad": 0x00100000,
 }
 BUTTON_ALIASES = {
@@ -158,6 +158,7 @@ class Config:
     transfer_timeout: float = 900.0
     screenshot_root: str = "/user/av_contents/photo"
     screenshot_timeout: float = 20.0
+    screenshot_hold_ms: int = 150
     payload_dir: str = "/data/payloads"
     klog_port: int = 3232
     klog_timeout: float = 2.0
@@ -190,6 +191,7 @@ class Config:
             transfer_timeout=float(env.get("PS4_TRANSFER_TIMEOUT") or 900),
             screenshot_root=env.get("PS4_SCREENSHOT_ROOT") or "/user/av_contents/photo",
             screenshot_timeout=float(env.get("PS4_SCREENSHOT_TIMEOUT") or 20),
+            screenshot_hold_ms=int(env.get("PS4_SCREENSHOT_HOLD_MS") or 150),
             payload_dir=env.get("PS4_PAYLOAD_DIR") or "/data/payloads",
             klog_port=int(env.get("PS4_KLOG_PORT") or 3232),
             klog_timeout=float(env.get("PS4_KLOG_TIMEOUT") or 2),
@@ -302,12 +304,13 @@ class Console:
     def logs(self, lines: int = 200) -> list[str]:
         return self.client.logs(lines)
 
-    def klog(self, max_bytes: int = 65536, timeout: float | None = None) -> dict:
+    def klog(self, max_bytes: int = 65536, timeout: float | None = None,
+             duration: float | None = None) -> dict:
         reader = KlogClient(self.config.host, self.config.klog_port,
                             self.config.klog_timeout if timeout is None else timeout)
-        text = reader.read(max_bytes)
+        text = reader.read(max_bytes, duration=duration)
         return {"port": self.config.klog_port, "bytes": len(text.encode("utf-8")),
-                "text": text}
+                "text": text, "duration_seconds": duration or 0}
 
     def listdir(self, remote: str = "/data", limit: int = 500) -> dict:
         remote = checked_remote(remote)
@@ -1110,23 +1113,50 @@ class Console:
         return results
 
     # -- screenshots --------------------------------------------------------------------
-    def _images(self) -> list[RemoteFile]:
-        return self._ftp.list_images(self.config.screenshot_root, depth=2)
+    def _images(self, title_id: str | None = None) -> list[RemoteFile]:
+        """List captures the system wrote under the photo tree.
 
-    def screenshot(self, save_to: str | Path | None = None) -> Screenshot:
-        """Trigger the system screenshot shortcut and return the newest PNG.
-
-        The shortcut is the long-press SHARE gesture, injected by the virtual pad.
-        That is deliberate: sceScreenShotCapture is an undocumented VSH call and
-        calling it with a guessed prototype risks taking down the service.
+        Captures live four levels down: photo/NPXS20001/<TITLEID>/<bucket>/<name>.jpg
+        so a scan has to reach depth 4 and may not stop at the title folder. When
+        the foreground title is known, scan only its folder: it is a handful of
+        listdir calls and can keep up with a frame that lasts a second.
         """
-        before = {(entry.path, entry.size, entry.mtime) for entry in self._images()}
+        root = self.config.screenshot_root
+        if title_id:
+            # A capture can be filed under the app's title or under the shell's
+            # own folder when the app has no capturable surface, so watch both.
+            # List the parent once first: listing a title folder that does not
+            # exist yet can stall an FTP round trip and eat the whole timeout.
+            base = f"{root}/NPXS20001"
+            try:
+                present = {entry.name for entry in self._ftp.listdir(base)}
+            except (ProtocolError, Unreachable, MissingFile):
+                present = set()
+            wanted = [name for name in (title_id, "NPXS20001") if name in present]
+            if not wanted:
+                wanted = ["NPXS20001"]
+            found: list[RemoteFile] = []
+            for name in dict.fromkeys(wanted):
+                found.extend(self._ftp.list_images(f"{base}/{name}", depth=3))
+            return found
+        return self._ftp.list_images(root, depth=6)
+
+    def screenshot(self, save_to: str | Path | None = None,
+                   title_id: str | None = None,
+                   hold_ms: int | None = None) -> Screenshot:
+        """Tap SHARE on the virtual pad and return the capture the system wrote.
+
+        The system's screenshot shortcut is a short SHARE press; a long hold
+        records a video clip instead. The pad's share bit is 0x1 on the virtual
+        DS4 (0x80000 is R1), so the tap goes through PAD TAP rather than the
+        payload's legacy SHOT command, which held the wrong bit for 1.3 s.
+        """
+        hold = max(20, min(2000, int(hold_ms or self.config.screenshot_hold_ms)))
+        before = {(entry.path, entry.size, entry.mtime)
+                  for entry in self._images(title_id)}
         try:
-            self.client.command("SHOT", timeout=15)
+            self.pad_tap("share", hold)
         except ServerError as exc:
-            if exc.name == "UNKNOWN_COMMAND":
-                raise ScreenshotError(
-                    "this payload has no SHOT support; deploy slopvisor 0.2 or newer") from exc
             if exc.name == "PAD_UNAVAILABLE":
                 raise ScreenshotError(
                     "the virtual pad is not attached or not assigned; run "
@@ -1137,18 +1167,19 @@ class Console:
         deadline = time.monotonic() + self.config.screenshot_timeout
         newest: RemoteFile | None = None
         while time.monotonic() < deadline:
-            images = self._images()
-            fresh = [entry for entry in images
+            fresh = [entry for entry in self._images(title_id)
                      if (entry.path, entry.size, entry.mtime) not in before]
             if fresh:
                 newest = max(fresh, key=lambda entry: (entry.mtime, entry.path))
                 break
-            time.sleep(0.4)
+            time.sleep(0.3)
         if newest is None:
+            where = (f"{self.config.screenshot_root}/NPXS20001/{title_id}"
+                     if title_id else self.config.screenshot_root)
             raise ScreenshotError(
-                "no screenshot appeared under "
-                f"{self.config.screenshot_root}; check the console's screenshot "
-                "shortcut and that the virtual pad is assigned")
+                f"SHARE was tapped for {hold} ms but no capture appeared under "
+                f"{where}; check that screenshots are enabled on the console and "
+                "that the virtual pad is assigned")
         data = self._ftp.download(newest.path)
         if data.startswith(b"\x89PNG"):
             mime = "image/png"

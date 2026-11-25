@@ -9,6 +9,44 @@ dates.
 > keep their historical version labels because those were the names shipped at
 > the time; they are not used for current builds.
 
+## b00045 — 2026-11-25
+
+**Make screenshots work on hardware; stop reporting a completed install as failed.**
+
+### Payload
+
+- SHARE is bit `0x1` in the virtual DS4 sample; `0x80000` is R1, which is what
+  b00044 and earlier sent. `SHOT` held that wrong bit for 1300 ms, so the
+  console never saw a SHARE press at all. It now sends `0x1` for 150 ms: a
+  short press is the screenshot shortcut, a long hold records a video clip.
+- `map_anon` rejects a non-page-aligned or small positive syscall result. The
+  b00044 probe logged `map anon=0x16` (ENOSYS) and handed 22 to libc as a
+  mapping address; the arena matrix still worked because the static probe won.
+- `bgft_install_from_storage` polls `app.xml` for up to 10 s after the copy
+  reaches 100%. BGFT writes the metadata after the copy completes, so b00044
+  reported `INSTALL_BGFT_FAILED` for an install that had in fact succeeded.
+
+### Host
+
+- `slopvisor_screenshot` taps SHARE through `PAD TAP` instead of the payload's
+  legacy `SHOT`, takes an optional `title_id`, scans
+  `photo/NPXS20001/<TITLEID>/<bucket>/<name>.jpg` (depth 4, not 2), watches
+  both the app's folder and `NPXS20001` because a frameless app's capture is
+  filed under the shell, and lists the parent once so a missing title folder
+  cannot stall the FTP scan. Verified on 13.52: 156 KB JPEG in 0.9 s.
+- `slopvisor_kernel_log` gains `capture_seconds`: the socket stays open across
+  quiet periods, so the lines a dead app leaves behind (`SIGSYS`, `App Crash`,
+  coredump path) are still there when the call returns.
+
+### Field
+
+- ACNH00001 installed through BGFT storage: `app.pkg` 348,782,592 B, `app.xml`,
+  `app.json`, `app.pbm` and the icon written; the XMB shows the tile.
+- First launch reaches the app, then the user thread dies with signal 12
+  (`SIGSYS`) and the shell kills the process (`App Crash ... reason=0xc`), so
+  the screen stays black and the app closes without a dialog. Coredump:
+  `/user/data/sce_coredumps/ACNH00001_<time>/`.
+
 ## b00044 — 2026-11-25
 
 **Ask libc which arena it accepts; make the build survive a reboot.**

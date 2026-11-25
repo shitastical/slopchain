@@ -250,7 +250,14 @@ class KlogClient:
         self.timeout = max(0.1, float(timeout))
         self._connect = connect or socket.create_connection
 
-    def read(self, max_bytes: int = 65536, idle_timeout: float = 0.5) -> str:
+    def read(self, max_bytes: int = 65536, idle_timeout: float = 0.5,
+             duration: float | None = None) -> str:
+        """Read klog until max_bytes, or for `duration` seconds when given.
+
+        A crash can happen seconds after launch, so a caller that starts the
+        read before launching needs the socket to stay open through quiet
+        periods instead of returning at the first idle timeout.
+        """
         if max_bytes < 1:
             raise SlopvisorError("klog max_bytes must be positive")
         try:
@@ -259,7 +266,7 @@ class KlogClient:
             raise Unreachable(f"klog {self.host}:{self.port}: {exc}") from exc
         chunks: list[bytes] = []
         total = 0
-        deadline = time.monotonic() + self.timeout
+        deadline = time.monotonic() + (duration if duration else self.timeout)
         try:
             while total < max_bytes:
                 remaining = deadline - time.monotonic()
@@ -269,6 +276,8 @@ class KlogClient:
                 try:
                     part = sock.recv(min(8192, max_bytes - total))
                 except TimeoutError:
+                    if duration:
+                        continue
                     break
                 except OSError as exc:
                     if chunks:

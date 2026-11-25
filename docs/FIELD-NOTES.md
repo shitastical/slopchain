@@ -41,7 +41,9 @@ no imports and applies no relocations. The shipped ELF is:
 - 2,388,912 bytes for b00043 (SHA-256
   `43344e3038b126f706948fd026d68188e00121af952f77349029f55c22d0d285`);
 - 2,388,992 bytes for b00044 (SHA-256
-  `5a7281e4e5f5ccdc7e0200449b890f3e709995332d760386862c48800f4059e7`).
+  `5a7281e4e5f5ccdc7e0200449b890f3e709995332d760386862c48800f4059e7`);
+- 2,388,992 bytes for b00045 (SHA-256
+  `a7b7bbd64dee5e07258e0a1edecf2e4398d1792b66a5d051257eee15f505748d`).
 
 **Build rule.** `payload/build.sh` fails if `readelf` finds an undefined symbol
 or any relocation. Do not "fix" this by allowing relocations; the loader will
@@ -179,6 +181,13 @@ idle or the byte cap, and closes; it never holds the socket open across
 commands. AddDevice is latched off after an unaddressable device so retries
 cannot pile up orphaned virtual pads.
 
+`capture_seconds` is the exception: the reader keeps the socket open for that
+window and ignores idle timeouts. An app crash is logged seconds after the
+process dies, so a read that starts before a launch and ends after the exit is
+the only way to see `SIGSYS` and the coredump path in one call. The socket
+still carries the backlog from before the call, so use the app focus lines to
+locate the run being investigated.
+
 **Consequence.** Pad connect is a multi-step, timing-sensitive operation. The
 console shows "Who's using this controller?"; the host waits 2.5 s and taps
 Cross once by default. With multiple profiles, choose the profile on the
@@ -186,16 +195,26 @@ console. A handle does not prove the prompt was accepted.
 
 ## 11. Screenshots
 
-**Observed/documented.** `SHOT` holds the system SHARE shortcut for 1300 ms,
-releases, waits 300 ms, and replies `OK SHOT 1300`. The console writes a PNG
-under `/user/av_contents/photo/<TITLEID>/`; the host lists the tree over FTP and
-fetches the newest new file. It deliberately does not call
-`sceScreenShotCapture`: the prototype is undocumented and a wrong guess can
-take down the host process.
+**Observed.** SHARE is bit `0x1` in the virtual DS4 sample Control4Free and
+Remote Play insert (`0x80000` is R1, `0x100000` the touchpad, `0x10000` PS).
+The b00044 payload sent `0x80000` for 1300 ms, so the console saw an R1 hold
+and never took a picture. A long SHARE hold is a video clip on this system;
+the screenshot gesture is a short press, which the host now sends as a 150 ms
+`PAD TAP`.
 
-**Consequence.** If the user or a game changes the SHARE shortcut, no file
-appears. The host returns a clear error instead of hanging. Screenshot capture
-also requires the virtual pad to be attached and assigned.
+The system stores captures four levels down, as
+`/user/av_contents/photo/NPXS20001/<TITLEID>/<bucket>/<date>.jpg` — not under
+`photo/<TITLEID>`. The host used `depth=2`, which stopped at the title folder
+and could never see a file. It now scans to depth 4 and, when a title is known,
+looks at both that title and `NPXS20001`, because a capture taken while a
+frameless app holds the foreground is filed under the shell.
+
+**Consequence.** Tapping SHARE on the XMB produced a 156 KB JPEG in 0.9 s on
+13.52. While ACNH held the foreground the tap produced no file until the app
+exited, and the file that appeared then showed the XMB; a black, frameless app
+cannot be captured this way. The tool reports the folder it watched instead of
+claiming a capture exists. It still does not call `sceScreenShotCapture`: the
+prototype is undocumented and a wrong guess can take down the host process.
 
 ## 12. BGFT and PRX module start
 

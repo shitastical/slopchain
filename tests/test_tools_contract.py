@@ -39,7 +39,7 @@ class FakeConsole:
     def logs(self, lines=100):
         return ["line"]
 
-    def klog(self, max_bytes=65536, timeout=None):
+    def klog(self, max_bytes=65536, timeout=None, duration=None):
         return {"text": "log"}
 
     def listdir(self, remote="/data", limit=500):
@@ -81,7 +81,7 @@ class FakeConsole:
     def pad_neutral(self):
         return {"buttons": "none"}
 
-    def screenshot(self, save_to=None):
+    def screenshot(self, save_to=None, title_id=None):
         return Screenshot("/user/av_contents/photo/CUSA00001/test.png",
                           b"\x89PNG\r\n\x1a\n", "image/png")
 

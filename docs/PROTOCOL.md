@@ -191,12 +191,15 @@ After AddDevice the console may show "Who's using this controller?". The host's
 
 ## Screenshots
 
-`SHOT` attaches the pad if needed, holds SHARE for 1300 ms, releases, and waits
-300 ms before replying `OK SHOT 1300`. The PS4 writes a PNG under
-`/user/av_contents/photo/<TITLEID>/`; the host lists that tree over FTP and
-fetches the newest new file. `SHOT` deliberately does not call
-`sceScreenShotCapture`: its prototype is undocumented and a wrong guess can
-crash the host process.
+`SHOT` attaches the pad if needed, holds SHARE (`0x1`) for 150 ms, releases,
+and waits 300 ms before replying `OK SHOT 150`. A short press is the system
+screenshot gesture; the old 1300 ms hold was a video clip, and the old
+`0x80000` bit was R1 rather than SHARE. The PS4 writes a JPEG under
+`/user/av_contents/photo/NPXS20001/<TITLEID>/<bucket>/`, so the host scans to
+depth 4 and fetches the newest new file. It deliberately does not call
+`sceScreenShotCapture`: the prototype is undocumented and a wrong guess can
+take down the host process. The MCP screenshot tool taps the pad directly
+(`PAD TAP`) so it also works on payloads that still carry the old `SHOT`.
 
 ## Errors
 

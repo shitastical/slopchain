@@ -845,7 +845,10 @@ static int bgft_locate_module(void) {
 static void *map_anon(size_t len) {
     (void)syscall(477, 0, len, 3 /* RW */, 0x1002 /* PRIVATE|ANON */, -1, 0);
     long raw = slopvisor_last_syscall_raw();
-    if (raw < 0 && raw > -4096) return NULL;
+    /* Success is a page-aligned user address; a small positive value is an
+     * error code such as 0x16 (ENOSYS) and must never reach libc. */
+    if (raw <= 0 || (raw & 0xfff) != 0) return NULL;
+    if ((unsigned long)raw > 0x00007ffffffffffful) return NULL;
     return (void *)raw;
 }
 
@@ -1622,6 +1625,18 @@ static int bgft_install_from_storage(const char *ipath, const char *title, int i
                 *out_rc = 0;
                 return 0;
             }
+            /* BGFT writes app.xml after the copy completes, so the first
+             * 100% reading is routinely a few hundred ms early. Give the
+             * metadata 10 s before calling a successful install a failure. */
+            for (int wait = 0; wait < 40; wait++) {
+                if (app_metadata_ready(title)) {
+                    slog("bgft: %s complete copy=%d%% metadata after %d ms",
+                         title, p.local_copy_percent, wait * 250);
+                    *out_rc = 0;
+                    return 0;
+                }
+                usleep(250000);
+            }
             slog("bgft: %s reached copy=%d%% but app.xml is missing", title,
                  p.local_copy_percent);
             snprintf(err, err_cap, "metadata missing");
@@ -1904,8 +1919,8 @@ typedef struct {
 
 _Static_assert(sizeof(pad_data) == 120, "ScePadData must be 120 bytes");
 
-#define PAD_BUTTON_SHARE 0x00080000u
-#define PAD_HOLD_MS 1300
+#define PAD_BUTTON_SHARE 0x00000001u
+#define PAD_HOLD_MS 150
 
 typedef struct {
     int (*init)(void);
