@@ -9,6 +9,46 @@ dates.
 > keep their historical version labels because those were the names shipped at
 > the time; they are not used for current builds.
 
+## b00043 — 2026-11-25
+
+**Bind BGFT on the module the loader started; probe the libc arena first.**
+
+### Payload
+
+- b00042 reached `sceBgftServiceIntInit` and died inside libSceLibcInternal
+  (`rip=0x8000bb358`, `rax=0x58585858`) even though
+  `bgft: sysmodule load 0x8000002a rc=0x00000000` had succeeded. Its log also
+  showed `api: loaded /system/common/lib/libSceBgft.sprx`: after the sysmodule
+  manager started BGFT, `load_bgft` still called `open_sprx`, and `dlopen` here
+  is raw `sys_dynlib_load_prx` (flags 0), which maps a PRX without relocating
+  it or resolving its imports. The init pointer came from that second,
+  unrelocated copy, so the call ran through a GOT slot still holding loader
+  fill.
+- `load_bgft` no longer dlopens libSceBgft. When the sysmodule path reports
+  success it enumerates dynlib ids with `sys_dynlib_get_list` (syscall 592) and
+  binds every export on the id that owns `sceBgftServiceIntInit`,
+  `sceBgftServiceDownloadStartTask`,
+  `sceBgftServiceIntDownloadRegisterTaskByStorageEx`, or `sceBgftInitialize`.
+  `sys_dynlib_dlsym` accepts kernel module ids, the same mechanism
+  `load_kernel_helpers` already used. No loaded module means a logged refusal.
+- `g_bgft_heap` is aligned to `0x4000` (PS4 page size) instead of 16, because
+  libc keeps mspace metadata inside the arena.
+- Before IntInit, `probe_bgft_heap` finds `sceLibcMspaceCreate` by the same id
+  scan, creates an arena named `SlopvisorProbe` over the real heap, and
+  destroys it. A NULL arena sets `0x80990011` and refuses the init instead of
+  faulting; a lookup failure (`-1`) proceeds and lets BGFT call it itself.
+- `BGFT` replies with `probe=` (`1` accepted, `0` rejected, `-1` skipped) and
+  logs `dynlib: N modules loaded`, every bgft id hit, and
+  `bgft: calling init <ptr>` immediately before the call.
+- b00043: 2,388,912 bytes, SHA-256
+  `43344e3038b126f706948fd026d68188e00121af952f77349029f55c22d0d285`,
+  entry `0x1000`, one RWE PT_LOAD, no undefined symbols, no relocations.
+
+### Host
+
+- `Console.bgft()` already exposes `started`, `init` and `register`; the reply
+  gained `probe` without changing the tool contract.
+
 ## b00042 — 2026-11-24
 
 **Start libSceBgft through the sysmodule manager; make a BGFT failure survivable.**
