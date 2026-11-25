@@ -61,7 +61,7 @@ class TestMCP(unittest.TestCase):
              "params": {"name": "slopvisor_console_info", "arguments": {}}},
         ])
         self.assertEqual(len(responses), 3)
-        self.assertEqual(responses[0]["result"]["serverInfo"]["name"], "ps4-slopvisor")
+        self.assertEqual(responses[0]["result"]["serverInfo"]["name"], "PS4-Slopvisor")
         names = {tool["name"] for tool in responses[1]["result"]["tools"]}
         self.assertIn("slopvisor_screenshot", names)
         self.assertIn("slopvisor_sequence", names)
