@@ -233,9 +233,33 @@ static int raise_credentials(void) {
     boot_marker("creds-raised");
     return 0;
 }
+
+/* Re-apply the raised credentials to this process. raise_credentials() is a
+ * one-shot: after it has saved the original credentials it returns early, so it
+ * cannot repair a credential change that happened later. The console restores
+ * SceShellCore's authid when it resumes from rest mode; the listener survives
+ * that, but accept() then fails EPERM on the still-open socket. Re-applying the
+ * VDA authid and the full capability mask is what makes the existing listener
+ * usable again. */
+static int reapply_credentials(void) {
+    if (!g_creds_saved) return raise_credentials();
+    uint8_t caps[16];
+    memset(caps, 0xff, sizeof(caps));
+    if (kernel_set_ucred_authid(g_host_pid, SLOPVISOR_AUTHID_VDA) != 0) {
+        boot_marker("creds-reapply-authid-failed");
+        return -1;
+    }
+    if (kernel_set_ucred_caps(g_host_pid, caps) != 0) {
+        boot_marker("creds-reapply-caps-failed");
+        return -1;
+    }
+    boot_marker("creds-reapplied");
+    return 0;
+}
 #else
 static int restore_credentials(void) { return 0; }
 static int raise_credentials(void) { return 0; }
+static int reapply_credentials(void) { return 0; }
 #endif
 
 static void slog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -2968,18 +2992,51 @@ int main(void) {
     slog("listening on 0.0.0.0:%d role=%s", bound_port, session_role());
     slog("accept waiting");
 
-    int cred_retry_done = 0;
+    int perm_failures = 0;
     for (;;) {
+        /* A lost listener is rebuilt below; skip accept() until it exists. */
+        if (server < 0) {
+            (void)reapply_credentials();
+            int new_port = 0;
+            int new_fd = open_listener(&new_port);
+            if (new_fd >= 0 && listen(new_fd, 16) == 0) {
+                server = new_fd;
+                bound_port = new_port;
+                g_listener_fd = new_fd;
+                g_listener_port = new_port;
+                perm_failures = 0;
+                boot_marker("accept-listener-rebuilt");
+                slog("listener rebuilt port=%d fd=%d", new_port, new_fd);
+            } else {
+                if (new_fd >= 0) close(new_fd);
+                slog("listener rebuild failed: %s", strerror(errno));
+                sleep(1);
+                continue;
+            }
+        }
+
         struct sockaddr_in peer;
         socklen_t peer_len = sizeof(peer);
         int fd = accept(server, (struct sockaddr *)&peer, &peer_len);
         if (fd < 0) {
             if (errno == EINTR) continue;
-            if ((errno == EPERM || errno == EACCES) && !cred_retry_done) {
-                cred_retry_done = 1;
-                slog("accept: errno=%d; retrying with raised credentials", errno);
-                if (raise_credentials() == 0) {
-                    boot_marker("accept-creds-raised");
+            if (errno == EPERM || errno == EACCES) {
+                perm_failures++;
+                /* First failure: the credentials were probably reset by a
+                 * rest-mode resume. Re-apply them to the existing listener. */
+                if (perm_failures == 1) {
+                    slog("accept: errno=%d; re-applying credentials", errno);
+                    if (reapply_credentials() == 0) continue;
+                }
+                /* Repeated failure: the listener itself is stale. Drop it and
+                 * let the top of the loop bind a fresh one under the current
+                 * credentials. */
+                if (perm_failures >= 2) {
+                    slog("accept: errno=%d after %d failures; rebuilding listener",
+                         errno, perm_failures);
+                    close(server);
+                    g_listener_fd = -1;
+                    server = -1;
                     continue;
                 }
             }
@@ -2987,7 +3044,7 @@ int main(void) {
             sleep(1);
             continue;
         }
-        cred_retry_done = 0;
+        perm_failures = 0;
         (void)setsockopt(fd, SOL_SOCKET, 0x1022 /* SO_NOSIGPIPE */, &one, sizeof(one));
         (void)client_thread((void *)(intptr_t)fd);
         if (!g_quit) continue;

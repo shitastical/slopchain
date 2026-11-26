@@ -5,3 +5,4 @@ b00042	2026-11-25T04:27:50Z	1ec5116d9667e5199a25407bc3cb49054fd2ab817ebf7fda41a2
 b00043	2026-11-25T05:44:54Z	43344e3038b126f706948fd026d68188e00121af952f77349029f55c22d0d285	BGFT: bind symbols on the sysmodule-started module via sys_dynlib_get_list (no unrelocated dlopen copy), page-align the arena, probe sceLibcMspaceCreate before IntInit
 b00044	2026-11-25T21:43:07Z	5a7281e4e5f5ccdc7e0200449b890f3e709995332d760386862c48800f4059e7	BGFT arena matrix (static 1MiB/256KiB/flags=1 plus anonymous mapping); IntInit receives the accepted base/size; BGFT reply reports arena. build.sh uses a persistent SDK cache.
 b00045	2026-11-25T22:07:26Z	a7b7bbd64dee5e07258e0a1edecf2e4398d1792b66a5d051257eee15f505748d	
+b00046	2026-11-26T19:14:48Z	23dc9a4ac71db63fe8f397a5e3709e43c824fbe6017e867f1010e3d5732139f6	

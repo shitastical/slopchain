@@ -9,6 +9,22 @@ dates.
 > keep their historical version labels because those were the names shipped at
 > the time; they are not used for current builds.
 
+## b00046 — 2026-11-26
+
+**Recover the listener after a rest-mode resume; `accept()` no longer stays `EPERM`.**
+
+### Payload
+
+- `raise_credentials()` is one-shot: once the original credentials are saved it
+  returns early, so the `EPERM` retry in the accept loop was a no-op. The
+  service ran for 14.3 hours, the console resumed from rest mode, and from then
+  on every `accept()` returned `EPERM` until the payload was restarted.
+- Added `reapply_credentials()`, which re-applies the VDA authid and the full
+  capability mask to the host process.
+- The accept loop re-applies credentials on the first `EPERM`/`EACCES`; on
+  repeated failure it closes the stale listener and binds a fresh one under the
+  current credentials, and it retries instead of serving nothing.
+
 ## b00045 — 2026-11-25
 
 **Make screenshots work on hardware; stop reporting a completed install as failed.**

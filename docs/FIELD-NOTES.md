@@ -291,6 +291,9 @@ MCP process).
 ## 14. Environment and unknowns
 
 - Firmware target: 13.52. GoldHEN 2.4b18.10+ is required for ELF AutoRun.
+- A rest-mode resume restores SceShellCore's authid. An already-bound listener
+  then fails `accept()` with `EPERM` forever; re-applying the VDA authid fixes
+  it (b00046), and the payload rebuilds a stale listener if that is not enough.
 - `EPERM` behavior and descriptor inheritance are specific to the observed
   GoldHEN/host combination. They have not been tested across GoldHEN versions,
   other loaders, or other firmware.
