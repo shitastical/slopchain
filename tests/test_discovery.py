@@ -105,6 +105,27 @@ class TestDiscovery(unittest.TestCase):
         self.assertEqual(config.host, "192.168.0.2")
         self.assertTrue(config.auto_host)
 
+    def test_fixed_host_falls_back_to_discovery_when_moved(self):
+        found = FoundConsole("192.168.0.2", ping=True, ftp=True, klog=True)
+        with mock.patch.object(console_module, "discover_console", return_value=found):
+            config = Config.from_env({"PS4_HOST": "192.168.0.4"})
+            self.assertEqual(config.host, "192.168.0.4")
+            self.assertFalse(config.auto_host)
+            self.assertFalse(config.strict_host)
+            console = Console(config)
+            self.assertTrue(console.rediscover())
+            self.assertEqual(console.config.host, "192.168.0.2")
+
+    def test_strict_host_never_rediscovers(self):
+        found = FoundConsole("192.168.0.2", ping=True, ftp=True, klog=True)
+        with mock.patch.object(console_module, "discover_console", return_value=found):
+            config = Config.from_env({"PS4_HOST": "192.168.0.4",
+                                      "PS4_HOST_STRICT": "1"})
+            self.assertTrue(config.strict_host)
+            console = Console(config)
+            self.assertFalse(console.rediscover())
+            self.assertEqual(console.config.host, "192.168.0.4")
+
     def test_probe_finds_a_wedged_console_by_goldhen_banner(self):
         banner = _BannerFixture(b"220 GoldHEN FTP server v2.2\r\n")
         silent = _Fixture()

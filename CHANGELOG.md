@@ -9,6 +9,13 @@ dates.
 > keep their historical version labels because those were the names shipped at
 > the time; they are not used for current builds.
 
+## host client — 2026-11-28
+
+**A fixed `PS4_HOST` no longer pins the client to a stale address.** The address is a hint: when a request cannot
+connect, the client rediscovers the console on the local /24 and switches to it. Auto-discovery stays the default
+(`PS4_HOST` unset or `auto`); `PS4_HOST_STRICT=1` restores the old fail-fast behaviour. This matters for the MCP
+server, which used to keep answering `Unreachable: <old address>` after DHCP moved the console.
+
 ## b00046 — 2026-11-26
 
 **Recover the listener after a rest-mode resume; `accept()` no longer stays `EPERM`.**

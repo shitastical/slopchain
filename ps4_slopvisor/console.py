@@ -163,6 +163,9 @@ class Config:
     klog_port: int = 3232
     klog_timeout: float = 2.0
     auto_host: bool = False
+    # A fixed PS4_HOST is a hint, not a lock: if the console cannot be reached
+    # (DHCP moved it), discovery still runs. PS4_HOST_STRICT=1 disables that.
+    strict_host: bool = False
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Config":
@@ -182,6 +185,7 @@ class Config:
         return cls(
             host=host,
             auto_host=auto,
+            strict_host=env.get("PS4_HOST_STRICT", "").strip().lower() in ("1", "true", "yes"),
             port=int(env.get("SLOPVISOR_PORT") or env.get("PS4_PORT") or 9103),
             ftp_port=int(env.get("PS4_FTP_PORT") or 2121),
             ftp_user=env.get("PS4_FTP_USER") or "anonymous",
@@ -273,7 +277,7 @@ class Console:
 
     def rediscover(self) -> bool:
         """Locate the console again and rebuild clients when its address moved."""
-        if not self.config.auto_host:
+        if self.config.strict_host:
             return False
         found = discover_console(use_cache=False)
         self._last_discovery = time.monotonic()
