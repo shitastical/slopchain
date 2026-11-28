@@ -1,9 +1,13 @@
 """Find the PS4 on the local IPv4 /24 without requiring a fixed address.
 
-The console is identified by its service port plus at least one GoldHEN port.
-PING is tried first so a healthy service never sees a bare connection, but a
-bound-but-unresponsive 0.2 service is still considered a candidate so it can be
-repaired.
+A console is identified by evidence, not by one port: a slopvisor ``PING``
+reply, GoldHEN's FTP banner, or a bound service port alongside another GoldHEN
+port. The GoldHEN banner matters most when the payload is wedged: the console is
+then still discoverable and cold-bootable through 9090.
+
+PING is tried before a bare connect so a healthy service never logs a
+``BAD_REQUEST``; a bound-but-unresponsive service is still a candidate so it can
+be repaired.
 """
 
 from __future__ import annotations
@@ -33,10 +37,13 @@ class FoundConsole:
     ping: bool
     ftp: bool
     klog: bool
+    goldhen: bool = False
 
     @property
     def fingerprint(self) -> int:
-        return int(self.ping) * 4 + int(self.ftp) + int(self.klog)
+        """Weight the signals that can only come from a PS4."""
+        return (int(self.ping) * 16 + int(self.goldhen) * 8 +
+                int(self.ftp) * 2 + int(self.klog))
 
 
 def local_ipv4() -> str | None:
@@ -88,19 +95,39 @@ def _ping(host: str, port: int, timeout: float) -> bool:
     return reply.startswith(b"OK") and b"slopvisor-" in reply
 
 
+def _goldhen_banner(host: str, port: int, timeout: float) -> bool:
+    """True when the listener greets like GoldHEN's FTP server.
+
+    ``220 GoldHEN FTP server v2.2`` is handled directly; the PS4 check keeps
+    older banners working without accepting an arbitrary FTP server on 2121.
+    """
+    try:
+        with socket.create_connection((host, port), timeout) as sock:
+            sock.settimeout(timeout)
+            banner = sock.recv(160).lower()
+    except OSError:
+        return False
+    return banner.startswith(b"220") and (b"goldhen" in banner or b"ps4" in banner)
+
+
 def probe_host(host: str, ports: tuple[int, ...] = DEFAULT_PORTS,
                timeout: float = 0.35) -> FoundConsole | None:
     """Return a console fingerprint, or None when the host does not match."""
     service, ftp_port, klog_port = (tuple(ports) + (0, 0, 0))[:3]
     # PING first: a bare connect makes a healthy payload log ERR BAD_REQUEST.
-    ping = _ping(host, service, timeout)
-    if not ping and not _tcp_open(host, service, timeout):
-        return None
-    ftp = bool(ftp_port) and _tcp_open(host, ftp_port, timeout)
+    ping = bool(service) and _ping(host, service, timeout)
+    service_open = ping or (bool(service) and _tcp_open(host, service, timeout))
+    goldhen = bool(ftp_port) and _goldhen_banner(host, ftp_port, timeout)
+    ftp = goldhen or (bool(ftp_port) and _tcp_open(host, ftp_port, timeout))
     klog = bool(klog_port) and _tcp_open(host, klog_port, timeout)
-    if not (ftp or klog):
+    if not (ping or goldhen or service_open):
         return None
-    return FoundConsole(host=host, ping=ping, ftp=ftp, klog=klog)
+    # A bare port on 9103 with no other console evidence is not enough: a wedged
+    # payload still leaves GoldHEN's FTP or klog behind. A GoldHEN banner alone
+    # is conclusive even when the payload never answers.
+    if not (ping or goldhen or (service_open and (ftp or klog))):
+        return None
+    return FoundConsole(host=host, ping=ping, ftp=ftp, klog=klog, goldhen=goldhen)
 
 
 def discover_console(timeout: float = 0.35, use_cache: bool = True,

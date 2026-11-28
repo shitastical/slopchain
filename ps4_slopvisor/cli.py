@@ -101,7 +101,8 @@ def cmd_discover(args) -> int:
         _print({"found": False}, args.pretty)
         return 1
     _print({"found": True, "host": found.host, "ping": found.ping,
-            "ftp": found.ftp, "klog": found.klog}, args.pretty)
+            "ftp": found.ftp, "goldhen": found.goldhen, "klog": found.klog},
+           args.pretty)
     return 0
 
 

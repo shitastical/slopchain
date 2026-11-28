@@ -86,6 +86,9 @@ class TestMCP(unittest.TestCase):
     def test_missing_host_is_actionable(self):
         env = dict(os.environ)
         env.pop("PS4_HOST", None)
+        # Force discovery onto TEST-NET-1 so the test never depends on, or
+        # talks to, a real console on this subnet.
+        env["PS4_SUBNET"] = "192.0.2.0/30"
         env["PYTHONPATH"] = str(ROOT)
         request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                               "params": {"name": "slopvisor_console_info", "arguments": {}}}) + "\n"

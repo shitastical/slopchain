@@ -7,7 +7,8 @@ import unittest
 from unittest import mock
 
 from ps4_slopvisor import console as console_module
-from ps4_slopvisor.console import Config
+from ps4_slopvisor.client import Unreachable
+from ps4_slopvisor.console import Config, Console
 from ps4_slopvisor.discovery import (FoundConsole, candidate_hosts, probe_host)
 
 
@@ -96,10 +97,95 @@ class TestDiscovery(unittest.TestCase):
         self.assertEqual(config.host, "192.168.0.4")
         self.assertTrue(config.auto_host)
 
+    def test_unset_host_defaults_to_discovery(self):
+        found = FoundConsole("192.168.0.2", ping=True, ftp=True, klog=False,
+                             goldhen=True)
+        with mock.patch.object(console_module, "discover_console", return_value=found):
+            config = Config.from_env({})
+        self.assertEqual(config.host, "192.168.0.2")
+        self.assertTrue(config.auto_host)
+
+    def test_probe_finds_a_wedged_console_by_goldhen_banner(self):
+        banner = _BannerFixture(b"220 GoldHEN FTP server v2.2\r\n")
+        silent = _Fixture()
+        try:
+            service = silent.add()
+            ftp = banner.port
+            found = probe_host("127.0.0.1", ports=(service, ftp, 0), timeout=0.4)
+            self.assertIsNotNone(found)
+            assert found is not None
+            self.assertTrue(found.goldhen)
+            self.assertFalse(found.ping)
+            self.assertGreaterEqual(found.fingerprint, 8)
+        finally:
+            silent.close()
+            banner.close()
+
+    def test_bare_service_port_is_not_enough(self):
+        fixture = _Fixture()
+        try:
+            service = fixture.add()
+            self.assertIsNone(
+                probe_host("127.0.0.1", ports=(service, 0, 0), timeout=0.2))
+        finally:
+            fixture.close()
+
+    def test_transport_failure_rediscovers_once(self):
+        class _Flaky:
+            calls = 0
+
+            def ping(self):
+                self.calls += 1
+                if self.calls == 1:
+                    raise Unreachable("console moved")
+                return {"build": "b00046"}
+
+        console = Console(Config(host="127.0.0.1", auto_host=True))
+        flaky = _Flaky()
+        console._service = flaky
+        with mock.patch.object(console, "rediscover", return_value=True):
+            self.assertEqual(console.client.ping(), {"build": "b00046"})
+        self.assertEqual(flaky.calls, 2)
+
     def test_auto_host_failure_is_actionable(self):
         with mock.patch.object(console_module, "discover_console", return_value=None):
             with self.assertRaisesRegex(Exception, "PS4_HOST=auto"):
                 Config.from_env({"PS4_HOST": "auto"})
+
+
+class _BannerFixture:
+    """A listener that sends a greeting immediately, like GoldHEN FTP."""
+
+    def __init__(self, banner: bytes):
+        self.stop = threading.Event()
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(8)
+        self.sock.settimeout(0.1)
+        self.port = self.sock.getsockname()[1]
+        self.thread = threading.Thread(target=self._serve, args=(banner,), daemon=True)
+        self.thread.start()
+
+    def _serve(self, banner: bytes) -> None:
+        while not self.stop.is_set():
+            try:
+                conn, _ = self.sock.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            try:
+                conn.sendall(banner)
+            except OSError:
+                pass
+            finally:
+                conn.close()
+
+    def close(self) -> None:
+        self.stop.set()
+        self.sock.close()
+        self.thread.join(timeout=1)
 
 
 if __name__ == "__main__":

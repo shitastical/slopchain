@@ -168,17 +168,16 @@ class Config:
     def from_env(cls, env: dict[str, str] | None = None) -> "Config":
         env = os.environ if env is None else env
         host = env.get("PS4_HOST", "").strip()
-        if not host:
-            raise SlopvisorError(
-                "PS4_HOST is not set. Set it to 'auto' to discover the console on the "
-                'local subnet, or to a fixed address such as "192.168.0.4".')
-        auto = host.lower() in ("auto", "discover")
+        # Discovery is the default: DHCP moves the console, and GoldHEN's banner
+        # is a reliable PS4 signal even when the payload itself is wedged.
+        auto = not host or host.lower() in ("auto", "discover")
         if auto:
-            found = discover_console()
+            found = discover_console(subnet=(env.get("PS4_SUBNET") or None))
             if found is None:
                 raise SlopvisorError(
-                    "PS4_HOST=auto found no console on the local /24. Check that the "
-                    "console is on the same network, or set PS4_HOST to its address.")
+                    "PS4_HOST=auto found no console on the local /24. Start GoldHEN "
+                    "(its FTP banner identifies the console even when the payload "
+                    "is wedged), or set PS4_HOST to a fixed address.")
             host = found.host
         return cls(
             host=host,
@@ -223,18 +222,46 @@ def _number(text: str):
     return text
 
 
+class _ReconnectingService:
+    """Re-discover the console once when a connection cannot be established.
+
+    ``Unreachable`` means the connect (or the send of a fresh request) failed,
+    so replaying the request cannot duplicate an action the payload already
+    performed. Injected test clients bypass this proxy.
+    """
+
+    def __init__(self, console: "Console") -> None:
+        self._console = console
+
+    def __getattr__(self, name: str):
+        attribute = getattr(self._console._service, name)
+        if not callable(attribute):
+            return attribute
+
+        def call(*args, **kwargs):
+            try:
+                return attribute(*args, **kwargs)
+            except Unreachable:
+                if not self._console.rediscover():
+                    raise
+                return getattr(self._console._service, name)(*args, **kwargs)
+        return call
+
+
 @dataclass
 class Console:
     config: Config
     client: ServiceClient | None = None
     ftp_factory: Callable[..., ConsoleFTP] = ConsoleFTP
     _ftp: ConsoleFTP | None = field(default=None, init=False, repr=False)
+    _service: ServiceClient | None = field(default=None, init=False, repr=False)
     _last_discovery: float = field(default=0.0, init=False, repr=False)
 
     def __post_init__(self) -> None:
         if self.client is None:
-            self.client = ServiceClient(self.config.host, self.config.port,
-                                        self.config.timeout)
+            self._service = ServiceClient(self.config.host, self.config.port,
+                                          self.config.timeout)
+            self.client = _ReconnectingService(self)
         if self._ftp is None:
             self._ftp = self.ftp_factory(self.config.host, self.config.ftp_port,
                                          self.config.ftp_user, self.config.ftp_password)
@@ -244,23 +271,30 @@ class Console:
     def from_env(cls, env: dict[str, str] | None = None) -> "Console":
         return cls(Config.from_env(env))
 
-    def refresh_host(self, interval: float = 60.0) -> bool:
-        """Re-scan when PS4_HOST=auto, and rebuild clients if the address moved."""
+    def rediscover(self) -> bool:
+        """Locate the console again and rebuild clients when its address moved."""
         if not self.config.auto_host:
             return False
-        now = time.monotonic()
-        if now - self._last_discovery < interval:
-            return False
-        self._last_discovery = now
         found = discover_console(use_cache=False)
+        self._last_discovery = time.monotonic()
         if found is None or found.host == self.config.host:
             return False
         self.config.host = found.host
-        self.client = ServiceClient(self.config.host, self.config.port,
-                                    self.config.timeout)
+        self._service = ServiceClient(self.config.host, self.config.port,
+                                      self.config.timeout)
+        if not isinstance(self.client, _ReconnectingService):
+            self.client = self._service
         self._ftp = self.ftp_factory(self.config.host, self.config.ftp_port,
                                      self.config.ftp_user, self.config.ftp_password)
         return True
+
+    def refresh_host(self, interval: float = 60.0) -> bool:
+        """Periodically re-scan when PS4_HOST=auto, in case the console moved."""
+        if not self.config.auto_host:
+            return False
+        if time.monotonic() - self._last_discovery < interval:
+            return False
+        return self.rediscover()
 
     # -- basics -------------------------------------------------------------------------
     def info(self) -> dict:

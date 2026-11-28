@@ -25,6 +25,17 @@ dates.
   repeated failure it closes the stale listener and binds a fresh one under the
   current credentials, and it retries instead of serving nothing.
 
+### Host tools
+
+- `PS4_HOST` now defaults to `auto`; nothing has to be configured after a DHCP
+  move. Discovery also accepts GoldHEN's FTP banner as conclusive PS4 evidence,
+  so a console whose payload is wedged (9103 accepts, never replies) is still
+  found and can be cold-booted through 9090 instead of being invisible.
+- A transport failure triggers one re-discovery and a single replay, so a moved
+  address is picked up by the next command rather than after the 60 s refresh.
+- `PS4_SUBNET` overrides the scanned CIDR for networks without a usable default
+  route (and keeps tests off the real LAN).
+
 ## b00045 — 2026-11-25
 
 **Make screenshots work on hardware; stop reporting a completed install as failed.**

@@ -113,11 +113,14 @@ and exits non-zero: the console is still running an in-memory copy of an older
 ELF. Use `ps4-slopvisor reload` when the live payload advertises `reload`;
 otherwise start the new payload once from GoldHEN's payload menu or reboot.
 
-`PS4_HOST=auto` scans the local IPv4 `/24` for the service on 9103 plus
-GoldHEN's FTP (2121) or klog (3232) port, then verifies with `PING` when the
-service answers. It re-scans every 60 seconds while the MCP server is running,
-so a DHCP address change does not require editing the config. You can run the
-scan directly with `ps4-slopvisor discover`.
+`PS4_HOST` is optional and defaults to `auto`: the scan looks for a slopvisor
+`PING` reply, GoldHEN's FTP banner (`220 GoldHEN FTP server ...`), or a bound
+9103 port alongside GoldHEN's FTP (2121) or klog (3232). The banner is
+conclusive even when the payload is wedged and 9103 accepts but never answers,
+so the console stays discoverable for a cold boot through 9090. It re-scans
+every 60 seconds, and also immediately when a connection fails because the
+address changed, so DHCP moves need no config edit. Run the scan directly with
+`ps4-slopvisor discover`.
 
 ## MCP setup
 
@@ -183,14 +186,15 @@ MCP server itself.
 ### Any other MCP client
 
 Spawn `python3 /ABSOLUTE/PATH/ps4-slopvisor/ps4_slopvisor/mcp.py` with
-`PS4_HOST` set in its environment. The process speaks newline-delimited
+the environment (nothing is required; discovery is the default). The process speaks newline-delimited
 JSON-RPC 2.0 over stdin/stdout and logs nothing to stdout.
 
 Optional environment:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PS4_HOST` | required | Console address, or `auto` to scan the local `/24` |
+| `PS4_HOST` | `auto` | Console address, or `auto` to scan the local `/24` |
+| `PS4_SUBNET` | route `/24` | CIDR to scan instead of the local subnet |
 | `SLOPVISOR_PORT` | `9103` | Service port |
 | `PS4_FTP_PORT` | `2121` | GoldHEN FTP port |
 | `PS4_FTP_USER` / `PS4_FTP_PASSWORD` | `anonymous` / empty | FTP credentials |

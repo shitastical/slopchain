@@ -9,15 +9,15 @@ failure analysis are in [ARCHITECTURE.md](ARCHITECTURE.md) and
 
 | Item | Value |
 |---|---|
-| Console | DHCP; last observed `192.168.0.4` |
+| Console | DHCP; last observed `192.168.0.2` (discovery default) |
 | Host | `192.168.0.7` |
 | Service | TCP 9103 |
 | GoldHEN FTP | TCP 2121, anonymous |
 | GoldHEN klog | TCP 3232 |
 | GoldHEN loader | TCP 9090, raw ELF, no probe |
-| Release build | `slopvisor-b00042` |
-| Release ELF | `payload/slopvisor-b00042.elf`, 2,328,912 bytes |
-| Release SHA-256 | `1ec5116d9667e5199a25407bc3cb49054fd2ab817ebf7fda41a2e812e8d45786` |
+| Release build | `slopvisor-b00046` |
+| Release ELF | `payload/slopvisor-b00046.elf`, 2,389,072 bytes |
+| Release SHA-256 | `23dc9a4ac71db63fe8f397a5e3709e43c824fbe6017e867f1010e3d5732139f6` |
 | AutoRun entry | `/user/data/payloads/slopvisor.elf = 1` |
 | Payload copies | `/data/payloads/slopvisor.elf`, `/user/data/payloads/slopvisor.elf` |
 
