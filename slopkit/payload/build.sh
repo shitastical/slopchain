@@ -43,6 +43,12 @@ case "$PROFILE" in
         DEBUG_FLAGS="-g"
         SECTION_FLAGS=""
         LINK_FLAGS=""
+        # The compile line still passes these; full means no gate and no
+        # sealed dispatch. Defining them keeps `set -u` builds working after
+        # the shared/cloud sources were removed.
+        CLOUD=0
+        SEALED=0
+        GRANT_PUBKEY=""
         ;;
     *) echo "slopchain only builds the full profile, got: $PROFILE" >&2; exit 1 ;;
 esac
