@@ -112,6 +112,40 @@ class HostServerTest(unittest.TestCase):
         self.assertIn(b"jb.html?afterglow=run&mode=goldhen", body)
         self.assertNotIn(b"autostart", body)
 
+    def test_restored_entry_page_is_rerouted_by_firmware(self):
+        # A browser restore can open a saved entry page directly.  A page for
+        # a different firmware route must go back through "/" instead of
+        # running that route's chain on this console.
+        cases = [
+            ("/legacy/", "PlayStation 4 13.52"),
+            ("/legacy/exploit.html", "PlayStation 4 14.02"),
+            ("/relapse/", "PlayStation 4 12.00"),
+            ("/afterglow/", "PlayStation 4 9.00"),
+            ("/afterglow/jb.html", "PlayStation 4 6.72"),
+            ("/relapse/", "PlayStation 4 6.00"),
+        ]
+        for path, ua in cases:
+            response, _ = self.request(path, ua=ua)
+            self.assertEqual(response.status, 302, path + " " + ua)
+            self.assertEqual(response.getheader("Location"), "/", path)
+
+    def test_matching_entry_page_still_serves(self):
+        cases = [
+            ("/legacy/", "PlayStation 4 9.00", b"ROUTING"),
+            ("/relapse/", "PlayStation 4 13.52", b"<html"),
+            ("/afterglow/jb.html", "PlayStation 4 14.02", b"afterglow"),
+        ]
+        for path, ua, marker in cases:
+            response, body = self.request(path, ua=ua)
+            self.assertEqual(response.status, 200, path + " " + ua)
+            self.assertIn(marker, body.lower() if marker == b"<html" else body,
+                          path + " " + ua)
+
+    def test_desktop_can_view_entry_pages(self):
+        for path in ("/legacy/", "/relapse/", "/afterglow/"):
+            response, _ = self.request(path)
+            self.assertEqual(response.status, 200, path)
+
     def test_jailbroken_serves_done_not_another_run(self):
         autojb.set_state(jailbroken=True)
         response, body = self.request("/", ua="PlayStation 4 14.02")

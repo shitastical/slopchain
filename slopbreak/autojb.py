@@ -753,6 +753,23 @@ class HostServer:
                     self._done()
                     return
 
+                # A restored tab can land directly on another firmware's
+                # entry page.  Do not run that chain just because it is the
+                # page in history: send it back through "/", where the
+                # console's current UA picks the route again.
+                route_entries = {
+                    "relapse": {"/relapse/", "/relapse/index.html"},
+                    "legacy": {"/legacy/", "/legacy/index.html",
+                               "/legacy/exploit.html"},
+                    "afterglow": {"/afterglow/", "/afterglow/index.html",
+                                  "/afterglow/jb.html"},
+                }
+                if parsed:
+                    for route, page_paths in route_entries.items():
+                        if path in page_paths and fw_route != route:
+                            self._redirect("/")
+                            return
+
                 if path == "/afterglow":
                     self._redirect("/afterglow/")
                     return
