@@ -117,11 +117,11 @@ class Config:
     # automation
     select_user: bool = True
     select_user_key: str = "enter"
-    select_user_wait_seconds: float = 1.0
-    boot_settle_seconds: float = 1.0
-    key_delay_seconds: float = 0.2
+    select_user_wait_seconds: float = 0.5
+    boot_settle_seconds: float = 0.75
+    key_delay_seconds: float = 0.15
     nav_delay_seconds: float = 0.05
-    nav_left: int = 10
+    nav_left: int = 0
     nav_right: int = 2
     # Recovery path if the foreground app after X is not the browser.  The
     # normal path already clamps left; this is a second, explicit retry.
@@ -688,10 +688,10 @@ class HostServer:
             def _done(self, head: bool = False) -> None:
                 body = (
                     "<!doctype html><meta charset=utf-8>"
-                    "<title>ps4-autojb</title>"
+                    "<title>slopbreak</title>"
                     "<body style='margin:0;height:100vh;display:grid;"
                     "place-items:center;background:#000;color:#6f6;"
-                    "font:700 clamp(32px,8vw,96px)/1.1 system-ui,sans-serif;"
+                    "font:700 clamp(28px,7vw,84px)/1.1 system-ui,sans-serif;"
                     "letter-spacing:.04em;text-align:center;padding:5vw;"
                     "box-sizing:border-box'>JAILBROKEN</body>"
                 ).encode()
@@ -841,10 +841,10 @@ class HostServer:
             def _info_page(self):
                 body = (
                     "<!doctype html><meta charset=utf-8>"
-                    "<title>ps4-autojb</title>"
+                    "<title>slopbreak</title>"
                     "<body style='font:16px/1.5 sans-serif;margin:3em;"
                     "max-width:46em'>"
-                    "<h1>ps4-autojb</h1>"
+                    "<h1>slopbreak</h1>"
                     "<p>Open this address in the PS4 browser.  The server "
                     "picks the chain from the browser's firmware UA.</p>"
                     "<ul>"
@@ -990,17 +990,20 @@ class Orchestrator:
         # GAMES).  Circle exits a folder; at the top level it is a no-op.  Do
         # this before PS so the quick-menu close cannot strand us in a folder.
         self.console.key("back")
-        time.sleep(0.4)
+        time.sleep(0.25)
 
         self.console.key("ps")
-        time.sleep(0.6)
+        time.sleep(0.4)
         # If PS opened the home menu, Circle closes it. At the home screen
         # itself Circle is a no-op.
         self.console.key("back")
-        time.sleep(0.3)
+        time.sleep(0.2)
 
-        LOG.info("home screen: left x%d, right x%d, X",
-                 cfg.nav_left, cfg.nav_right)
+        if cfg.nav_left:
+            LOG.info("home screen: left x%d, right x%d, X",
+                     cfg.nav_left, cfg.nav_right)
+        else:
+            LOG.info("home screen: right x%d, X", cfg.nav_right)
         self._walk(cfg.nav_left, cfg.nav_right)
         if self._x_and_wait():
             return
@@ -1833,10 +1836,10 @@ def main(argv=None) -> int:
         except Exception as err:
             LOG.error("cannot derive the browser slot: %s", err)
             return 2
-        nav_left = max(10, total + 5)
+        nav_left = 0
         nav_right = slot
         write_nav_config(config_path, nav_left, nav_right)
-        LOG.info("browser tile is visible slot %d of %d; wrote the left-clamp "
+        LOG.info("browser tile is visible slot %d of %d; wrote the right-only "
                  "path (nav_left=%d, nav_right=%d) to %s", slot, total, nav_left,
                  nav_right, config_path)
         for i, (prio, tid, name) in enumerate(before):
@@ -1853,7 +1856,7 @@ def main(argv=None) -> int:
         cfg.select_user_wait_seconds = 0.05
         cfg.boot_settle_seconds = 0.05
         cfg.key_delay_seconds = 0.01
-        cfg.nav_left = 3
+        cfg.nav_left = 0
         cfg.nav_right = 2
         cfg.jail_timeout_seconds = 0.2
         cfg.retry_delay_seconds = 0.05

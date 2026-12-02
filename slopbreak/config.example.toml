@@ -32,20 +32,20 @@ exploit_url = ""
 select_user = true
 select_user_key = "enter"
 # Time for the login / home screen to settle before the D-pad walk.
-select_user_wait_seconds = 1
+select_user_wait_seconds = 0.5
 # Extra wait after the console first answers DDP (cold boot is slow).
-boot_settle_seconds = 1
+boot_settle_seconds = 0.75
 # Pause between D-pad presses. Too fast and the shell drops a press.
-key_delay_seconds = 0.2
+key_delay_seconds = 0.15
 # Smaller gap for the clamp sweep; the shell handles taps fine this close.
 nav_delay_seconds = 0.05
 # Exit any restored folder, then clamp to the leftmost tile and step right
 # to NPXS20102 (titled "Enable GoldHEN").  Folders and restored focus make
-# the distance to the browser unknowable, so the clamp is required.  The
-# fallback below retries if DDP reports a different foreground app after X;
-# a cached host page can open without an HTTP request, so a missing request
-# alone is not a failure.
-nav_left = 10
+# a restored folder is exited with Circle. The normal path is right-only;
+# the fallback below clamps and retries if DDP reports a different foreground
+# app after X. A cached host page can open without an HTTP request, so a
+# missing request alone is not a failure.
+nav_left = 0
 nav_right = 2
 nav_fallback = true
 nav_fallback_left = 10

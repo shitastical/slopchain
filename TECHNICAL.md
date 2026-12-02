@@ -90,10 +90,12 @@ firmware's offsets first; they are not portable.
    - select the user at the login screen (`select_user_key`, default Enter);
    - press Circle to leave any restored folder, then press PS and close the
      quick menu with Circle;
-   - clamp left, step Right twice to `NPXS20102`, and press X;
-   - if DDP reports a different foreground app, repeat the left clamp and two
-     rights as a recovery pass.  The clamp is required: a folder or a restored
-     focus can leave the browser at an unknown distance in the strip.
+   - step Right twice to `NPXS20102` and press X; the normal path is
+     right-only;
+   - if DDP reports a different foreground app, the fallback clamps left and
+     repeats the two rights as a recovery pass.  The clamp is only for the
+     fallback: a folder or a restored focus can leave the browser at an
+     unknown distance in the strip.
 5. Wait briefly for the browser to request the host page (`page_requested_at`).
    A restored page can come from AppCache without any HTTP request, so a
    missing request alone is not treated as a failed navigation; the jail probe
@@ -126,6 +128,22 @@ The HTTP handler is not a plain static server. For any `.appcache` request it:
 Static assets also strip `If-Modified-Since`, `If-None-Match`, `If-Range` and
 `Range`, because the PS4 AppCache requires real `200` responses for every
 cached entry.
+
+### System notification
+
+After a successful chain, `relapse/jb.js` writes a real PS4 notification to
+`/dev/notification0`, the same interface the old WebKitty chain used:
+
+- `open("/dev/notification0", O_WRONLY, 0)` through the libkernel syscall
+  table (`open` is syscall 5; it is optional and never fails the jailbreak);
+- a zeroed 3,117-byte notification request, with `target_id = -1`, the system
+  icon, and `slopbreak loaded` at the message offset;
+- one `write`, then `close`.
+
+The result is a top-left system notification, not a browser banner. GoldHEN
+sends its own notification first; its message is baked into the private
+payload, so the project adds ours rather than editing theirs. The page title
+and the terminal page are `slopbreak`, not `ps4-autojb`.
 
 ### Browser start page and the raw13g restore
 
@@ -250,7 +268,7 @@ boot has it available before the exploit runs.
 - 9 pairing/tile tests: non-13.52 PIN prompt behavior, `--no-auto`, invalid
   PIN rejection before login, rename-in-place, move-to-slot-3, icon
   upload/database verification, browser start-page rewriting, and the
-  folder-exit/clamp navigation split.
+  folder-exit/right-only navigation split and fallback clamp.
 
 Command:
 
@@ -305,13 +323,23 @@ detection to FTP:
 01:52:54 FTP open
 ```
 
-The walk now exits any restored folder, clamps left, and steps right twice
-(`nav_left=10`, `nav_right=2`), with `boot_settle_seconds=1`,
-`select_user_wait_seconds=1`, `key_delay_seconds=0.2`, `settle_seconds=4`, and
-`poll_seconds=1`. It opened the local page from a home screen sitting inside
-the HOMEBREW GAMES folder, but **that path has not been cold-boot verified
-end-to-end.** The last complete cold-boot measurement is 38 s; the 30 s target
-is not proven. Do not present it as measured until a fresh boot is recorded.
+A later full cold boot on 2026-12-02, including a restored folder, measured
+**35 s** from detection to FTP:
+
+```text
+02:34:50 console 200
+02:35:04 host page requested after 3.21s
+02:35:25 jailbreak is up (port 2121 open) in 35s
+```
+
+The walk now exits any restored folder and steps right twice
+(`nav_left=0`, `nav_right=2`) as the normal path. The fallback still clamps
+left (`nav_fallback_left=10`, `nav_fallback_right=2`) if DDP reports a wrong
+foreground app. The timing trims are `boot_settle_seconds=0.75`,
+`select_user_wait_seconds=0.5`, `key_delay_seconds=0.15`, and shorter
+folder/PS gaps. The right-only path and these trims have **not yet been
+cold-boot verified**; the 30 s target is not proven. Do not present it as
+measured until a fresh boot is recorded.
 
 ### Pairing
 
@@ -362,8 +390,11 @@ Systemd unit: `systemd/slopvisor.service` (runs `slopvisor.py watch`).
 - **Afterglow/WebKitty routes** are upstream-supported but not tested on local
   hardware.
 - **Cold-boot target** is not yet proven under 30 s; the last complete run was
-  38 s, and the folder-exit/clamp navigation has not yet been cold-boot
-  verified end-to-end.
+  35 s. The normal right-only navigation is newer than that measurement and
+  still needs a fresh cold-boot proof.
+- **GoldHEN's own notification** cannot be disabled or renamed through a
+  documented config key; it is inside the private payload. `slopbreak` sends
+  its own system notification after it.
 - The PS4 browser can serve the restored page from AppCache without an HTTP
   GET. The GET wait is therefore an optimization, not a correctness
   dependency; `settle_seconds` remains a fallback. A missing GET alone does not

@@ -147,11 +147,10 @@ order.
 
 - The browser is at priority 10, and there are exactly **two** tiles below it
   (6 and 8).
-- The walk presses Circle to leave a restored folder, then clamps to the
-  leftmost tile with `nav_left = 10` and presses Right twice
-  (`nav_right = 2`). X lands on `NPXS20102`.
-- A different foreground app after X triggers the explicit fallback
-  (`nav_fallback_left = 10`, `nav_fallback_right = 2`).
+- The walk presses Circle to leave a restored folder, then presses Right
+  twice (`nav_left = 0`, `nav_right = 2`). X lands on `NPXS20102`.
+- A different foreground app after X triggers the explicit fallback, which
+  clamps left (`nav_fallback_left = 10`) and presses Right twice.
 
 `NPXS20102` is the system Internet Browser. Its `titleName` is `Enable GoldHEN`
 here because it was renamed on the console — the automation does not care about
@@ -164,8 +163,9 @@ If you install a homebrew app, add a folder, or change themes:
 1. Pull `app.db` again (it is rewritten when the home screen changes).
 2. Re-run the query.
 3. `nav_right` = 2 while the browser is third; `nav_fallback_right` = 2.
-4. Leave `nav_left`/`nav_fallback_left` large enough to clamp the strip; 10
-   covers the verified console, not every possible install.
+4. Keep `nav_left = 0` for the normal right-only path; leave
+   `nav_fallback_left` large enough to clamp the strip. 10 covers the verified
+   console, not every possible install.
 
 Or let the component do it: `python slopbreak/autojb.py --derive-index --host <console-ip>`
 reads `app.db` over FTP (the console must be jailbroken), counts the

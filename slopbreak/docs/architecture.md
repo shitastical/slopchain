@@ -62,7 +62,7 @@ power on
    │     ├─ key back               leave a restored folder (no-op at top level)
    │     ├─ key ps                 leave the user screen
    │     ├─ key back               dismiss the activity card / quick menu
-   │     ├─ key left × nav_left    clamp to the leftmost tile
+   │     ├─ key left × nav_left    normal path: 0 (right-only)
    │     ├─ key right × nav_right  step to NPXS20102
    │     ├─ key enter              open the browser
    │     └─ if a different app is foreground:

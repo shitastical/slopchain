@@ -101,6 +101,7 @@ function check(name, ok, detail) {
 const SYS = {
   getpid: 20,
   getuid: 0x18,
+  open: 5,
   close: 6,
   socket: 97,
   socketpair: 0x87,
@@ -423,8 +424,20 @@ let allDone = false,
       need.delete(num);
       scanned++;
     }
-    mark("STUBS", "seeded=" + seeded + " scanned=" + scanned);
-    const miss = Object.keys(SYS).filter((k) => !stubAddr.has(SYS[k]));
+    mark(
+      "STUBS",
+      "seeded=" +
+        seeded +
+        " scanned=" +
+        scanned +
+        " notify_open=" +
+        (stubAddr.has(SYS.open) ? "found" : "missing"),
+    );
+    // open() is only needed for the on-load system notification.  Do not make
+    // the jailbreak fail when this console's stub table lacks it.
+    const miss = Object.keys(SYS).filter(
+      (k) => SYS[k] !== SYS.open && !stubAddr.has(SYS[k]),
+    );
     if (!check("syscall-page-needs-stub", miss.length === 0, miss.join(",")))
       return;
 
@@ -529,6 +542,39 @@ let allDone = false,
       const r = callAddr(errorFn, []);
       const a = new int64(r.lo, r.hi);
       return a.hi === 0 && a.low === 0 ? -1 : p.read4(a) | 0;
+    }
+    // Real PS4 system notification, same /dev/notification0 write the old
+    // WebKitty chain used.  Runs after the jailbreak so the sandbox is gone.
+    function notifySystem(text) {
+      if (!stubAddr.has(SYS.open)) {
+        mark("NOTIFY", "open stub missing; no popup");
+        return;
+      }
+      try {
+        const nb = new ArrayBuffer(0x1000);
+        const pb = new ArrayBuffer(32);
+        keepAlive.push(nb, pb);
+        const ndv = new DataView(nb);
+        const nbytes = new Uint8Array(nb);
+        const msg = new TextEncoder().encode(text);
+        ndv.setInt32(16, -1, true); // target_id: current user
+        nbytes[44] = 0; // use_icon_image_uri: system icon
+        nbytes.set(msg.subarray(0, 1023), 45);
+        new Uint8Array(pb).set(new TextEncoder().encode("/dev/notification0\0"));
+        const fd = sc(SYS.open, bufAddr(pb), 1, 0).i32;
+        if (fd < 0) {
+          mark("NOTIFY", "open failed err=" + errno());
+          return;
+        }
+        const wr = sc(SYS.write, fd, bufAddr(nb), 3117).i32;
+        sc(SYS.close, fd);
+        mark(
+          "NOTIFY",
+          "fd=" + fd + " write=" + wr + " text=" + JSON.stringify(text),
+        );
+      } catch (e) {
+        mark("NOTIFY", "threw " + (e && e.message ? e.message : String(e)));
+      }
     }
     async function relaunchPayload() {
       let blob = null;
@@ -3831,6 +3877,11 @@ let allDone = false,
       if (pinRestore) pinRestore();
     } catch (e4) {
       mark("PIN-RESTORE-THREW", (e4 && e4.message) || String(e4));
+    }
+    try {
+      if (allDone || jailbroken) notifySystem("slopbreak loaded");
+    } catch (eN) {
+      mark("NOTIFY-THREW", (eN && eN.message) || String(eN));
     }
     try {
       if (mainArmed && mainMf && mainOrig && p) {

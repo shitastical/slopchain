@@ -6,10 +6,10 @@ and how it fails.
 
 ## Measured on 13.52
 
-The last complete cold boot measured **38 s** from DDP detection to GoldHEN FTP
-(2026-12-02): detection at `01:52:16`, control port at `01:52:18`, FTP at
-`01:52:54`. That run used the old left clamp. The current folder-exit/clamp
-path has not yet been cold-boot verified end-to-end.
+The last complete cold boot measured **35 s** from DDP detection to GoldHEN FTP
+(2026-12-02), including a restored folder. The current right-only path
+(`nav_left = 0`) has not yet been cold-boot verified end-to-end; the 35 s run
+used the left clamp.
 
 The earlier full runs (58 s, 61 s, 49 s) are preserved in
 [../PROOF.md](../PROOF.md) and [../../TECHNICAL.md](../../TECHNICAL.md).
@@ -18,12 +18,12 @@ The earlier full runs (58 s, 61 s, 49 s) are preserved in
 
 | Setting | Default | Raise it when | Lower it when |
 |---|---|---|---|
-| `boot_settle_seconds` | 1 | the walk starts before the login screen paints and X does nothing | you have measured a faster boot — do not guess |
-| `select_user_wait_seconds` | 1 | PS is pressed before the home screen appears | the home screen is reliably up sooner |
+| `boot_settle_seconds` | 0.75 | the walk starts before the login screen paints and X does nothing | you have measured a faster boot — do not guess |
+| `select_user_wait_seconds` | 0.5 | PS is pressed before the home screen appears | the home screen is reliably up sooner |
 | `settle_seconds` | 4 | the page is still white when X arrives | the page is reliably interactive sooner |
-| `key_delay_seconds` | 0.2 | a right press or X is dropped | the shell keeps up with a shorter gap |
+| `key_delay_seconds` | 0.15 | a right press or X is dropped | the shell keeps up with a shorter gap |
 | `nav_delay_seconds` | 0.05 | taps are dropped during the fallback clamp | — |
-| `nav_left` | 10 | your strip is longer than 10 tiles; clamp from leftmost | never; it is a clamp |
+| `nav_left` | 0 | you want the normal path to clamp first (slower) | keep it at 0 for right-only |
 | `nav_right` | 2 | a tile was added below the browser | a tile below the browser was removed |
 | `nav_fallback` | true | — | you want a miss to fail instead of sweeping |
 | `nav_fallback_left` | 10 | your strip is longer than 10 tiles | never; it is a clamp |
@@ -42,8 +42,8 @@ Run once with `-v` and read the timestamps. Every phase logs its own line:
 INFO  console ...: 200 / None          <- t0
 INFO  picking the user ...             <- t0 + boot_settle
 DEBUG Login Successful
-INFO  home screen: left x10, right x2, X  <- after select_user_wait
-INFO  jailbreak is up ... in 38s
+INFO  home screen: right x2, X       <- after select_user_wait
+INFO  jailbreak is up ... in 35s
 ```
 
 If the gap between two lines is bigger than the config value, the console was
@@ -53,10 +53,10 @@ small for this console.
 ## Navigation and the cached page
 
 The normal path is **Circle (leave folder), PS + Circle (close the quick menu),
-then clamp left and Right twice**. The clamp is required because a restored
-folder or focus can put the browser at an unknown distance. If DDP reports a
-different foreground app after X, `nav_fallback` repeats the clamp and two
-Rights.
+then Right twice**. The left clamp is only the fallback: if DDP reports a
+different foreground app after X, `nav_fallback` clamps left and repeats the
+two Rights. A folder or restored focus can put the browser at an unknown
+distance, which is why the fallback still exists.
 
 A missing HTTP GET is **not** a navigation failure. The PS4 restores the local
 page from AppCache without contacting the host, so the service waits for the GET
@@ -75,7 +75,7 @@ console's own `app.db` with `--derive-index`; do not guess.
 
 ## Expected best case
 
-The browser chain itself is roughly 20 s of the 38 s run. The remaining time is
+The browser chain itself is roughly 20 s of the 35 s run. The remaining time is
 boot settle, user selection, XMB key latency and the host page. The 30 s target
 is not proven; the next measurement has to be a full cold boot with the
-folder-exit/clamp path and the local start page already primed.
+right-only path and the local start page already primed.
