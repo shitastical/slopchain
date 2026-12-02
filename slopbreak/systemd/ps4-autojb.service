@@ -1,0 +1,19 @@
+[Unit]
+Description=PS4 auto-jailbreak orchestrator
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/ps4-autojb
+ExecStart=/opt/ps4-autojb/.venv/bin/python /opt/ps4-autojb/autojb.py --config /opt/ps4-autojb/config.toml
+Restart=always
+RestartSec=5
+# Only the legacy --capture path binds UDP 987; --pair uses FTP. Uncomment
+# only if you intend to capture from this host:
+#AmbientCapabilities=CAP_NET_BIND_SERVICE
+#AmbientCapabilities=CAP_NET_RAW
+#NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

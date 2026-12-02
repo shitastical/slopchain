@@ -1,0 +1,487 @@
+#!/usr/bin/env python3
+"""slopchain - one private package for the PS4 jailbreak and console kit.
+
+    slopchain discover          find the console on the LAN
+    slopchain setup             jail, install slopkit, pair if needed
+    slopchain watch             keep the jail alive and slopkit loaded
+    slopchain once              one jail attempt, then exit
+    slopchain kit               upload/start slopkit and print its build
+    slopchain capture           screenshot the console and OCR the Add Device PIN
+    slopchain pair --auto       pair, using the TV screen when a PIN is needed
+    slopchain status            host, ports, payload and config state
+    slopchain mcp               run the slopkit MCP server over stdio
+
+slopbreak is the old ps4-autojb tree; slopkit is the old ps4-slopvisor tree.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+BREAK_DIR = ROOT / "slopbreak"
+KIT_DIR = ROOT / "slopkit"
+PAYLOAD = KIT_DIR / "payload" / "slopvisor.elf"
+DEFAULT_CONFIG = BREAK_DIR / "config.toml"
+RUNS = ROOT / "runs"
+KIT_PORT = 9103
+
+# Both subprojects are plain source trees. Put them on the path once so the
+# modules can be imported without installing either package.
+for _path in (str(KIT_DIR), str(BREAK_DIR)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+
+def say(message: str = "") -> None:
+    print(message, flush=True)
+
+
+def fail(message: str) -> "NoReturn":
+    raise SystemExit(f"slopchain: {message}")
+
+
+def _port_open(host: str, port: int, timeout: float = 0.7) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout):
+            return True
+    except OSError:
+        return False
+
+
+def _autojb():
+    import autojb  # noqa: PLC0415 - lazy, keeps `discover` fast
+    return autojb
+
+
+def load_config(path: str | Path | None = None):
+    autojb = _autojb()
+    config_path = Path(path or os.environ.get("SLOPCHAIN_CONFIG", DEFAULT_CONFIG)).expanduser().resolve()
+    cfg = autojb.load_config(config_path)
+    autojb.load_credentials(cfg, config_path)
+    return cfg, config_path, autojb
+
+
+def discover() -> str:
+    """Find the PS4 with slopkit's discovery (SSDP/DDP + GoldHEN probes)."""
+    from ps4_slopvisor.discovery import discover_console  # noqa: PLC0415
+
+    found = discover_console()
+    if found is None:
+        fail("no PS4 found on this LAN; set --host or console.host")
+    return found.host
+
+
+def resolve_host(cfg) -> str:
+    if cfg.host:
+        return str(cfg.host)
+    host = discover()
+    cfg.host = host
+    return host
+
+
+def kit_ping(host: str, timeout: float = 3.0) -> dict | None:
+    from ps4_slopvisor.client import ServiceClient  # noqa: PLC0415
+
+    try:
+        return ServiceClient(host, KIT_PORT, timeout).ping()
+    except Exception:
+        return None
+
+
+def upload_payload(host: str) -> list[str]:
+    """Stage the payload where GoldHEN AutoRun looks on the next boot."""
+    from ps4_slopvisor.client import ConsoleFTP  # noqa: PLC0415
+
+    if not PAYLOAD.is_file():
+        fail(f"payload is missing: {PAYLOAD}")
+    ftp = ConsoleFTP(host)
+    written: list[str] = []
+    for directory in ("/data/payloads", "/user/data/payloads"):
+        try:
+            ftp.ensure_dir(directory)
+            remote = f"{directory}/slopvisor.elf"
+            ftp.upload(PAYLOAD, remote)
+            written.append(remote)
+        except Exception as err:  # one of the two paths may not exist
+            say(f"  ! could not stage {directory}: {err}")
+    if not written:
+        raise RuntimeError("could not upload the payload over GoldHEN FTP")
+    return written
+
+
+def ensure_kit(host: str, *, upload: bool = True, wait: float = 30.0,
+               quiet: bool = False) -> dict:
+    """Make port 9103 answer. Upload for next boot; inject now if 9090 is open."""
+    ping = kit_ping(host)
+    if ping:
+        if not quiet:
+            say(f"slopkit already live: {ping.get('build')} (pid {ping.get('pid')})")
+        return ping
+
+    written: list[str] = []
+    if upload:
+        try:
+            written = upload_payload(host)
+            if not quiet:
+                say("staged payload: " + ", ".join(written))
+        except Exception as err:
+            if not quiet:
+                say(f"  ! payload staging failed: {err}")
+
+    if _port_open(host, 9090):
+        from ps4_slopvisor.client import PayloadLoader  # noqa: PLC0415
+
+        if not quiet:
+            say("starting slopkit through GoldHEN BinLoader on 9090")
+        PayloadLoader(host).send(PAYLOAD.read_bytes())
+    elif not quiet:
+        say("BinLoader 9090 is closed; the payload will load on the next boot")
+
+    deadline = time.monotonic() + wait
+    while time.monotonic() < deadline:
+        ping = kit_ping(host, 2.0)
+        if ping:
+            if not quiet:
+                say(f"slopkit is up: {ping.get('build')} (pid {ping.get('pid')})")
+            return ping
+        time.sleep(1.0)
+    raise RuntimeError(
+        "slopkit did not answer on 9103. If GoldHEN is running, enable BinLoader "
+        "(9090) or reboot so AutoRun loads /data/payloads/slopvisor.elf."
+    )
+
+
+def console_for(host: str):
+    from ps4_slopvisor.console import Config, Console  # noqa: PLC0415
+
+    return Console(Config(host=host))
+
+
+def capture(host: str, save_to: str | Path | None = None):
+    """Screenshot the console through the virtual pad; returns (path, Screenshot)."""
+    ensure_kit(host, quiet=True)
+    con = console_for(host)
+    target = Path(save_to).expanduser() if save_to else (
+        RUNS / time.strftime("screen-%Y%m%d-%H%M%S.png"))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    say("attaching the virtual pad (this may accept 'Who's using this controller?')")
+    con.pad_connect(user_id=1, assign=True)
+    try:
+        shot = con.screenshot(save_to=target)
+    finally:
+        try:
+            con.pad_disconnect()
+        except Exception:
+            pass
+    return target, shot
+
+
+def _ocr_once(path: Path, psm: str) -> str:
+    result = subprocess.run(
+        ["tesseract", str(path), "stdout", "--psm", psm,
+         "-c", "tessedit_char_whitelist=0123456789"],
+        capture_output=True, text=True,
+    )
+    return result.stdout if result.returncode == 0 else ""
+
+
+def ocr_pin(image_path: str | Path) -> list[str]:
+    """Return candidate 8-digit PINs from a screenshot, best first."""
+    if not shutil.which("tesseract"):
+        fail("tesseract is not installed (apt install tesseract-ocr)")
+    source = Path(image_path)
+    if not source.is_file():
+        fail(f"no such screenshot: {source}")
+
+    # The PIN is large and centered. Crop the middle, upscale, and let tesseract
+    # see both a uniform block (psm 6) and sparse text (psm 11).
+    work = RUNS / (source.stem + "-ocr.png")
+    work.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        from PIL import Image  # noqa: PLC0415
+
+        img = Image.open(source).convert("L")
+        w, h = img.size
+        img = img.crop((int(w * 0.04), int(h * 0.12), int(w * 0.96), int(h * 0.88)))
+        img = img.resize((img.width * 2, img.height * 2))
+        img.save(work)
+    except Exception:
+        work = source
+
+    text = " ".join(_ocr_once(work, psm) for psm in ("6", "11"))
+    digits = re.sub(r"\D", "", text)
+    candidates: list[str] = []
+    for index in range(0, max(0, len(digits) - 7)):
+        candidate = digits[index:index + 8]
+        if candidate not in candidates:
+            candidates.append(candidate)
+    # Prefer a run that was already exactly eight digits on one line.
+    lines = [re.sub(r"\D", "", line) for line in text.splitlines()]
+    exact = [line for line in lines if len(line) == 8]
+    for value in exact:
+        if value in candidates:
+            candidates.remove(value)
+        candidates.insert(0, value)
+    return candidates[:8]
+
+
+def pair(cfg, config_path: Path, host: str, *, pin: str = "",
+         auto: bool = True) -> int:
+    autojb = _autojb()
+    ensure_kit(host)
+
+    if pin:
+        return autojb.do_pair(cfg, config_path, pin, "", 2121, False)
+
+    say("trying the harvested credential without a PIN")
+    rc = autojb.do_pair(cfg, config_path, "", "", 2121, False)
+    if rc == 0:
+        return 0
+    if not auto:
+        return rc
+
+    say("login was refused; looking at the TV for the Add Device PIN")
+    try:
+        image, _ = capture(host)
+    except Exception as err:
+        say(f"  ! could not capture the screen: {err}")
+        return rc
+    say(f"screenshot: {image}")
+    candidates = ocr_pin(image)
+    if not candidates:
+        say("no 8-digit PIN found. Open Settings > Mobile App Connection Settings "
+            "> Add Device, keep the code on screen, and run: slopchain pair --auto")
+        return rc
+
+    say("PIN candidates: " + ", ".join(candidates[:3]))
+    for candidate in candidates[:3]:
+        say(f"trying PIN {candidate}")
+        if autojb.do_pair(cfg, config_path, candidate, "", 2121, False) == 0:
+            return 0
+    say("none of the candidates were accepted; re-run when the Add Device code is visible")
+    return rc
+
+
+def ensure_jail(cfg, config_path: Path, host: str, autojb) -> bool:
+    if any(_port_open(host, port) for port in cfg.jail_ports):
+        return True
+    say("console is not jailbroken; running one slopbreak pass")
+    return autojb.main(["--config", str(config_path), "--once", "--host", host]) == 0
+
+
+def chain_orchestrator(autojb):
+    """Subclass the service loop so every successful jail also loads slopkit."""
+    class ChainOrchestrator(autojb.Orchestrator):
+        _last_kit = 0.0
+
+        def _jail(self):
+            ok, port = super()._jail()
+            now = time.monotonic()
+            if ok and now - self._last_kit >= 30:
+                self._last_kit = now
+                host = self.console.host
+                if host:
+                    try:
+                        ensure_kit(host, quiet=True)
+                    except Exception as err:
+                        autojb.LOG.warning("slopkit did not start: %s", err)
+            return ok, port
+
+    return ChainOrchestrator
+
+
+def cmd_discover(args) -> int:
+    host = discover()
+    say(host)
+    return 0
+
+
+def cmd_status(args) -> int:
+    cfg, config_path, _ = load_config(args.config)
+    host = cfg.host or None
+    if host is None:
+        try:
+            host = discover()
+            say(f"discovered: {host}")
+        except SystemExit as err:
+            say(str(err))
+            return 2
+    else:
+        say(f"configured: {host}")
+
+    ping = kit_ping(host)
+    say(f"slopkit 9103: {'up ' + str(ping.get('build')) if ping else 'down'}")
+    for port, label in ((2121, "GoldHEN FTP"), (9090, "BinLoader"), (3232, "klog")):
+        say(f"{label} {port}: {'open' if _port_open(host, port) else 'closed'}")
+    local = "unknown"
+    if PAYLOAD.is_file():
+        local = PAYLOAD.stat().st_size
+    say(f"local payload: {PAYLOAD} ({local} bytes)")
+    say(f"config: {config_path}")
+    return 0
+
+
+def cmd_kit(args) -> int:
+    cfg, _, _ = load_config(args.config)
+    host = resolve_host(cfg)
+    ping = ensure_kit(host, upload=not args.no_upload)
+    say(f"build={ping.get('build')} pid={ping.get('pid')} uptime_ms={ping.get('uptime_ms')}")
+    return 0
+
+
+def cmd_capture(args) -> int:
+    cfg, _, _ = load_config(args.config)
+    host = resolve_host(cfg)
+    image, _ = capture(host, args.out)
+    say(f"saved: {image}")
+    if args.ocr:
+        pins = ocr_pin(image)
+        say("PIN candidates: " + (", ".join(pins) if pins else "none"))
+    return 0
+
+
+def cmd_ocr(args) -> int:
+    pins = ocr_pin(args.image)
+    say("\n".join(pins) if pins else "no 8-digit PIN found")
+    return 0 if pins else 1
+
+
+def cmd_pair(args) -> int:
+    cfg, config_path, autojb = load_config(args.config)
+    host = resolve_host(cfg)
+    if not ensure_jail(cfg, config_path, host, autojb):
+        say("jailbreak failed; pair needs GoldHEN FTP to harvest the credential")
+        return 2
+    return pair(cfg, config_path, host, pin=args.pin or "", auto=not args.no_auto)
+
+
+def cmd_setup(args) -> int:
+    cfg, config_path, autojb = load_config(args.config)
+    host = resolve_host(cfg)
+    say(f"console: {host}")
+
+    if not ensure_jail(cfg, config_path, host, autojb):
+        say("jailbreak failed")
+        return 2
+
+    try:
+        ping = ensure_kit(host)
+    except Exception as err:
+        say(f"slopkit: {err}")
+        return 2
+    say(f"slopkit {ping.get('build')} is ready")
+
+    rc = pair(cfg, config_path, host, pin=args.pin or "", auto=not args.no_auto)
+    if rc == 0:
+        say("setup complete: GoldHEN + slopkit + pairing")
+    else:
+        say("setup reached the pairing step but it did not complete")
+    return rc
+
+
+def cmd_once(args) -> int:
+    cfg, config_path, autojb = load_config(args.config)
+    host = resolve_host(cfg)
+    autojb.Orchestrator = chain_orchestrator(autojb)
+    argv = ["--config", str(config_path), "--once", "--host", host]
+    if args.no_serve:
+        argv.append("--no-serve")
+    return autojb.main(argv)
+
+
+def cmd_watch(args) -> int:
+    cfg, config_path, autojb = load_config(args.config)
+    host = resolve_host(cfg)
+    autojb.Orchestrator = chain_orchestrator(autojb)
+    argv = ["--config", str(config_path), "--host", host]
+    if args.no_serve:
+        argv.append("--no-serve")
+    return autojb.main(argv)
+
+
+def cmd_mcp(args) -> int:
+    from ps4_slopvisor.mcp import main  # noqa: PLC0415
+
+    if args.host:
+        os.environ["PS4_HOST"] = args.host
+    return main()
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="slopchain",
+        description="PS4 jailbreak + console kit in one private package",
+    )
+    parser.add_argument("--config", default=str(DEFAULT_CONFIG),
+                        help="slopbreak TOML (default: slopbreak/config.toml)")
+    parser.add_argument("--host", help="console IP (overrides discovery/config)")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("discover", help="find the console on the LAN").set_defaults(func=cmd_discover)
+    sub.add_parser("status", help="show host, ports and payload state").set_defaults(func=cmd_status)
+
+    kit = sub.add_parser("kit", help="stage and start slopkit")
+    kit.add_argument("--no-upload", action="store_true",
+                     help="do not write /data/payloads/slopvisor.elf")
+    kit.set_defaults(func=cmd_kit)
+
+    cap = sub.add_parser("capture", help="screenshot the console")
+    cap.add_argument("--out", help="save path (default: runs/screen-<time>.png)")
+    cap.add_argument("--no-ocr", dest="ocr", action="store_false",
+                     help="skip PIN OCR")
+    cap.set_defaults(func=cmd_capture, ocr=True)
+
+    ocr = sub.add_parser("ocr", help="OCR an existing screenshot for a PIN")
+    ocr.add_argument("image")
+    ocr.set_defaults(func=cmd_ocr)
+
+    pairing = sub.add_parser("pair", help="pair the console, with PIN OCR fallback")
+    pairing.add_argument("--pin", default="", help="8 digits from Add Device")
+    pairing.add_argument("--no-auto", action="store_true",
+                         help="do not screenshot/OCR when login is refused")
+    pairing.set_defaults(func=cmd_pair)
+
+    setup = sub.add_parser("setup", help="jail + slopkit + pair in one pass")
+    setup.add_argument("--pin", default="", help="8 digits from Add Device")
+    setup.add_argument("--no-auto", action="store_true",
+                       help="do not screenshot/OCR when login is refused")
+    setup.set_defaults(func=cmd_setup)
+
+    once = sub.add_parser("once", help="one jail attempt, then exit")
+    once.add_argument("--no-serve", action="store_true")
+    once.set_defaults(func=cmd_once)
+
+    watch = sub.add_parser("watch", help="keep the jail and slopkit alive")
+    watch.add_argument("--no-serve", action="store_true")
+    watch.set_defaults(func=cmd_watch)
+
+    mcp = sub.add_parser("mcp", help="run the slopkit MCP server on stdio")
+    mcp.set_defaults(func=cmd_mcp)
+    return parser
+
+
+def main(argv=None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.host:
+        os.environ["PS4_HOST"] = args.host
+    try:
+        return int(args.func(args) or 0)
+    except KeyboardInterrupt:
+        return 130
+    except Exception as err:
+        say(f"slopchain: {err}")
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

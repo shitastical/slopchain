@@ -1,0 +1,12 @@
+{
+  "mcp": {
+    "ps4": {
+      "type": "local",
+      "command": ["python3", "/ABSOLUTE/PATH/ps4-slopvisor/ps4_slopvisor/mcp.py"],
+      "environment": {
+        "PS4_HOST": "auto"
+      },
+      "enabled": true
+    }
+  }
+}

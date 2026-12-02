@@ -1,0 +1,4 @@
+# pyps4-2ndscreen 1.3.1 is the last release; it forgot to declare
+# async_timeout, which it imports at module load.
+pyps4-2ndscreen==1.3.1
+async_timeout>=4.0

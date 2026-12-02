@@ -1,0 +1,1262 @@
+#!/usr/bin/env python3
+"""
+ps4-autojb - jailbreak a PS4 automatically from the LAN, at every boot.
+
+Why this exists
+---------------
+On PS4 firmware 13.52 the only public entry point is the console's web
+browser (WebKit userland + a kernel exploit).  The network stack itself is
+patched: PPPwn, the one exploit that a LAN device could push at boot, ended
+at 11.00.  So nothing on the network can *inject* the exploit any more.
+
+What a LAN device can still do is press the buttons.  This service:
+  1. waits for the console to appear on the LAN (DDP, UDP 1987)
+  2. serves the exploit host page from ./host (or redirects to a URL)
+  3. picks the user at the login screen and walks the home screen to the
+     "Enable GoldHEN" tile (NPXS20102), which opens the cached page
+  4. sends X so the page starts the chain
+  5. watches for the jailbreak to come up, then leaves the browser
+
+The console refuses to boot system titles through the second-screen
+start-title command (0x25), so the browser is reached like a controller
+would reach it: home, clamp to the leftmost tile, step right, press X.
+
+The console's browser must be left on the host page (it restores the last
+page by default).  GoldHEN's AutoRun then loads your payloads.
+
+Usage
+-----
+  python autojb.py --pair                    # one-time; harvests over FTP
+  python autojb.py --pair --pin 12345678     # re-register after removal
+  python autojb.py --probe                   # check discovery / pairing
+  python autojb.py --once                    # one attempt, exit 0/1
+  python autojb.py                           # watch mode (service)
+  python autojb.py --simulate --once -v      # self-test, no console
+"""
+
+from __future__ import annotations
+
+import argparse
+import ftplib
+import io
+import json
+import logging
+import os
+import re
+import signal
+import socket
+import sqlite3
+import sys
+import tempfile
+import threading
+import time
+from dataclasses import dataclass, field
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+LOG = logging.getLogger("autojb")
+
+# NPXS20102 is the browser slot.  On this console it is titled
+# "Enable GoldHEN" and sits at sortPriority 10, i.e. the third visible tile
+# from the left (after Homebrew Store at 6 and SSPI at 8).
+BROWSER_TILE_ID = "NPXS20102"
+DEFAULT_JAIL_PORTS = (9090, 2121)  # GoldHEN BinLoader, GoldHEN FTP
+
+STATE_LOCK = threading.Lock()
+STATE = {
+    "state": "starting",
+    "host": None,
+    "jailbroken": False,
+    "last_attempt": None,
+    "last_success": None,
+    "last_error": None,
+    "attempts": 0,
+}
+
+
+def set_state(**kwargs):
+    with STATE_LOCK:
+        STATE.update(kwargs)
+
+
+# --------------------------------------------------------------------------
+# configuration
+# --------------------------------------------------------------------------
+
+@dataclass
+class Config:
+    # console
+    host: str = ""
+    host_name: str = ""
+    credential: str = ""
+    device_name: str = "ps4-autojb"
+    udp_port: int = 1987
+    # host page
+    serve: bool = True
+    bind: str = "0.0.0.0"
+    http_port: int = 8000
+    root: str = "host"
+    exploit_url: str = ""
+    # automation
+    select_user: bool = True
+    select_user_key: str = "enter"
+    select_user_wait_seconds: float = 6.0
+    boot_settle_seconds: float = 8.0
+    key_delay_seconds: float = 0.55
+    nav_delay_seconds: float = 0.05
+    nav_left: int = 35
+    nav_right: int = 2
+    press_keys: list = field(default_factory=lambda: ["enter"])
+    settle_seconds: float = 12.0
+    close_after_jail: bool = True
+    jail_timeout_seconds: float = 90.0
+    attempts: int = 3
+    retry_delay_seconds: float = 5.0
+    poll_seconds: float = 20.0
+    console_wait_seconds: float = 180.0
+    wake_from_standby: bool = False
+    jail_ports: list = field(default_factory=lambda: list(DEFAULT_JAIL_PORTS))
+    force: bool = False
+    # logging
+    log_file: str = ""
+    log_level: str = "INFO"
+
+
+def load_config(path: Path) -> Config:
+    cfg = Config()
+    if not path or not path.exists():
+        LOG.debug("no config at %s, using defaults", path)
+        return cfg
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # Python < 3.11
+        raise SystemExit("Python 3.11+ is required (tomllib). On older systems "
+                         "run with --config /dev/null and CLI flags.")
+    with path.open("rb") as fh:
+        data = tomllib.load(fh)
+
+    c = data.get("console", {})
+    h = data.get("host_page", {})
+    a = data.get("automation", {})
+    l = data.get("logging", {})
+
+    cfg.host = str(c.get("host", cfg.host))
+    cfg.host_name = str(c.get("host_name", cfg.host_name))
+    cfg.credential = str(c.get("credential", cfg.credential))
+    cfg.device_name = str(c.get("device_name", cfg.device_name))
+    cfg.udp_port = int(c.get("udp_port", cfg.udp_port))
+
+    cfg.serve = bool(h.get("serve", cfg.serve))
+    cfg.bind = str(h.get("bind", cfg.bind))
+    cfg.http_port = int(h.get("port", cfg.http_port))
+    cfg.root = str(h.get("root", cfg.root))
+    cfg.exploit_url = str(h.get("exploit_url", cfg.exploit_url))
+
+    cfg.select_user = bool(a.get("select_user", cfg.select_user))
+    cfg.select_user_key = str(a.get("select_user_key", cfg.select_user_key))
+    cfg.select_user_wait_seconds = float(
+        a.get("select_user_wait_seconds", cfg.select_user_wait_seconds))
+    cfg.boot_settle_seconds = float(
+        a.get("boot_settle_seconds", cfg.boot_settle_seconds))
+    cfg.key_delay_seconds = float(
+        a.get("key_delay_seconds", cfg.key_delay_seconds))
+    cfg.nav_delay_seconds = float(
+        a.get("nav_delay_seconds", cfg.nav_delay_seconds))
+    cfg.nav_left = int(a.get("nav_left", cfg.nav_left))
+    cfg.nav_right = int(a.get("nav_right", cfg.nav_right))
+    cfg.press_keys = list(a.get("press_keys", cfg.press_keys))
+    cfg.settle_seconds = float(a.get("settle_seconds", cfg.settle_seconds))
+    cfg.close_after_jail = bool(a.get("close_after_jail", cfg.close_after_jail))
+    cfg.jail_timeout_seconds = float(a.get("jail_timeout_seconds", cfg.jail_timeout_seconds))
+    cfg.attempts = int(a.get("attempts", cfg.attempts))
+    cfg.retry_delay_seconds = float(a.get("retry_delay_seconds", cfg.retry_delay_seconds))
+    cfg.poll_seconds = float(a.get("poll_seconds", cfg.poll_seconds))
+    cfg.console_wait_seconds = float(a.get("console_wait_seconds", cfg.console_wait_seconds))
+    cfg.wake_from_standby = bool(a.get("wake_from_standby", cfg.wake_from_standby))
+    cfg.jail_ports = [int(p) for p in a.get("jail_ports", cfg.jail_ports)]
+    cfg.force = bool(a.get("force", cfg.force))
+
+    cfg.log_file = str(l.get("file", cfg.log_file))
+    cfg.log_level = str(l.get("level", cfg.log_level)).upper()
+
+    # `root = "host"` should mean "next to the config", not "next to the
+    # shell", otherwise --config from another directory serves the wrong tree.
+    root = Path(cfg.root)
+    if not root.is_absolute():
+        cfg.root = str((path.parent / root).resolve())
+    return cfg
+
+
+def is_standby(status) -> bool:
+    """True for a console in rest mode (DDP 620).
+
+    status_code is an int (200 / 620); the older string form is accepted
+    too because that is what DDP replies look like on the wire.
+    """
+    code = status.get("status_code")
+    if code in (620, "620"):
+        return True
+    return str(status.get("status", "")).lower().startswith("server standby")
+
+
+def load_credentials(cfg: Config, config_path: Path) -> None:
+    """Merge credentials.json written by --pair (config values win)."""
+    side = config_path.parent / "credentials.json"
+    if not side.exists():
+        return
+    try:
+        data = json.loads(side.read_text())
+    except (OSError, ValueError) as err:
+        LOG.warning("could not read %s: %s", side, err)
+        return
+    if not cfg.host:
+        cfg.host = str(data.get("host", "") or "")
+    if not cfg.credential:
+        cfg.credential = str(data.get("credential", "") or "")
+    LOG.debug("credentials loaded from %s", side)
+
+
+# --------------------------------------------------------------------------
+# console backends
+# --------------------------------------------------------------------------
+
+class ConsoleError(RuntimeError):
+    pass
+
+
+class RealConsole:
+    """Thin wrapper over pyps4_2ndscreen's Ps4Legacy."""
+
+    def __init__(self, cfg: Config):
+        self.cfg = cfg
+        self._host = cfg.host
+        self._ps4 = None
+        try:
+            from pyps4_2ndscreen.ps4 import Ps4Legacy  # noqa: F401
+        except Exception as err:  # pragma: no cover - environment dependent
+            raise ConsoleError(
+                "pyps4-2ndscreen is not importable (%s). Run: "
+                "pip install -r requirements.txt" % err)
+        self._cls = Ps4Legacy
+        if self._host:
+            self._make()
+
+    # -- setup ------------------------------------------------------------
+    def _make(self):
+        if not self.cfg.credential:
+            raise ConsoleError(
+                "no credential configured. Pair once with: "
+                "python autojb.py --pair --pin <8 digits>")
+        self._ps4 = self._cls(
+            self._host,
+            self.cfg.credential,
+            device_name=self.cfg.device_name,
+            auto_close=False,
+            port=self.cfg.udp_port,
+        )
+
+    def discover(self) -> list:
+        from pyps4_2ndscreen.ddp import search
+        found = search(timeout=3)
+        return [d for d in found if d.get("host-type", "PS4") == "PS4"]
+
+    def ensure_host(self) -> str:
+        if self._host:
+            return self._host
+        devices = self.discover()
+        if not devices:
+            raise ConsoleError("no PS4 found on the LAN")
+        chosen = None
+        if self.cfg.host_name:
+            for d in devices:
+                if str(d.get("host-name", "")).lower() == self.cfg.host_name.lower():
+                    chosen = d
+                    break
+            if chosen is None:
+                raise ConsoleError(
+                    "no console named %r (found: %s)" % (
+                        self.cfg.host_name,
+                        ", ".join(str(d.get("host-name")) for d in devices)))
+        else:
+            chosen = devices[0]
+        self._host = str(chosen["host-ip"])
+        LOG.info("console found at %s (%s)", self._host, chosen.get("host-name"))
+        self._make()
+        return self._host
+
+    @property
+    def host(self) -> str:
+        return self._host
+
+    # -- actions ----------------------------------------------------------
+    def status(self):
+        self.ensure_host()
+        try:
+            return self._ps4.get_status()
+        except Exception as err:
+            LOG.debug("status failed: %s", err)
+            return None
+
+    def reconnect(self) -> bool:
+        """Drop any socket left over from before a console reboot."""
+        self.ensure_host()
+        try:
+            self._ps4.close()
+        except Exception:
+            pass
+        try:
+            self._ps4.open()
+            return True
+        except Exception as err:
+            LOG.warning("reconnect to console failed: %s", err)
+            return False
+
+    def key(self, name: str) -> bool:
+        self.ensure_host()
+        try:
+            if not self._ps4.connected:
+                self._ps4.open()
+            return bool(self._ps4.remote_control(name))
+        except Exception as err:
+            LOG.warning("remote_control(%s) failed: %s", name, err)
+            # A console reboot drops the socket. Reopen once and retry.
+            try:
+                self._ps4.close()
+                self._ps4.open()
+                return bool(self._ps4.remote_control(name))
+            except Exception as err2:
+                LOG.warning("reconnect failed: %s", err2)
+                return False
+
+    def wake(self) -> bool:
+        self.ensure_host()
+        try:
+            self._ps4.wakeup()
+            return True
+        except Exception as err:
+            LOG.warning("wakeup failed: %s", err)
+            return False
+
+
+class SimConsole:
+    """Scripted console used by --simulate; no network, no dependencies."""
+
+    def __init__(self, fail: bool = False):
+        self.fail = fail
+        self.polls = 0
+        self.started = False
+        self.keys = []
+        self.host = "127.0.0.1"
+
+    def discover(self):
+        return [{"host-ip": self.host, "host-name": "PS4-SIM", "host-type": "PS4"}]
+
+    def ensure_host(self):
+        return self.host
+
+    def reconnect(self):
+        return True
+
+    def status(self):
+        self.polls += 1
+        if self.polls < 2:
+            return None
+        return {
+            "status_code": "200 OK",
+            "host-name": "PS4-SIM",
+            "host-type": "PS4",
+            "host-ip": self.host,
+            "running-app-titleid": None,
+            "running-app-name": None,
+        }
+
+    def key(self, name):
+        LOG.info("[sim] key %s", name)
+        self.keys.append(name)
+        return True
+
+    def wake(self):
+        LOG.info("[sim] wake")
+        return True
+
+
+# --------------------------------------------------------------------------
+# jailbreak probes
+# --------------------------------------------------------------------------
+
+class PortProbe:
+    """Jailbroken if any of the GoldHEN ports accepts a connection."""
+
+    def __init__(self, ports, timeout: float = 0.5):
+        self.ports = list(ports)
+        self.timeout = timeout
+
+    def __call__(self, host: str):
+        for port in self.ports:
+            try:
+                with socket.create_connection((host, port), timeout=self.timeout):
+                    return True, port
+            except OSError:
+                continue
+        return False, None
+
+
+class SimProbe:
+    def __init__(self, ok_after: int = 3, fail: bool = False):
+        self.ok_after = ok_after
+        self.fail = fail
+        self.calls = 0
+
+    def __call__(self, host: str):
+        self.calls += 1
+        if self.fail:
+            return False, None
+        if self.calls >= self.ok_after:
+            return True, 9090
+        return False, None
+
+
+# --------------------------------------------------------------------------
+# host page server
+# --------------------------------------------------------------------------
+
+class HostServer:
+    def __init__(self, cfg: Config):
+        self.cfg = cfg
+        self.root = Path(cfg.root).resolve()
+        self._httpd = None
+        self._thread = None
+
+    def url(self) -> str:
+        return "http://%s:%d/" % (lan_ip(), self.cfg.http_port)
+
+    def start(self):
+        cfg = self.cfg
+        root = str(self.root)
+        exploit_url = cfg.exploit_url
+
+        class Handler(SimpleHTTPRequestHandler):
+            server_version = "ps4-autojb"
+
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=root, **kwargs)
+
+            def log_message(self, fmt, *args):
+                LOG.debug("http %s - %s", self.address_string(), fmt % args)
+
+            def _json(self, payload, code=200):
+                body = json.dumps(payload).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def _redirect(self, url):
+                self.send_response(302)
+                self.send_header("Location", url)
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+
+            def do_GET(self):  # noqa: N802 - stdlib naming
+                path = self.path.split("?", 1)[0]
+                if path == "/status":
+                    with STATE_LOCK:
+                        self._json(dict(STATE))
+                    return
+                if path == "/go":
+                    if exploit_url:
+                        self._redirect(exploit_url)
+                    else:
+                        self._json({"error": "exploit_url is not set"}, 404)
+                    return
+                if path == "/" and not self._has_index():
+                    if exploit_url:
+                        self._redirect(exploit_url)
+                    else:
+                        self._info_page()
+                    return
+                super().do_GET()
+
+            def _has_index(self):
+                return os.path.isfile(os.path.join(root, "index.html"))
+
+            def _info_page(self):
+                body = (
+                    "<!doctype html><meta charset=utf-8>"
+                    "<title>ps4-autojb</title>"
+                    "<body style='font:16px/1.5 sans-serif;margin:3em'>"
+                    "<h1>ps4-autojb</h1>"
+                    "<p>This server is running, but <code>host/index.html</code> "
+                    "does not exist and no <code>exploit_url</code> is set.</p>"
+                    "<p>Either extract an exploit host (WebKitty, ps4aio, ...) "
+                    "into <code>host/</code>, or set <code>exploit_url</code> "
+                    "in the config.</p>"
+                    "</body>"
+                ).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        self._httpd = ThreadingHTTPServer((cfg.bind, cfg.http_port), Handler)
+        self._httpd.daemon_threads = True
+        self._thread = threading.Thread(
+            target=self._httpd.serve_forever, name="http", daemon=True)
+        self._thread.start()
+        LOG.info("host page on %s (root=%s, exploit_url=%s)",
+                 self.url(), self.root, exploit_url or "-")
+
+    def stop(self):
+        if self._httpd:
+            self._httpd.shutdown()
+            self._httpd.server_close()
+            self._httpd = None
+
+
+def lan_ip() -> str:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.connect(("8.8.8.8", 80))  # no packet is sent for UDP connect
+        return sock.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        sock.close()
+
+
+# --------------------------------------------------------------------------
+# orchestration
+# --------------------------------------------------------------------------
+
+class Orchestrator:
+    def __init__(self, cfg: Config, console, probe):
+        self.cfg = cfg
+        self.console = console
+        self.probe = probe
+
+    # -- helpers ----------------------------------------------------------
+    def _jail(self):
+        host = self.console.host
+        if not host:
+            return False, None
+        return self.probe(host)
+
+    def _is_game(self, status) -> bool:
+        """True when an app other than the browser owns the foreground.
+
+        Homebrew title ids (QUAK03000, LAPY20009, ...) do not use the CUSA
+        prefix, so "starts with CUSA" is not a safe test. Anything we did not
+        start ourselves has to be treated as blocking, because the next key
+        press would land inside it.
+        """
+        tid = str(status.get("running-app-titleid") or "").upper()
+        return bool(tid) and tid != BROWSER_TILE_ID
+
+    def wait_for_console(self, timeout: float | None):
+        deadline = None if timeout is None else time.monotonic() + timeout
+        while True:
+            status = self.console.status()
+            if status is not None:
+                return status
+            if deadline is not None and time.monotonic() >= deadline:
+                return None
+            # coarse for a 3-minute wait, fine-grained for short ones
+            time.sleep(min(3.0, max(0.05, (timeout or 3.0) / 20.0)))
+
+    def wait_for_jail(self, timeout: float):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            ok, port = self._jail()
+            if ok:
+                return True, port
+            time.sleep(2)
+        return False, None
+
+    def open_browser(self, select_user: bool = False) -> None:
+        """Drive the XMB to the browser tile.
+
+        The second-screen API refuses to boot system titles (0x25), so the
+        only path is the controller: select the user, go home, clamp to the
+        leftmost tile, step right to NPXS20102, press X.
+        """
+        cfg = self.cfg
+        self.console.reconnect()
+        if select_user:
+            LOG.info("selecting the user at the login screen")
+            self.console.key(cfg.select_user_key)
+            time.sleep(cfg.select_user_wait_seconds)
+
+        self.console.key("ps")
+        time.sleep(1.2)
+        # If PS opened the home menu, Circle closes it. At the home screen
+        # itself Circle is a no-op.
+        self.console.key("back")
+        time.sleep(0.8)
+
+        LOG.info("home screen: left x%d, right x%d, X",
+                 cfg.nav_left, cfg.nav_right)
+        for _ in range(max(0, cfg.nav_left)):
+            self.console.key("left")
+            time.sleep(cfg.nav_delay_seconds)
+        time.sleep(cfg.key_delay_seconds)
+        for _ in range(max(0, cfg.nav_right)):
+            self.console.key("right")
+            time.sleep(cfg.key_delay_seconds)
+        time.sleep(cfg.key_delay_seconds)
+        self.console.key("enter")
+        time.sleep(cfg.settle_seconds)
+
+    # -- one pass ---------------------------------------------------------
+    def run_once(self, wait_for_console: bool = True) -> bool:
+        cfg = self.cfg
+        set_state(state="waiting", last_attempt=time.time())
+
+        status = (self.wait_for_console(cfg.console_wait_seconds)
+                  if wait_for_console else self.console.status())
+        if status is None:
+            LOG.warning("console did not appear on the LAN")
+            set_state(state="offline", jailbroken=False)
+            return False
+
+        host = self.console.host
+        set_state(host=host)
+        t0 = time.monotonic()
+        LOG.info("console %s: %s / %s", host,
+                 status.get("status_code"),
+                 status.get("running-app-name") or status.get("running-app-titleid"))
+
+        if is_standby(status):
+            if not cfg.wake_from_standby:
+                LOG.warning("console is in standby "
+                            "(set automation.wake_from_standby = true to wake it)")
+                set_state(state="standby", jailbroken=False)
+                return False
+            LOG.info("console in standby; waking it")
+            self.console.wake()
+            status = self.wait_for_console(cfg.console_wait_seconds)
+            if status is None:
+                LOG.warning("console did not wake")
+                set_state(state="offline", jailbroken=False)
+                return False
+
+        ok, port = self._jail()
+        if ok:
+            LOG.info("already jailbroken (port %s open) - nothing to do", port)
+            set_state(state="jailbroken", jailbroken=True)
+            return True
+
+        if self._is_game(status) and not cfg.force:
+            LOG.warning("an app is running (%s); refusing to send input "
+                        "(set automation.force = true to override)",
+                        status.get("running-app-titleid"))
+            set_state(state="skipped-game", jailbroken=False)
+            return False
+
+        time.sleep(cfg.boot_settle_seconds)
+
+        LOG.info("picking the user and walking to the browser tile (%s)",
+                 BROWSER_TILE_ID)
+        self.open_browser(select_user=True)
+
+        for attempt in range(1, max(1, cfg.attempts) + 1):
+            set_state(state="exploiting", attempts=attempt)
+            LOG.info("attempt %d/%d: pressing %s on the page", attempt,
+                     cfg.attempts, "+".join(cfg.press_keys))
+            for key in cfg.press_keys:
+                self.console.key(key)
+                time.sleep(0.4)
+
+            ok, port = self.wait_for_jail(cfg.jail_timeout_seconds)
+            if ok:
+                LOG.info("jailbreak is up (port %s open) in %.0fs",
+                         port, time.monotonic() - t0)
+                if cfg.close_after_jail:
+                    LOG.info("leaving the browser (PS)")
+                    self.console.key("ps")
+                set_state(state="jailbroken", jailbroken=True,
+                          last_success=time.time(), last_error=None)
+                return True
+
+            LOG.warning("attempt %d failed after %gs",
+                        attempt, cfg.jail_timeout_seconds)
+            set_state(state="retrying", jailbroken=False)
+            if attempt < cfg.attempts:
+                time.sleep(cfg.retry_delay_seconds)
+                self.open_browser(select_user=False)
+
+        LOG.error("giving up after %d attempt(s)", cfg.attempts)
+        set_state(state="failed", jailbroken=False,
+                  last_error="exploit did not come up")
+        return False
+
+    # -- service loop -----------------------------------------------------
+    def watch(self):
+        cfg = self.cfg
+        LOG.info("watch mode: polling every %.0fs", cfg.poll_seconds)
+        while True:
+            try:
+                status = self.console.status()
+                if status is None:
+                    set_state(state="offline", jailbroken=False)
+                    LOG.debug("console offline")
+                    time.sleep(cfg.poll_seconds)
+                    continue
+
+                host = self.console.host
+                set_state(host=host)
+
+                if is_standby(status):
+                    LOG.debug("console in standby")
+                    set_state(state="standby", jailbroken=False)
+                    if cfg.wake_from_standby:
+                        LOG.info("waking console")
+                        self.console.wake()
+                    time.sleep(cfg.poll_seconds)
+                    continue
+
+                ok, port = self._jail()
+                if ok:
+                    if not STATE["jailbroken"]:
+                        LOG.info("jailbroken and idle (port %s open)", port)
+                    set_state(state="jailbroken", jailbroken=True)
+                    time.sleep(cfg.poll_seconds)
+                    continue
+
+                if self._is_game(status) and not cfg.force:
+                    set_state(state="skipped-game", jailbroken=False)
+                    time.sleep(cfg.poll_seconds)
+                    continue
+
+                self.run_once(wait_for_console=False)
+            except ConsoleError as err:
+                LOG.error("%s", err)
+                set_state(state="error", last_error=str(err))
+            except Exception as err:  # keep the service alive
+                LOG.exception("unexpected error: %s", err)
+                set_state(state="error", last_error=str(err))
+            time.sleep(cfg.poll_seconds)
+
+
+# --------------------------------------------------------------------------
+# pairing and diagnostics
+# --------------------------------------------------------------------------
+
+def do_pair(cfg: Config, config_path: Path, pin: str, credential: str,
+            ftp_port: int = 2121, capture: bool = False) -> int:
+    from pyps4_2ndscreen.helpers import Helper
+    from pyps4_2ndscreen.ddp import search
+
+    if not credential:
+        if cfg.host:
+            try:
+                from harvest_credential import harvest
+                found = harvest(cfg.host, ftp_port)
+            except Exception as err:
+                LOG.debug("could not harvest over FTP: %s", err)
+                found = None
+            if found:
+                _, credential, _ = found
+                LOG.info("harvested the account credential over FTP; "
+                         "no phone app needed")
+        if not credential and capture:
+            from pyps4_2ndscreen.credential import Credentials
+            LOG.info("waiting up to 120s for the phone app to hand over a "
+                     "credential (--capture)")
+            credential = Credentials(cfg.device_name).listen(timeout=120)
+        if not credential:
+            LOG.error("no credential. Jailbreak the console once (open the "
+                      "browser, run the host page), then re-run this "
+                      "command: it reads the credential over GoldHEN FTP. "
+                      "The phone app is not required.")
+            return 2
+
+    devices = [d for d in search(timeout=3)
+               if d.get("host-type", "PS4") == "PS4"]
+    if not devices:
+        LOG.error("no PS4 found; is it on and on the same LAN?")
+        return 2
+    host = cfg.host or str(devices[0]["host-ip"])
+    LOG.info("pairing with %s (%s)", host, devices[0].get("host-name"))
+
+    if pin:
+        helper = Helper()
+        is_ready, is_login = helper.link(host, credential, pin,
+                                         device_name=cfg.device_name,
+                                         port=cfg.udp_port)
+    else:
+        # Helper.link rejects an empty PIN, but a registered console accepts
+        # an empty one: the credential alone is enough once this console has
+        # a device registered. Removing the device revokes that until a PIN
+        # from the console's own Add Device screen registers it again.
+        from pyps4_2ndscreen.ps4 import Ps4Legacy
+        ps4 = Ps4Legacy(host, credential, device_name=cfg.device_name,
+                        auto_close=False)
+        is_ready = is_login = False
+        try:
+            ps4.open()
+            is_ready = True
+            is_login = bool(ps4.login(""))
+        except Exception as err:
+            LOG.debug("login without a PIN failed: %s", err)
+        finally:
+            try:
+                ps4.close()
+            except Exception:
+                pass
+    if not is_ready:
+        LOG.error("console not reachable for login (must be fully on)")
+        return 2
+    if not is_login:
+        LOG.error("login refused: the console did not accept this device. If "
+                  "it was removed under Settings > Mobile App Connection "
+                  "Settings, open Add Device there and re-run with "
+                  "--pin <code shown on the TV>; no phone app is needed. "
+                  "Otherwise the console is in standby or the credential "
+                  "belongs to another account.")
+        return 2
+
+    side = config_path.parent / "credentials.json"
+    side.write_text(json.dumps(
+        {"host": host, "credential": credential,
+         "device_name": cfg.device_name}, indent=2) + "\n")
+    try:
+        os.chmod(side, 0o600)
+    except OSError as err:
+        LOG.debug("could not chmod %s: %s", side, err)
+    LOG.info("paired; credentials written to %s", side)
+    return 0
+
+
+def do_probe(cfg: Config) -> int:
+    print("config:      host=%r name=%r credential=%s device=%r"
+          % (cfg.host, cfg.host_name,
+             "set" if cfg.credential else "MISSING", cfg.device_name))
+    print("host page:   serve=%s root=%s exploit_url=%s"
+          % (cfg.serve, Path(cfg.root).resolve(), cfg.exploit_url or "-"))
+    print("bookmark:    http://%s:%d/" % (lan_ip(), cfg.http_port))
+    print()
+
+    try:
+        from pyps4_2ndscreen.ddp import search
+    except Exception as err:
+        print("pyps4-2ndscreen not importable: %s" % err)
+        return 2
+
+    devices = [d for d in search(timeout=3)
+               if d.get("host-type", "PS4") == "PS4"]
+    if not devices:
+        print("no PS4 answered the DDP search")
+        return 1
+
+    print("discovered %d console(s):" % len(devices))
+    for d in devices:
+        print("  %-15s %-20s %s"
+              % (d.get("host-ip"), d.get("host-name"), d.get("status_code")))
+
+    if cfg.credential:
+        try:
+            from pyps4_2ndscreen.ps4 import Ps4Legacy
+            ps4 = Ps4Legacy(cfg.host or devices[0]["host-ip"], cfg.credential,
+                            device_name=cfg.device_name, port=cfg.udp_port)
+            st = ps4.get_status()
+            if st:
+                print("\nstatus: %s / running %s (%s)"
+                      % (st.get("status_code"),
+                         st.get("running-app-name"),
+                         st.get("running-app-titleid")))
+        except Exception as err:
+            print("\nstatus check failed: %s" % err)
+
+    host = cfg.host or devices[0]["host-ip"]
+    probe = PortProbe(cfg.jail_ports)
+    ok, port = probe(host)
+    print("\njailbreak probe: %s%s"
+          % ("UP on port %s" % port if ok else "down",
+             "" if cfg.jail_ports else " (no ports configured)"))
+    return 0
+
+
+# --------------------------------------------------------------------------
+# main
+# --------------------------------------------------------------------------
+
+def setup_logging(cfg: Config, verbose: bool):
+    level = logging.DEBUG if verbose else getattr(
+        logging, cfg.log_level, logging.INFO)
+    handlers = [logging.StreamHandler(sys.stdout)]
+    if cfg.log_file:
+        handlers.append(logging.FileHandler(cfg.log_file))
+    logging.basicConfig(
+        level=level,
+        format="%(asctime)s %(levelname)-7s %(message)s",
+        datefmt="%H:%M:%S",
+        handlers=handlers,
+        force=True,
+    )
+
+
+# --------------------------------------------------------------------------
+# derive the browser slot from the console's own database
+# --------------------------------------------------------------------------
+
+DB_PATHS = ("/system_data/priv/mms/app.db", "/user/app/app.db")
+
+
+def ftp_get_db(host: str, ftp_port: int = 2121,
+               timeout: float = 20.0):
+    """Return (bytes, remote_path) for the console's app.db over FTP."""
+    ftp = ftplib.FTP()
+    ftp.connect(host, ftp_port, timeout=timeout)
+    ftp.login()
+    data = used = None
+    for path in DB_PATHS:
+        buf = io.BytesIO()
+        try:
+            ftp.retrbinary("RETR " + path, buf.write)
+            data, used = buf.getvalue(), path
+            break
+        except ftplib.error_perm:
+            continue
+    ftp.quit()
+    if data is None:
+        raise RuntimeError("no app.db over FTP; is the console jailbroken?")
+    return data, used
+
+
+def derive_browser_index(host: str, ftp_port: int = 2121,
+                         timeout: float = 20.0):
+    """Return (slot, tiles_before, strip_length) for the browser tile.
+
+    The console refuses to boot system titles over DDP (0x25) and never
+    executes link rows, so X on the focused browser tile is the only entry.
+    Its slot differs per console, so read the order from the console's own
+    app.db instead of hardcoding it. Read-only: nothing is written.
+    """
+    data, _ = ftp_get_db(host, ftp_port, timeout)
+
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as fh:
+        fh.write(data)
+        tmp = fh.name
+    try:
+        con = sqlite3.connect(tmp)
+        tables = [r[0] for r in con.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' "
+            "AND name LIKE 'tbl_appbrowse%'")]
+        found = {}
+        for table in tables:
+            rows = list(con.execute(
+                "SELECT sortPriority, titleId, titleName FROM %s "
+                "WHERE visible=1 AND (parentFolderId IS NULL "
+                "OR parentFolderId='') ORDER BY sortPriority, titleId" % table))
+            for i, row in enumerate(rows):
+                if row[1] == BROWSER_TILE_ID:
+                    found[table] = (i, rows[:i], len(rows))
+        con.close()
+    finally:
+        os.unlink(tmp)
+
+    if not found:
+        raise RuntimeError("%s is not a visible tile in app.db" % BROWSER_TILE_ID)
+    slots = {v[0] for v in found.values()}
+    if len(slots) != 1:
+        raise RuntimeError("browse tables disagree on the browser slot: %r" % found)
+    slot, before, total = next(iter(found.values()))
+    return slot, before, total
+
+
+def _patch_table(con, table: str):
+    """Force NPXS20102 to the third top-level visible slot in one table.
+
+    Only sortPriority is written. If the browser is already third with a
+    strict gap around it, nothing is touched. When there is no integer gap
+    between slots 2 and 3, the tiles after the browser are shifted up by the
+    smallest amount, preserving their relative order.
+    """
+    browser = con.execute(
+        "SELECT sortPriority, visible, parentFolderId FROM %s "
+        "WHERE titleId=?" % table, (BROWSER_TILE_ID,)).fetchone()
+    if browser is None:
+        return None
+    current, visible, parent = browser
+    in_strip = bool(visible) and not parent
+    rows = list(con.execute(
+        "SELECT titleId, sortPriority FROM %s WHERE visible=1 AND "
+        "(parentFolderId IS NULL OR parentFolderId='') "
+        "ORDER BY sortPriority, titleId" % table))
+    ids = [r[0] for r in rows]
+    old = ids.index(BROWSER_TILE_ID) if BROWSER_TILE_ID in ids else None
+    others = [r for r in rows if r[0] != BROWSER_TILE_ID]
+    first_two, rest = others[:2], others[2:]
+
+    if in_strip and old == 2:
+        above = first_two[-1][1] if first_two else None
+        below = rest[0][1] if rest else None
+        if ((above is None or above < current) and
+                (below is None or current < below)):
+            return old, current, 0, len(rows), False
+
+    if len(first_two) < 2:
+        target = (first_two[-1][1] + 1) if first_two else 0
+        shift = 0
+    else:
+        second = first_two[-1][1]
+        third = rest[0][1] if rest else second + 2
+        if third - second >= 2:
+            target, shift = second + 1, 0
+        else:
+            shift = (second + 2) - third
+            for tid, prio in rest:
+                con.execute("UPDATE %s SET sortPriority=? WHERE titleId=?" % table,
+                            (prio + shift, tid))
+            target = second + 1
+
+    con.execute(
+        "UPDATE %s SET sortPriority=?, visible=1, parentFolderId=NULL, "
+        "positionInFolder=NULL WHERE titleId=?" % table,
+        (target, BROWSER_TILE_ID))
+    return old, target, shift, len(rows), True
+
+
+def patch_browser_slot(host: str, ftp_port: int = 2121,
+                       dry_run: bool = False, timeout: float = 20.0):
+    """Move the browser tile to slot 3 on any console, read-modify-write.
+
+    Returns (report, changed, patched_bytes). A pre-patch copy is stored on
+    the console and beside the local backup before anything is replaced.
+    """
+    original, remote = ftp_get_db(host, ftp_port, timeout)
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as fh:
+        fh.write(original)
+        tmp = fh.name
+    try:
+        con = sqlite3.connect(tmp)
+        tables = [r[0] for r in con.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' "
+            "AND name LIKE 'tbl_appbrowse%'")]
+        report, changed = [], False
+        for table in tables:
+            result = _patch_table(con, table)
+            if result:
+                old, target, shift, total, wrote = result
+                report.append((table, old, target, shift, total, wrote))
+                changed = changed or wrote
+        if changed:
+            con.commit()
+            integrity = con.execute("PRAGMA integrity_check").fetchone()[0]
+            if integrity != "ok":
+                raise RuntimeError("patched db failed integrity: %s" % integrity)
+        con.close()
+        patched = Path(tmp).read_bytes()
+    finally:
+        os.unlink(tmp)
+
+    if changed and not dry_run:
+        ftp = ftplib.FTP()
+        ftp.connect(host, ftp_port, timeout=timeout)
+        ftp.login()
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        pre = remote + ".pre_slot3_" + stamp
+        ftp.storbinary("STOR " + pre, io.BytesIO(original))
+        ftp.storbinary("STOR " + remote, io.BytesIO(patched))
+        check = io.BytesIO()
+        ftp.retrbinary("RETR " + remote, check.write)
+        ftp.quit()
+        if check.getvalue() != patched:
+            raise RuntimeError("upload verification failed; pre-patch copy is %s" % pre)
+        LOG.info("pre-patch copy on console: %s", pre)
+        backup = Path.home() / "Desktop" / "ps4-db-backup"
+        if backup.is_dir():
+            (backup / ("app.db.pre_slot3." + stamp + ".bak")).write_bytes(original)
+    return report, changed, patched
+
+
+def write_nav_config(path: Path, nav_left: int, nav_right: int) -> None:
+    """Rewrite nav_left/nav_right under [automation], keeping comments."""
+    text = path.read_text() if path.exists() else ""
+    out, section = [], ""
+    seen = {"nav_left": False, "nav_right": False}
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            section = stripped[1:-1]
+        m = re.match(r"^(\s*)(nav_left|nav_right)\s*=", line)
+        if m and section == "automation":
+            key = m.group(2)
+            value = nav_left if key == "nav_left" else nav_right
+            out.append("%s%s = %d" % (m.group(1), key, value))
+            seen[key] = True
+        else:
+            out.append(line)
+    if not all(seen.values()):
+        if "[automation]" not in text:
+            out += ["", "[automation]"]
+        for key, value in (("nav_left", nav_left), ("nav_right", nav_right)):
+            if not seen[key]:
+                out.append("%s = %d" % (key, value))
+    path.write_text("\n".join(out) + "\n")
+
+
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(
+        description="Automatically jailbreak a PS4 from the LAN.")
+    p.add_argument("--config", default="config.toml",
+                   help="TOML config (default: config.toml)")
+    p.add_argument("--host", help="console IP (overrides config)")
+    p.add_argument("--once", action="store_true",
+                   help="single attempt, then exit (0 = jailbroken)")
+    p.add_argument("--probe", action="store_true",
+                   help="show discovery, status and jailbreak ports")
+    p.add_argument("--derive-index", action="store_true",
+                   help="read app.db over FTP and write nav_left/nav_right "
+                        "for this console (needs a jailbroken console)")
+    p.add_argument("--patch-browser-slot", action="store_true",
+                   help="rewrite app.db so the browser is the third visible "
+                        "tile; other tiles keep their order (reboot needed)")
+    p.add_argument("--dry-run", action="store_true",
+                   help="with --patch-browser-slot: plan only, do not upload")
+    p.add_argument("--ftp-port", type=int, default=2121,
+                   help="GoldHEN FTP port for --derive-index (default 2121)")
+    p.add_argument("--pair", action="store_true",
+                   help="one-time setup: harvest the credential over FTP and "
+                        "verify the login (no phone app needed)")
+    p.add_argument("--pin", default="",
+                   help="optional 8-digit PIN from Add Device; only needed if "
+                        "the console refuses the credential")
+    p.add_argument("--capture", action="store_true",
+                   help="with --pair: wait for the phone app to hand over a "
+                        "credential (legacy fallback; normally unnecessary)")
+    p.add_argument("--credential", default="",
+                   help="reuse an existing user-credential string")
+    p.add_argument("--simulate", action="store_true",
+                   help="run against a scripted console (self-test)")
+    p.add_argument("--simulate-fail", action="store_true",
+                   help="with --simulate: the exploit never succeeds")
+    p.add_argument("--no-serve", action="store_true",
+                   help="do not start the host page server")
+    p.add_argument("-v", "--verbose", action="store_true")
+    return p.parse_args(argv)
+
+
+def main(argv=None) -> int:
+    args = parse_args(argv)
+    config_path = Path(args.config).resolve()
+    cfg = load_config(config_path)
+    load_credentials(cfg, config_path)
+    if args.host:
+        cfg.host = args.host
+    if args.no_serve:
+        cfg.serve = False
+    setup_logging(cfg, args.verbose)
+
+    if args.pair:
+        pin = (args.pin or "").replace(" ", "")
+        if pin and (not pin.isdigit() or len(pin) != 8):
+            LOG.error("--pin must be the 8 digits shown by "
+                      "Settings > Mobile App Connection Settings > Add Device")
+            return 2
+        return do_pair(cfg, config_path, pin, args.credential,
+                       args.ftp_port, args.capture)
+
+    if args.probe:
+        return do_probe(cfg)
+
+    if args.patch_browser_slot:
+        if not cfg.host:
+            LOG.error("--patch-browser-slot needs --host or console.host")
+            return 2
+        try:
+            report, changed, _ = patch_browser_slot(
+                cfg.host, args.ftp_port, dry_run=args.dry_run)
+        except Exception as err:
+            LOG.error("cannot patch the browser slot: %s", err)
+            return 2
+        for table, old, target, shift, total, wrote in report:
+            was = ("slot %d" % (old + 1)) if old is not None else "off-strip"
+            now = 3 if wrote or old is None else old + 1
+            print("  %s: browser was %s of %d -> slot %d%s" % (
+                table, was, total, now,
+                " (shifted %d later tile(s))" % shift if shift else ""))
+        if not changed:
+            print("already in slot 3; database not written")
+        elif args.dry_run:
+            print("dry run: database not written")
+        else:
+            print("database written; reboot the console to load it")
+        return 0
+
+    if args.derive_index:
+        if not cfg.host:
+            LOG.error("--derive-index needs --host or console.host in the config")
+            return 2
+        try:
+            slot, before, total = derive_browser_index(cfg.host, args.ftp_port)
+        except Exception as err:
+            LOG.error("cannot derive the browser slot: %s", err)
+            return 2
+        nav_left = max(35, total + 5)
+        write_nav_config(config_path, nav_left, slot)
+        LOG.info("browser tile is visible slot %d of %d; wrote nav_left=%d "
+                 "nav_right=%d to %s", slot, total, nav_left, slot, config_path)
+        for i, (prio, tid, name) in enumerate(before):
+            print("  slot %d: %s (%s, priority %d)" % (i, name, tid, prio))
+        print("  slot %d: %s <- browser" % (slot, BROWSER_TILE_ID))
+        return 0
+
+    simulating = args.simulate or args.simulate_fail
+    if simulating:
+        console = SimConsole(fail=args.simulate_fail)
+        probe = SimProbe(fail=args.simulate_fail)
+        cfg.serve = False
+        cfg.settle_seconds = 0.05
+        cfg.select_user_wait_seconds = 0.05
+        cfg.boot_settle_seconds = 0.05
+        cfg.key_delay_seconds = 0.01
+        cfg.nav_left = 3
+        cfg.nav_right = 1
+        cfg.jail_timeout_seconds = 0.2
+        cfg.retry_delay_seconds = 0.05
+        cfg.console_wait_seconds = 5.0
+        cfg.poll_seconds = 0.1
+    else:
+        if not cfg.credential:
+            LOG.error("no credential. Pair once: python autojb.py --pair --pin XXXXXXXX")
+            return 2
+        console = RealConsole(cfg)
+        probe = PortProbe(cfg.jail_ports)
+
+    server = None
+    if cfg.serve:
+        try:
+            server = HostServer(cfg)
+            server.start()
+        except OSError as err:
+            LOG.error("cannot serve host page on %s:%d: %s",
+                      cfg.bind, cfg.http_port, err)
+            return 2
+
+    orch = Orchestrator(cfg, console, probe)
+
+    def _stop(signum, frame):
+        LOG.info("signal %s, stopping", signum)
+        if server:
+            server.stop()
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGINT, _stop)
+    signal.signal(signal.SIGTERM, _stop)
+
+    try:
+        if args.once or simulating:
+            return 0 if orch.run_once(wait_for_console=True) else 1
+        orch.watch()
+        return 0
+    finally:
+        if server:
+            server.stop()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ps4-slopvisor"
+# Packaging requires a version field; the runtime identity is payload/BUILD (# b000NN).
+version = "0.0.0"
+description = "Private MCP server and remote-control layer for an exploited PS4"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+ps4-slopvisor = "ps4_slopvisor.cli:main"
+
+[tool.setuptools]
+packages = ["ps4_slopvisor"]

@@ -1,0 +1,15 @@
+[Unit]
+Description=slopchain: PS4 jailbreak + slopkit
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/slopchain
+ExecStart=/opt/slopchain/.venv/bin/python /opt/slopchain/slopchain.py watch
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

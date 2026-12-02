@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.env
+runs/
+screenshots/
+*.log
+cloud/grant.key
+cloud/*.db
+cloud/*.db-*
+!payload/service.log
+payload/slopvisor-*.elf

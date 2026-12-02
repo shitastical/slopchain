@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+config.toml
+credentials.json
+# third-party exploit bundles: keep the README, ignore the payloads
+host/*
+!host/README.md
+
+# local run logs
+*.log

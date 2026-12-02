@@ -1,0 +1,24 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode/hy4-flash-free",
+  "permission": {
+    "edit": "allow",
+    "bash": "allow",
+    "external_directory": "allow"
+  },
+  "mcp": {
+    "rea": {
+      "type": "local",
+      "command": ["true"],
+      "enabled": false
+    },
+    "ps4-slopvisor": {
+      "type": "local",
+      "command": ["python3", "-m", "ps4_slopvisor", "mcp"],
+      "environment": {
+        "PS4_SCREENSHOT_TIMEOUT": "45"
+      },
+      "enabled": true
+    }
+  }
+}

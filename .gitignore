@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+runs/
+*.log
+state.json
+slopbreak/config.toml
+slopbreak/credentials.json
+slopbreak/state.json
+slopkit/runs/
+slopkit/screenshots/
+slopkit/.pytest_cache/
+slopkit/*.egg-info/
