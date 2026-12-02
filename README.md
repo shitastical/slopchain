@@ -31,7 +31,7 @@ required for setup or for the automatic jailbreak.
 
 | Firmware | Route | State |
 |---|---|---|
-| **13.52** | `/relapse/` | **Verified on the test console** |
+| **13.52** | `/relapse/` | **Verified on PS4 Slim** |
 | 12.00–13.50, 14.00–14.02 | `/afterglow/` | Upstream-supported, not tested here |
 | 4.50–5.07, 6.70–11.52 | `/legacy/` | Upstream-supported, not tested here |
 | 5.08–6.69 | refusal page | No public browser chain in these sources |
@@ -165,7 +165,7 @@ TECHNICAL.md                    complete shareable writeup
   **Enable GoldHEN** with the custom icon.
 - The last full cold boot measured **49 s** from DDP detection to GoldHEN FTP.
   The timing was then trimmed to a ~6–7 s detection-to-attempt budget, but that
-  run has not been repeated because the test console powered off during the
+  run has not been repeated because the PS4 Slim powered off during the
   restart and could not be woken remotely. The 30 s target is **not proven
   yet**; see `TECHNICAL.md` for the exact breakdown.
 

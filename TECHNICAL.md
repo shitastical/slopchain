@@ -147,7 +147,7 @@ after the new file is written. Icons are backed up and verified by SHA-256 the
 same way. The patch is applied during `setup` **before** slopkit/pairing and a
 failure is reported without aborting the rest of setup.
 
-Observed result on the test console: the browser tile is at the third
+Observed result on the PS4 Slim: the browser tile is at the third
 position, titled `Enable GoldHEN`, with the custom gold `GoldHEN` icon. The
 screenshot is at `runs/pairing-screen.png`.
 
@@ -283,7 +283,7 @@ poll_seconds = 1
 The orchestrator now waits for the host page's actual GET and polls FTP every
 250 ms. The intended detection -> attempt budget is roughly 6–7 s, leaving the
 browser chain as the dominant cost. **The trimmed cold-boot run has not been
-measured yet**: the test console powered off during the restart attempt and
+measured yet**: the PS4 Slim powered off during the restart attempt and
 could not be woken over the network. The 49 s number above is the last
 complete cold-boot measurement; do not present the 30 s target as proven until
 that run is repeated with the console physically powered on.
