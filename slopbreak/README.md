@@ -242,7 +242,7 @@ never probed, because an empty connection can kill it.
 - **Verified on one real 13.52 console** (`system-version: 13520001`), two cold
   boots. The other routed firmwares use upstream chains but are untested here.
 - **The slopkit payload is 13.52-only.** It contains 13.52 kernel offsets, so
-  `slopchain` refuses to stage or inject it on any other firmware. The browser
+  `slopvisor` refuses to stage or inject it on any other firmware. The browser
   jailbreak and GoldHEN still work there; screenshots, the virtual pad and FTP
   need offsets for that firmware before they can be enabled.
 - `start-title` cannot boot the browser, which is why the service walks the home

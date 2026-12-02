@@ -63,6 +63,13 @@ LOG = logging.getLogger("autojb")
 # "Enable GoldHEN" and sits at sortPriority 10, i.e. the third visible tile
 # from the left (after Homebrew Store at 6 and SSPI at 8).
 BROWSER_TILE_ID = "NPXS20102"
+BROWSER_TITLE_NAME = "Enable GoldHEN"
+BROWSER_ICON_DIR = Path(__file__).resolve().parent / "assets"
+BROWSER_ICON_FILES = (
+    ("icon0.png", "GoldHEN.png"),
+    ("icon0_4k.png", "GoldHEN-4k.png"),
+)
+BROWSER_REMOTE_ICON_DIR = "/system_ex/app/NPXS20102/sce_sys"
 DEFAULT_JAIL_PORTS = (2121,)  # GoldHEN FTP only; never probe BinLoader 9090
 
 STATE_LOCK = threading.Lock()
@@ -74,6 +81,9 @@ STATE = {
     "last_success": None,
     "last_error": None,
     "attempts": 0,
+    # Set by the host server when the PS4 browser fetches a page.  The
+    # orchestrator waits for this instead of sleeping a fixed settle time.
+    "page_requested_at": None,
 }
 
 
@@ -103,19 +113,19 @@ class Config:
     # automation
     select_user: bool = True
     select_user_key: str = "enter"
-    select_user_wait_seconds: float = 6.0
-    boot_settle_seconds: float = 8.0
-    key_delay_seconds: float = 0.55
+    select_user_wait_seconds: float = 1.0
+    boot_settle_seconds: float = 1.0
+    key_delay_seconds: float = 0.2
     nav_delay_seconds: float = 0.05
-    nav_left: int = 35
+    nav_left: int = 10
     nav_right: int = 2
     press_keys: list = field(default_factory=lambda: ["enter"])
-    settle_seconds: float = 12.0
+    settle_seconds: float = 2.0
     close_after_jail: bool = True
-    jail_timeout_seconds: float = 90.0
+    jail_timeout_seconds: float = 45.0
     attempts: int = 3
-    retry_delay_seconds: float = 5.0
-    poll_seconds: float = 20.0
+    retry_delay_seconds: float = 2.0
+    poll_seconds: float = 1.0
     console_wait_seconds: float = 180.0
     wake_from_standby: bool = False
     jail_ports: list = field(default_factory=lambda: list(DEFAULT_JAIL_PORTS))
@@ -720,6 +730,11 @@ class HostServer:
 
             def do_GET(self):  # noqa: N802 - stdlib naming
                 path = self.path.split("?", 1)[0]
+                # The PS4's page request is the real "exploit host is being
+                # loaded" event.  Asset GETs also count: the important part is
+                # that the browser reached this server after the Enter press.
+                if self._ps4_firmware() is not None:
+                    set_state(page_requested_at=time.monotonic())
                 if path.endswith(".appcache"):
                     self._serve_manifest()
                     return
@@ -907,7 +922,9 @@ class Orchestrator:
             ok, port = self._jail()
             if ok:
                 return True, port
-            time.sleep(2)
+            # GoldHEN's FTP listener is usually up within a second of the
+            # chain finishing.  A two-second poll added avoidable latency.
+            time.sleep(0.25)
         return False, None
 
     def open_browser(self, select_user: bool = False) -> None:
@@ -925,11 +942,11 @@ class Orchestrator:
             time.sleep(cfg.select_user_wait_seconds)
 
         self.console.key("ps")
-        time.sleep(1.2)
+        time.sleep(0.6)
         # If PS opened the home menu, Circle closes it. At the home screen
         # itself Circle is a no-op.
         self.console.key("back")
-        time.sleep(0.8)
+        time.sleep(0.3)
 
         LOG.info("home screen: left x%d, right x%d, X",
                  cfg.nav_left, cfg.nav_right)
@@ -941,8 +958,21 @@ class Orchestrator:
             self.console.key("right")
             time.sleep(cfg.key_delay_seconds)
         time.sleep(cfg.key_delay_seconds)
+        # Clear the prior page event, press Enter, then wait for the browser's
+        # actual HTTP request instead of always burning settle_seconds.
+        set_state(page_requested_at=None)
         self.console.key("enter")
-        time.sleep(cfg.settle_seconds)
+        started = time.monotonic()
+        deadline = started + max(0.2, cfg.settle_seconds)
+        while time.monotonic() < deadline:
+            with STATE_LOCK:
+                hit = STATE.get("page_requested_at")
+            if hit is not None and hit >= started:
+                LOG.info("host page requested after %.2fs", hit - started)
+                return
+            time.sleep(0.03)
+        LOG.warning("host page not requested within %.1fs; continuing",
+                    cfg.settle_seconds)
 
     # -- one pass ---------------------------------------------------------
     def run_once(self, wait_for_console: bool = True) -> bool:
@@ -1308,19 +1338,21 @@ def derive_browser_index(host: str, ftp_port: int = 2121,
 
 
 def _patch_table(con, table: str):
-    """Force NPXS20102 to the third top-level visible slot in one table.
+    """Force NPXS20102 to slot 3 and name it Enable GoldHEN.
 
-    Only sortPriority is written. If the browser is already third with a
-    strict gap around it, nothing is touched. When there is no integer gap
-    between slots 2 and 3, the tiles after the browser are shifted up by the
-    smallest amount, preserving their relative order.
+    sortPriority and titleName are the only columns written. If the browser
+    is already third with a strict gap around it and already named, nothing
+    is touched. When there is no integer gap between slots 2 and 3, the
+    tiles after the browser are shifted up by the smallest amount,
+    preserving their relative order.
     """
     browser = con.execute(
-        "SELECT sortPriority, visible, parentFolderId FROM %s "
+        "SELECT sortPriority, visible, parentFolderId, titleName FROM %s "
         "WHERE titleId=?" % table, (BROWSER_TILE_ID,)).fetchone()
     if browser is None:
         return None
-    current, visible, parent = browser
+    current, visible, parent, title = browser
+    rename = str(title or "") != BROWSER_TITLE_NAME
     in_strip = bool(visible) and not parent
     rows = list(con.execute(
         "SELECT titleId, sortPriority FROM %s WHERE visible=1 AND "
@@ -1336,7 +1368,11 @@ def _patch_table(con, table: str):
         below = rest[0][1] if rest else None
         if ((above is None or above < current) and
                 (below is None or current < below)):
-            return old, current, 0, len(rows), False
+            if rename:
+                con.execute(
+                    "UPDATE %s SET titleName=? WHERE titleId=?" % table,
+                    (BROWSER_TITLE_NAME, BROWSER_TILE_ID))
+            return old, current, 0, len(rows), False, rename
 
     if len(first_two) < 2:
         target = (first_two[-1][1] + 1) if first_two else 0
@@ -1354,18 +1390,21 @@ def _patch_table(con, table: str):
             target = second + 1
 
     con.execute(
-        "UPDATE %s SET sortPriority=?, visible=1, parentFolderId=NULL, "
-        "positionInFolder=NULL WHERE titleId=?" % table,
-        (target, BROWSER_TILE_ID))
-    return old, target, shift, len(rows), True
+        "UPDATE %s SET sortPriority=?, titleName=?, visible=1, "
+        "parentFolderId=NULL, positionInFolder=NULL WHERE titleId=?" % table,
+        (target, BROWSER_TITLE_NAME, BROWSER_TILE_ID))
+    return old, target, shift, len(rows), True, rename
 
 
 def patch_browser_slot(host: str, ftp_port: int = 2121,
-                       dry_run: bool = False, timeout: float = 20.0):
-    """Move the browser tile to slot 3 on any console, read-modify-write.
+                       dry_run: bool = False, timeout: float = 20.0,
+                       icon_dir: str | Path | None = None):
+    """Move the browser to slot 3, rename it, and install the GoldHEN icon.
 
-    Returns (report, changed, patched_bytes). A pre-patch copy is stored on
-    the console and beside the local backup before anything is replaced.
+    Returns (report, icons, changed, patched_bytes).  The DB is written with
+    the titleName and sortPriority together, then both the standard and 4K
+    icons are backed up and replaced.  A pre-patch copy of every file is
+    stored on the console and beside the local backup before it is replaced.
     """
     original, remote = ftp_get_db(host, ftp_port, timeout)
     with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as fh:
@@ -1380,9 +1419,9 @@ def patch_browser_slot(host: str, ftp_port: int = 2121,
         for table in tables:
             result = _patch_table(con, table)
             if result:
-                old, target, shift, total, wrote = result
-                report.append((table, old, target, shift, total, wrote))
-                changed = changed or wrote
+                old, target, shift, total, wrote, renamed = result
+                report.append((table, old, target, shift, total, wrote, renamed))
+                changed = changed or wrote or renamed
         if changed:
             con.commit()
             integrity = con.execute("PRAGMA integrity_check").fetchone()[0]
@@ -1393,24 +1432,67 @@ def patch_browser_slot(host: str, ftp_port: int = 2121,
     finally:
         os.unlink(tmp)
 
-    if changed and not dry_run:
-        ftp = ftplib.FTP()
-        ftp.connect(host, ftp_port, timeout=timeout)
-        ftp.login()
-        stamp = time.strftime("%Y%m%d-%H%M%S")
-        pre = remote + ".pre_slot3_" + stamp
-        ftp.storbinary("STOR " + pre, io.BytesIO(original))
-        ftp.storbinary("STOR " + remote, io.BytesIO(patched))
-        check = io.BytesIO()
-        ftp.retrbinary("RETR " + remote, check.write)
-        ftp.quit()
-        if check.getvalue() != patched:
-            raise RuntimeError("upload verification failed; pre-patch copy is %s" % pre)
-        LOG.info("pre-patch copy on console: %s", pre)
+    base = Path(icon_dir) if icon_dir else BROWSER_ICON_DIR
+    icons = []
+    for remote_name, local_name in BROWSER_ICON_FILES:
+        local = base / local_name
+        remote_icon = BROWSER_REMOTE_ICON_DIR + "/" + remote_name
+        wanted = local.read_bytes() if local.is_file() else None
+        icons.append((remote_name, remote_icon, local, wanted))
+
+    if dry_run:
+        return (report, [(name, remote_icon, None, local, wanted)
+                         for name, remote_icon, local, wanted in icons],
+                changed, patched)
+
+    ftp = ftplib.FTP()
+    ftp.connect(host, ftp_port, timeout=timeout)
+    ftp.login()
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    try:
+        if changed:
+            pre = remote + ".pre_slot3_" + stamp
+            ftp.storbinary("STOR " + pre, io.BytesIO(original))
+            ftp.storbinary("STOR " + remote, io.BytesIO(patched))
+            check = io.BytesIO()
+            ftp.retrbinary("RETR " + remote, check.write)
+            if check.getvalue() != patched:
+                raise RuntimeError("upload verification failed; pre-patch copy is %s" % pre)
+            LOG.info("pre-patch copy on console: %s", pre)
+            backup = Path.home() / "Desktop" / "ps4-db-backup"
+            if backup.is_dir():
+                (backup / ("app.db.pre_slot3." + stamp + ".bak")).write_bytes(original)
+
+        icon_report = []
         backup = Path.home() / "Desktop" / "ps4-db-backup"
-        if backup.is_dir():
-            (backup / ("app.db.pre_slot3." + stamp + ".bak")).write_bytes(original)
-    return report, changed, patched
+        for name, remote_icon, local, wanted in icons:
+            if wanted is None:
+                LOG.warning("icon asset missing: %s", local)
+                icon_report.append((name, remote_icon, None, local, None))
+                continue
+            old = io.BytesIO()
+            try:
+                ftp.retrbinary("RETR " + remote_icon, old.write)
+                previous = old.getvalue()
+            except ftplib.error_perm:
+                previous = None
+            if previous == wanted:
+                icon_report.append((name, remote_icon, False, local, wanted))
+                continue
+            if previous is not None:
+                pre = remote_icon + ".pre_goldhen_" + stamp
+                ftp.storbinary("STOR " + pre, io.BytesIO(previous))
+                if backup.is_dir():
+                    (backup / (name + ".pre_goldhen_" + stamp + ".bak")).write_bytes(previous)
+            ftp.storbinary("STOR " + remote_icon, io.BytesIO(wanted))
+            check = io.BytesIO()
+            ftp.retrbinary("RETR " + remote_icon, check.write)
+            if check.getvalue() != wanted:
+                raise RuntimeError("icon upload verification failed: %s" % remote_icon)
+            icon_report.append((name, remote_icon, True, local, wanted))
+    finally:
+        ftp.quit()
+    return report, icon_report, changed, patched
 
 
 def write_nav_config(path: Path, nav_left: int, nav_right: int) -> None:
@@ -1508,23 +1590,38 @@ def main(argv=None) -> int:
             LOG.error("--patch-browser-slot needs --host or console.host")
             return 2
         try:
-            report, changed, _ = patch_browser_slot(
+            report, icons, changed, _ = patch_browser_slot(
                 cfg.host, args.ftp_port, dry_run=args.dry_run)
         except Exception as err:
-            LOG.error("cannot patch the browser slot: %s", err)
+            LOG.error("cannot patch the browser tile: %s", err)
             return 2
-        for table, old, target, shift, total, wrote in report:
+        for table, old, target, shift, total, wrote, renamed in report:
             was = ("slot %d" % (old + 1)) if old is not None else "off-strip"
             now = 3 if wrote or old is None else old + 1
-            print("  %s: browser was %s of %d -> slot %d%s" % (
+            print("  %s: browser was %s of %d -> slot %d%s%s" % (
                 table, was, total, now,
-                " (shifted %d later tile(s))" % shift if shift else ""))
+                " (shifted %d later tile(s))" % shift if shift else "",
+                ", renamed" if renamed else ""))
+        for name, remote_icon, icon_changed, local, wanted in icons:
+            if wanted is None:
+                print("  %s: local icon missing (%s); icon not changed" %
+                      (name, local))
+            elif icon_changed is False:
+                print("  %s: already up to date" % name)
+            elif args.dry_run:
+                print("  %s: would install %s (%d bytes)" %
+                      (name, local.name, len(wanted)))
+            else:
+                print("  %s: installed %s (%d bytes)" %
+                      (name, local.name, len(wanted)))
         if not changed:
-            print("already in slot 3; database not written")
+            print("browser already in slot 3 and named Enable GoldHEN; "
+                  "database unchanged")
         elif args.dry_run:
-            print("dry run: database not written")
+            print("dry run: database and icons not written")
         else:
-            print("database written; reboot the console to load it")
+            print("browser tile patched; reboot the console to load the "
+                  "new name and icons")
         return 0
 
     if args.derive_index:

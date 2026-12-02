@@ -14,7 +14,7 @@ Keep the files together; `jb.js` loads `core.js`, `mem.js`, `int64.js`,
 `ps4_offsets.js`, and `rpc_worker.js`, then fetches `patches/1352.bin` and
 `goldhen.bin`.
 
-Serve it through `slopchain once` or `slopchain watch`; `slopbreak` binds
+Serve it through `slopvisor once` or `slopvisor watch`; `slopbreak` binds
 `0.0.0.0:8000` and sends `.appcache` as `text/cache-manifest`. Do not open
 it from `file://` on the console.
 

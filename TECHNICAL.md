@@ -1,0 +1,351 @@
+# slopchain: technical writeup
+
+**One complete chain to fuck Sony.**
+
+slopchain is a private, no-UI PS4 jailbreak package. It discovers a console on
+the LAN, serves the correct browser exploit for that firmware, waits for
+GoldHEN, installs a console-side service called **slopkit**, and optionally
+renames the PS4 browser tile to **Enable GoldHEN** with a custom icon and a
+registered remote-play credential.
+
+The project is split into three pieces:
+
+| Piece | Path | Role |
+|---|---|---|
+| **slopvisor** | `slopvisor.py` | The bridge CLI. Discovery, setup, watch loop, pairing, OCR, service control. |
+| **slopbreak** | `slopbreak/` | Firmware routing, HTTP host, XMB automation, browser-tile patch, GoldHEN detection. |
+| **slopkit** | `slopkit/` | The on-console payload and Python client: pad, screenshots, FTP, installs, MCP. |
+
+`slopchain` is the complete package. `slopvisor` is the bridge, not the whole
+project.
+
+---
+
+## 1. Design constraints
+
+1. **No UI on the console.** The browser page is the entry point; the user
+   should not have to tap a button on the exploit page.
+2. **One host, many firmwares.** A single HTTP endpoint routes by the PS4
+   browser's User-Agent, but each firmware still gets its real chain. There is
+   no pretend "universal" exploit page.
+3. **13.52 is the proven path.** It stays on the local Relapse host. Other
+   routes are upstream-supported but not verified on this hardware.
+4. **No LLM or MCP dependency.** The setup and watch loop are plain Python.
+   MCP is an optional control surface for slopkit, not part of the boot path.
+5. **No empty BinLoader probes.** Port 9090 is never opened just to test it.
+   A payload is sent at most once per attempt; an empty connection can kill
+   GoldHEN's BinLoader.
+6. **AppCache is a contract.** Manifests are served as
+   `text/cache-manifest`, always `200`, never `304`, and their body includes
+   hashes of every cached asset and the GoldHEN payload.
+7. **Credentials stay local.** `slopbreak/config.toml` and
+   `slopbreak/credentials.json` are gitignored. The credential is a bearer
+   token for the console's remote-control service.
+
+---
+
+## 2. Firmware matrix
+
+Firmware codes are `major * 100 + minor` (`13.52 -> 1352`, `14.02 -> 1402`),
+which avoids float comparisons.
+
+| Firmware | Route | Status |
+|---|---|---|
+| 4.50–5.07 | `/legacy/` (WebKitty barebone) | Upstream-supported, not tested here |
+| 5.08–6.69 | `/unsupported.html` | Refused: no public browser chain in these sources |
+| 6.70–11.52 | `/legacy/` (WebKitty barebone) | Upstream-supported, not tested here |
+| 12.00–13.50 | `/afterglow/` | Upstream-supported, not tested here |
+| **13.52** | **`/relapse/`** | **Verified on the local console** |
+| 13.53–13.99 | `/unsupported.html` | Refused |
+| 14.00–14.02 | `/afterglow/` | Upstream-supported, not tested here |
+| > 14.02 | `/unsupported.html` | Refused |
+
+The browser UA is parsed for both `PlayStation 4 13.52` and
+`PlayStation 4/14.02` forms. On a restored tab, entry pages are re-routed
+through `/` so a page saved for one firmware cannot run on another.
+
+The **slopkit payload is 13.52-only**. It is compiled against 13.52 kernel
+offsets. On every other firmware the browser chain can still install GoldHEN,
+but `slopvisor setup`, `kit`, `capture` and `pair` refuse to load this ELF.
+Screenshot, virtual-pad and FTP support for another firmware needs that
+firmware's offsets first; they are not portable.
+
+---
+
+## 3. Boot path
+
+`slopvisor watch` is the service path. The loop is deliberately small:
+
+1. Read DDP status. If the console is offline, sleep `poll_seconds` (1 s) and
+   retry.
+2. If the console is in standby and `wake_from_standby` is enabled, send the
+   wake packet.
+3. Probe only GoldHEN FTP (`2121`). If it is open, the console is already
+   jailbroken; do nothing.
+4. Otherwise wait `boot_settle_seconds` (1 s), then drive the XMB:
+   - select the user at the login screen (`select_user_key`, default Enter);
+   - press PS, close the quick menu with Circle;
+   - clamp to the leftmost tile with Left, step Right to `NPXS20102`, press X.
+5. Wait for the browser to request the host page (`page_requested_at`), with
+   `settle_seconds` only as a fallback.
+6. For 13.52, `press_keys` is empty: `relapse/index.html` starts `jb.js` on
+   load, so no extra button press is needed.
+7. Poll FTP every 250 ms until `jail_timeout_seconds` expires.
+8. On success, press PS to leave the browser and return to the home screen.
+
+The host routes `/` by firmware:
+
+- `/relapse/` serves the proven 13.52 page;
+- `/afterglow/` serves a no-countdown boot page that redirects to
+  `jb.html?afterglow=run&mode=goldhen`;
+- `/legacy/` serves the WebKitty barebone tree;
+- anything else gets an explicit unsupported page.
+
+### AppCache
+
+The HTTP handler is not a plain static server. For any `.appcache` request it:
+
+- resolves the manifest relative to the requested directory, refusing `..`;
+- reads every `CACHE:` entry (not `NETWORK:` / `FALLBACK:`);
+- hashes each asset's bytes plus `goldhen.bin`;
+- injects `# bundle <sha256>` and `# payload <sha256>` into the body;
+- returns `200` with `Content-Type: text/cache-manifest`, no
+  `Last-Modified`, and no conditional `304` path;
+- adds `Cache-Control: no-cache, no-store, must-revalidate`.
+
+Static assets also strip `If-Modified-Since`, `If-None-Match`, `If-Range` and
+`Range`, because the PS4 AppCache requires real `200` responses for every
+cached entry.
+
+---
+
+## 4. Browser tile patch
+
+`slopbreak/autojb.py` patches the browser tile over GoldHEN FTP:
+
+- database: `/system_data/priv/appmeta/...` (the `app.db` discovered by
+  `ftp_get_db`);
+- tile: `NPXS20102`;
+- icon directory: `/system_ex/app/NPXS20102/sce_sys`;
+- icons: `icon0.png` (512×512 RGBA) and `icon0_4k.png` (660×660 RGB).
+
+The database patch finds every `tbl_appbrowse%` table and changes only
+`titleName` and `sortPriority` (plus `visible` / `parentFolderId` /
+`positionInFolder` when the browser has to be moved into the root strip).
+The target is `titleName = "Enable GoldHEN"`, third visible tile, with a
+strict integer gap around it. If there is no gap, the tiles after the browser
+are shifted by the smallest amount while preserving their relative order.
+
+The operation is idempotent: if the browser is already third, named, and has a
+gap, nothing is written. Before replacing `app.db`, the old file is uploaded
+to the console as `app.db.pre_slot3_<timestamp>` and verified byte-for-byte
+after the new file is written. Icons are backed up and verified by SHA-256 the
+same way. The patch is applied during `setup` **before** slopkit/pairing and a
+failure is reported without aborting the rest of setup.
+
+Observed result on the test console: the browser tile is at the third
+position, titled `Enable GoldHEN`, with the custom gold `GoldHEN` icon. The
+screenshot is at `runs/pairing-screen.png`.
+
+---
+
+## 5. Pairing and the Add Device code
+
+Pairing needs only the console account credential and GoldHEN FTP; it does
+not need slopkit.
+
+1. **Credential harvest.** If a credential already exists, `do_pair` tries it.
+   A registered console accepts it and the command exits `0`.
+2. **Firmware read without a credential.** `console_firmware()` first tries
+   authenticated DDP, then falls back to unauthenticated DDP `search()`. This
+   matters before the first pairing: without it, a fresh 13.52 install looked
+   like "unknown firmware" and skipped the screenshot path.
+3. **13.52 screenshot/OCR.** If login is refused, `pair()`:
+   - connects the virtual pad and captures the TV with SHARE;
+   - crops the PIN region and runs Tesseract with a digits-only whitelist;
+   - picks an 8-digit candidate;
+   - if the code is not on screen, calls `open_add_device()` to walk
+     Settings > Mobile App Connection Settings > Add Device, captures again,
+     and OCRs again;
+   - submits the code with `do_pair`.
+4. **Other firmwares.** Screenshot/pad OCR is refused because slopkit has
+   13.52 offsets only. `pair()` prompts for the 8-digit TV code instead.
+   `--no-auto` disables both screenshotting and prompting.
+
+The production CLI re-execs itself into `slopchain/.venv/bin/python` before
+importing any project module, so a plain `python3 slopvisor.py ...` still has
+`pyps4_2ndscreen`, Pillow and Tesseract available.
+
+The Add Device walker is intentionally a separate, best-effort step. It uses
+the same virtual pad and assumes the English XMB layout; if it cannot find the
+code, the command falls back to the typed PIN prompt. It is not allowed to
+break the rest of setup.
+
+---
+
+## 6. slopkit injection
+
+slopkit is the console-side payload (`slopkit/payload/slopvisor.elf`,
+`profile=full`, live build `b00054`/`b00055` depending on the staged copy).
+The bridge:
+
+1. checks port 9103; if it already answers, does nothing;
+2. refuses to stage or send the ELF unless the console is 13.52;
+3. uploads it to `/data/payloads/slopvisor.elf` and
+   `/user/data/payloads/slopvisor.elf` (GoldHEN AutoRun);
+4. sends it **once** to GoldHEN BinLoader on 9090, without a prior empty
+   connection;
+5. waits for 9103 and reports the build/pid.
+
+After a successful jailbreak, `watch` re-stages the payload so the next cold
+boot has it available before the exploit runs.
+
+---
+
+## 7. Verification and timing
+
+### Automated tests
+
+`slopchain/slopbreak/tests/` currently has 22 tests:
+
+- 14 router/host tests: firmware parsing, every route range, unsupported
+  ranges, restored-tab re-routing, MIME types, AppCache hashing and no-304
+  behavior, status JSON, and the 13.52-only kit gate;
+- 2 kit-gate tests;
+- 6 pairing/tile tests: non-13.52 PIN prompt behavior, `--no-auto`, invalid
+  PIN rejection before login, rename-in-place, move-to-slot-3, and icon
+  upload/database verification.
+
+Command:
+
+```bash
+cd slopchain/slopbreak
+../.venv/bin/python -m unittest discover -s tests -v
+```
+
+Latest result: **22 tests, OK** (7.4 s). `python3 slopvisor.py status` also
+passes after the venv re-exec change.
+
+### Setup
+
+`.venv/bin/python slopvisor.py setup --no-auto` completed in **5.00 s** on
+13.52 with:
+
+```text
+browser icons already up to date
+browser tile: already patched
+slopkit already live: slopvisor-b00054 (pid 46)
+firmware: 13.52
+setup complete: GoldHEN + browser tile + slopkit + pairing
+```
+
+The same command under the system Python previously failed on a missing
+`pyps4_2ndscreen`; the CLI now re-execs the project venv automatically.
+
+### Cold-boot timing
+
+A full restart on 2026-12-02 produced this log:
+
+```text
+01:37:04 INFO    console 192.168.0.2: 200 / None
+01:37:09 INFO    picking the user and walking to the browser tile (NPXS20102)
+01:37:10 INFO    selecting the user at the login screen
+01:37:22 INFO    home screen: left x37, right x2, X
+01:37:33 WARNING host page not requested within 8.0s; continuing
+01:37:33 INFO    attempt 1/3: pressing  on the page
+01:37:54 INFO    jailbreak is up (port 2121 open) in 49s
+```
+
+That is **detection -> FTP in 49 s**, over the 45 s target. The breakdown was:
+
+- 5 s `boot_settle_seconds`;
+- 5 s `select_user_wait_seconds`;
+- ~8 s of XMB key latency and `nav_left=37`;
+- 8 s fallback `settle_seconds` because the restored page came from cache and
+  made no HTTP request;
+- ~20 s for the browser chain itself to finish.
+
+The timing was then trimmed to:
+
+```toml
+select_user_wait_seconds = 1
+boot_settle_seconds = 1
+key_delay_seconds = 0.2
+nav_left = 10
+settle_seconds = 2
+poll_seconds = 1
+```
+
+The orchestrator now waits for the host page's actual GET and polls FTP every
+250 ms. The intended detection -> attempt budget is roughly 6–7 s, leaving the
+browser chain as the dominant cost. **The trimmed cold-boot run has not been
+measured yet**: the test console powered off during the restart attempt and
+could not be woken over the network. The 49 s number above is the last
+complete cold-boot measurement; do not present the 30 s target as proven until
+that run is repeated with the console physically powered on.
+
+### Pairing
+
+- Live Add Device code was captured by the virtual pad + SHARE screenshot,
+  OCR'd, and accepted by `pair --pin` (exit `0`).
+- After registration, `pair --no-auto` exits `0` using the harvested
+  credential without a PIN.
+- The temporary no-credential path exercised the 13.52 firmware read over DDP
+  and the credential-harvest fast path; the screenshot/OCR branch is covered
+  by the live capture above and the non-13.52 tests, but a full no-credential
+  automatic run still needs a console with the device removed.
+
+---
+
+## 8. Reproducing it
+
+```bash
+git clone https://github.com/shitastical/slopchain.git
+cd slopchain
+sudo apt install tesseract-ocr
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+cp slopbreak/config.example.toml slopbreak/config.toml
+# set console.host, or let discovery find it
+python3 slopvisor.py setup
+python3 slopvisor.py watch
+```
+
+On the console, open `http://<LAN-IP>:8000/` once. The PS4 browser restores
+that page after a reboot; `watch` then serves the cached no-UI page on every
+boot.
+
+Systemd unit: `systemd/slopvisor.service` (runs `slopvisor.py watch`).
+
+---
+
+## 9. Limitations and open work
+
+- **5.08–6.69** has no public browser chain in these sources and is refused.
+- **Sub-4.50** is outside the WebKitty matrix and is refused.
+- **Non-13.52 slopkit** (pad, screenshots, FTP) needs kernel offsets for that
+  firmware; the browser jailbreak still works.
+- **Add Device automation** is English-XMB and menu-position dependent. It is
+  best-effort and falls back to the typed PIN. A deterministic state-machine
+  based on OCR of the current screen is the next robustness step.
+- **Afterglow/WebKitty routes** are upstream-supported but not tested on local
+  hardware.
+- **Cold-boot target** is not yet proven under 30 s with the trimmed timing;
+  the last complete run was 49 s.
+- The PS4 browser can serve the restored page from AppCache without an HTTP
+  GET. The GET wait is therefore an optimization, not a correctness
+  dependency; `settle_seconds` remains a fallback.
+
+---
+
+## 10. Security notes
+
+- `slopbreak/credentials.json` is a bearer token for the console's
+  remote-control service. It is gitignored and must stay that way.
+- The host is LAN-only by default (`0.0.0.0:8000`) and does not expose an
+  authenticated control API. Do not port-forward it.
+- The browser tile patch writes only tile metadata and two icon files. The
+  original database is backed up on the console and locally before a write.
+- The service never opens a bare connection to 9090. Any tooling added later
+  must preserve that rule.

@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""slopchain - one private package for the PS4 jailbreak and console kit.
+"""slopvisor - the bridge CLI for the slopchain project.
 
-    slopchain discover          find the console on the LAN
-    slopchain setup             jail, install slopkit, pair if needed
-    slopchain watch             keep the jail alive and slopkit loaded
-    slopchain once              one jail attempt, then exit
-    slopchain kit               upload/start slopkit and print its build
-    slopchain capture           screenshot the console and OCR the Add Device PIN
-    slopchain pair --auto       pair, using the TV screen when a PIN is needed
-    slopchain status            host, ports, payload and config state
-    slopchain mcp               run the slopkit MCP server over stdio
+    slopvisor discover          find the console on the LAN
+    slopvisor setup             jail, install slopkit, pair if needed
+    slopvisor watch             keep the jail alive and slopkit loaded
+    slopvisor once              one jail attempt, then exit
+    slopvisor kit               upload/start slopkit and print its build
+    slopvisor capture           screenshot the console and OCR the Add Device PIN
+    slopvisor pair --auto       pair, using the TV screen when a PIN is needed
+    slopvisor status            host, ports, payload and config state
+    slopvisor mcp               run the slopkit MCP server over stdio
 
-slopbreak is the old ps4-autojb tree; slopkit is the old ps4-slopvisor tree.
+slopchain is the whole project. slopbreak is the old ps4-autojb tree; slopkit
+is the old ps4-slopvisor tree.
 """
 
 from __future__ import annotations
@@ -27,6 +28,27 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+_VENV = ROOT / ".venv"
+
+
+def _reexec_in_venv() -> None:
+    """Run the CLI with the project venv even if the user typed `python3`.
+
+    The console dependencies live in `.venv`; silently running the system
+    interpreter made `setup` stop halfway through with a missing
+    `pyps4_2ndscreen`.  Re-exec before importing any of the project modules.
+    """
+    python = _VENV / "bin" / "python"
+    try:
+        if python.is_file() and Path(sys.prefix).resolve() != _VENV.resolve():
+            os.execv(str(python), [str(python), str(Path(__file__).resolve()),
+                                    *sys.argv[1:]])
+    except OSError:
+        pass
+
+
+_reexec_in_venv()
+
 BREAK_DIR = ROOT / "slopbreak"
 KIT_DIR = ROOT / "slopkit"
 PAYLOAD = KIT_DIR / "payload" / "slopvisor.elf"
@@ -49,7 +71,7 @@ def say(message: str = "") -> None:
 
 
 def fail(message: str) -> "NoReturn":
-    raise SystemExit(f"slopchain: {message}")
+    raise SystemExit(f"slopvisor: {message}")
 
 
 def _port_open(host: str, port: int, timeout: float = 0.7) -> bool:
@@ -122,27 +144,46 @@ def upload_payload(host: str) -> list[str]:
 
 
 def console_firmware(cfg, host: str) -> str | None:
-    """Read the console's DDP ``system-version`` without probing any port."""
-    if not getattr(cfg, "credential", ""):
-        return None
-    try:
-        from pyps4_2ndscreen.ps4 import Ps4Legacy  # noqa: PLC0415
+    """Read the console's DDP ``system-version`` without probing any port.
 
-        ps4 = Ps4Legacy(host, cfg.credential,
-                        device_name=cfg.device_name,
-                        port=cfg.udp_port)
+    DDP discovery itself is unauthenticated, so this must work before the
+    first pairing.  Otherwise a fresh 13.52 install looks like "unknown
+    firmware", skips the screenshot path, and asks for a typed PIN.
+    """
+    version = None
+    if getattr(cfg, "credential", ""):
         try:
-            status = ps4.get_status()
-        finally:
+            from pyps4_2ndscreen.ps4 import Ps4Legacy  # noqa: PLC0415
+
+            ps4 = Ps4Legacy(host, cfg.credential,
+                            device_name=cfg.device_name,
+                            port=cfg.udp_port)
             try:
-                ps4.close()
-            except Exception:
-                pass
-    except Exception as err:
-        say(f"  ! could not read firmware: {err}")
+                status = ps4.get_status()
+            finally:
+                try:
+                    ps4.close()
+                except Exception:
+                    pass
+            version = (status or {}).get("system-version")
+        except Exception as err:
+            say(f"  ! credential status failed ({err}); using DDP")
+
+    if version is None:
+        try:
+            from pyps4_2ndscreen.ddp import search  # noqa: PLC0415
+
+            for device in search(timeout=2):
+                if str(device.get("host-ip")) == str(host):
+                    version = device.get("system-version")
+                    break
+        except Exception as err:
+            say(f"  ! could not read firmware: {err}")
+            return None
+
+    if not version:
         return None
-    return _autojb().firmware_from_system_version(
-        (status or {}).get("system-version"))
+    return _autojb().firmware_from_system_version(version)
 
 
 def ensure_kit(host: str, *, upload: bool = True, wait: float = 30.0,
@@ -230,6 +271,41 @@ def capture(host: str, save_to: str | Path | None = None, cfg=None):
     return target, shot
 
 
+def open_add_device(host: str, cfg=None) -> None:
+    """Drive the XMB to Settings > Mobile App Connection Settings > Add Device.
+
+    Only used after a first screenshot found no code.  The pad is already
+    attached by `capture`; leaving it attached avoids the profile cross-tap
+    that would cancel an Add Device sheet.
+    """
+    ensure_kit(host, quiet=True, cfg=cfg)
+    con = console_for(host)
+    con.pad_connect(user_id=1, assign=True)
+
+    def tap(button: str, pause: float = 0.12) -> None:
+        con.pad_tap(button, 40)
+        time.sleep(pause)
+
+    say("opening Add Device on the console")
+    tap("ps", 0.8)
+    tap("circle", 0.4)
+    tap("up", 0.4)
+    # Clamp to the notifications icon, then walk to Settings (7th icon).
+    for _ in range(10):
+        tap("left", 0.04)
+    for _ in range(7):
+        tap("right", 0.18)
+    tap("cross", 0.8)
+    # Settings remembers its last selection; clamp to the top, then move to
+    # Mobile App Connection Settings.  This list includes the GoldHEN entry.
+    for _ in range(20):
+        tap("up", 0.04)
+    for _ in range(12):
+        tap("down", 0.12)
+    tap("cross", 0.8)
+    tap("cross", 1.2)
+
+
 def _ocr_lines(path: Path, psm: str) -> list[tuple[str, int, int, int, int]]:
     """Return (digits, left, top, width, height) for each OCR line."""
     result = subprocess.run(
@@ -301,41 +377,99 @@ def ocr_pin(image_path: str | Path) -> list[str]:
     return [digits for digits, _ in sorted(best.items(), key=lambda item: -item[1])]
 
 
+def _ask_pin(firmware: str | None) -> str:
+    """Read the 8-digit Add Device code from the person at the terminal.
+
+    Screenshot/OCR needs the 13.52 slopkit payload.  Every other firmware
+    (and an unknown firmware) uses this prompt instead of pretending the
+    pad and screenshot path is portable.
+    """
+    if firmware and firmware != KIT_FIRMWARE:
+        say(f"firmware {firmware}: screenshot pairing is unavailable "
+            f"(slopkit has {KIT_FIRMWARE} offsets only)")
+    else:
+        say("screenshot pairing is unavailable; enter the code from the TV")
+    say("On the PS4: Settings > Mobile App Connection Settings > Add Device")
+    for _ in range(3):
+        try:
+            code = input("8-digit Add Device code: ").strip()
+        except EOFError:
+            return ""
+        if re.fullmatch(r"\d{8}", code):
+            return code
+        say("that is not exactly 8 digits; try again")
+    return ""
+
+
 def pair(cfg, config_path: Path, host: str, *, pin: str = "",
          auto: bool = True) -> int:
-    autojb = _autojb()
-    ensure_kit(host, cfg=cfg)
+    """Register this host with the console.
 
+    Pairing only needs GoldHEN's FTP/DDP endpoint; it does not need the
+    13.52-only slopkit ELF.  The screenshot/OCR shortcut is kept for 13.52.
+    On any other firmware, ask for the code shown on the TV instead.
+    """
+    autojb = _autojb()
+    firmware = console_firmware(cfg, host)
+
+    if pin and not re.fullmatch(r"\d{8}", pin):
+        say("PIN must be exactly 8 digits")
+        return 2
     if pin:
         return autojb.do_pair(cfg, config_path, pin, "", 2121, False)
 
-    say("trying the harvested credential without a PIN")
+    say(f"firmware: {firmware or 'unknown'}; trying the harvested credential "
+        "without a PIN")
     rc = autojb.do_pair(cfg, config_path, "", "", 2121, False)
     if rc == 0:
         return 0
     if not auto:
+        say("pairing needs the Add Device code; re-run with --pin or "
+            "without --no-auto")
         return rc
+
+    if firmware != KIT_FIRMWARE:
+        code = _ask_pin(firmware)
+        if not code:
+            return rc
+        return autojb.do_pair(cfg, config_path, code, "", 2121, False)
 
     say("login was refused; looking at the TV for the Add Device PIN")
     try:
         image, _ = capture(host, cfg=cfg)
     except Exception as err:
         say(f"  ! could not capture the screen: {err}")
-        return rc
+        code = _ask_pin(firmware)
+        return (autojb.do_pair(cfg, config_path, code, "", 2121, False)
+                if code else rc)
     say(f"screenshot: {image}")
     candidates = ocr_pin(image)
     if not candidates:
-        say("no 8-digit PIN found. Open Settings > Mobile App Connection Settings "
-            "> Add Device, keep the code on screen, and run: slopchain pair --auto")
-        return rc
+        # The person may not have opened Add Device yet.  Walk there with the
+        # same pad used for the screenshot, then look again.  No LLM, no phone
+        # app, and no typed code on 13.52.
+        try:
+            open_add_device(host, cfg=cfg)
+            image, _ = capture(host, cfg=cfg)
+            say(f"screenshot: {image}")
+            candidates = ocr_pin(image)
+        except Exception as err:
+            say(f"  ! could not open Add Device: {err}")
+    if not candidates:
+        say("no 8-digit PIN found in the screenshot")
+        code = _ask_pin(firmware)
+        return (autojb.do_pair(cfg, config_path, code, "", 2121, False)
+                if code else rc)
 
     say("PIN candidates: " + ", ".join(candidates[:3]))
     for candidate in candidates[:3]:
         say(f"trying PIN {candidate}")
         if autojb.do_pair(cfg, config_path, candidate, "", 2121, False) == 0:
             return 0
-    say("none of the candidates were accepted; re-run when the Add Device code is visible")
-    return rc
+    say("none of the screenshot candidates were accepted")
+    code = _ask_pin(firmware)
+    return (autojb.do_pair(cfg, config_path, code, "", 2121, False)
+            if code else rc)
 
 
 def ensure_jail(cfg, config_path: Path, host: str, autojb) -> bool:
@@ -451,16 +585,55 @@ def cmd_setup(args) -> int:
         say("jailbreak failed")
         return 2
 
+    browser_ready = False
     try:
-        ping = ensure_kit(host, cfg=cfg)
+        report, icons, db_changed, _ = autojb.patch_browser_slot(host)
+        for table, old, target, shift, total, wrote, renamed in report:
+            slot = old + 1 if old is not None else "?"
+            say(f"browser {table}: slot {slot}/{total}" +
+                (" renamed" if renamed else "") +
+                (f" shifted={shift}" if shift else ""))
+        installed = [name for name, _, changed, _, wanted in icons
+                     if wanted is not None and changed]
+        missing = [name for name, _, _, _, wanted in icons
+                   if wanted is None]
+        if installed:
+            say("browser icons installed: " + ", ".join(installed))
+        elif missing:
+            say("browser icon assets missing: " + ", ".join(missing))
+        else:
+            say("browser icons already up to date")
+        say("browser tile: " + ("database updated" if db_changed else
+                                "already patched"))
+        browser_ready = True
     except Exception as err:
-        say(f"slopkit: {err}")
-        return 2
-    say(f"slopkit {ping.get('build')} is ready")
+        say(f"browser tile: {err} (continuing; pairing does not need it)")
+
+    firmware = console_firmware(cfg, host)
+    kit_ready = False
+    if firmware == KIT_FIRMWARE:
+        try:
+            ping = ensure_kit(host, cfg=cfg)
+            kit_ready = True
+            say(f"slopkit {ping.get('build')} is ready")
+        except Exception as err:
+            # Pairing only needs GoldHEN.  Do not turn a missing slopkit
+            # payload into a failed setup; the browser jailbreak is separate.
+            say(f"slopkit: {err}")
+            say("continuing with pairing; slopkit can be retried with 'kit'")
+    else:
+        say(f"slopkit: skipped on {firmware or 'unknown firmware'}; the "
+            f"payload has {KIT_FIRMWARE} offsets only")
 
     rc = pair(cfg, config_path, host, pin=args.pin or "", auto=not args.no_auto)
     if rc == 0:
-        say("setup complete: GoldHEN + slopkit + pairing")
+        extras = ["GoldHEN"]
+        if browser_ready:
+            extras.append("browser tile")
+        if kit_ready:
+            extras.append("slopkit")
+        extras.append("pairing")
+        say("setup complete: " + " + ".join(extras))
     else:
         say("setup reached the pairing step but it did not complete")
     return rc
@@ -496,8 +669,8 @@ def cmd_mcp(args) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="slopchain",
-        description="PS4 jailbreak + console kit in one private package",
+        prog="slopvisor",
+        description="slopchain bridge: PS4 jailbreak + console kit",
     )
     parser.add_argument("--config", default=str(DEFAULT_CONFIG),
                         help="slopbreak TOML (default: slopbreak/config.toml)")
@@ -522,16 +695,16 @@ def build_parser() -> argparse.ArgumentParser:
     ocr.add_argument("image")
     ocr.set_defaults(func=cmd_ocr)
 
-    pairing = sub.add_parser("pair", help="pair the console, with PIN OCR fallback")
+    pairing = sub.add_parser("pair", help="pair the console, with a PIN prompt")
     pairing.add_argument("--pin", default="", help="8 digits from Add Device")
     pairing.add_argument("--no-auto", action="store_true",
-                         help="do not screenshot/OCR when login is refused")
+                         help="do not screenshot/OCR or prompt for a PIN")
     pairing.set_defaults(func=cmd_pair)
 
-    setup = sub.add_parser("setup", help="jail + slopkit + pair in one pass")
+    setup = sub.add_parser("setup", help="jail + pair (+ slopkit on 13.52)")
     setup.add_argument("--pin", default="", help="8 digits from Add Device")
     setup.add_argument("--no-auto", action="store_true",
-                       help="do not screenshot/OCR when login is refused")
+                       help="do not screenshot/OCR or prompt for a PIN")
     setup.set_defaults(func=cmd_setup)
 
     once = sub.add_parser("once", help="one jail attempt, then exit")
@@ -557,7 +730,7 @@ def main(argv=None) -> int:
     except KeyboardInterrupt:
         return 130
     except Exception as err:
-        say(f"slopchain: {err}")
+        say(f"slopvisor: {err}")
         return 2
 
 

@@ -32,11 +32,11 @@ exploit_url = ""
 select_user = true
 select_user_key = "enter"
 # Time for the login / home screen to settle before the D-pad walk.
-select_user_wait_seconds = 8
+select_user_wait_seconds = 1
 # Extra wait after the console first answers DDP (cold boot is slow).
-boot_settle_seconds = 10
+boot_settle_seconds = 1
 # Pause between D-pad presses. Too fast and the shell drops a press.
-key_delay_seconds = 0.55
+key_delay_seconds = 0.2
 # Smaller gap for the clamp sweep; the shell handles taps fine this close.
 nav_delay_seconds = 0.05
 # From the leftmost tile: nav_left is a clamp, then nav_right reaches
@@ -45,19 +45,19 @@ nav_delay_seconds = 0.05
 # or `--derive-index` to read this DB's order and write both values. Manual
 # method: /system_data/priv/mms/app.db -> tbl_appbrowse_* -> sortPriority
 # (on this console Homebrew Store=6, SSPI=8, browser=10).
-nav_left = 35
+nav_left = 10
 nav_right = 2
 # The local host page auto-runs on load; no keypress is needed.
 press_keys = []
 # How long to wait for the cached page to render before polling for the jail.
-settle_seconds = 6
+settle_seconds = 2
 # How long to wait for the exploit to finish (WebKit + kernel can be slow).
 jail_timeout_seconds = 45
 # Attempts per boot before giving up until the next poll.
 attempts = 3
-retry_delay_seconds = 3
+retry_delay_seconds = 2
 # How often watch mode looks at the console.
-poll_seconds = 10
+poll_seconds = 1
 # How long --once waits for the console to be switched on.
 console_wait_seconds = 180
 # Wake the console if it is in rest mode (usually not wanted).
