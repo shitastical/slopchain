@@ -89,9 +89,10 @@ This is the only test that proves the claim:
    `.venv/bin/python autojb.py --once -v`
 3. Power the console **off**, wait for it to be fully off.
 4. Power it on with the button. Do not touch a controller.
-5. Watch. The latest complete run was **31 s** with the right-only path, raw-PS
-   Welcome-screen fallback, and stale-pad cleanup. Expect roughly 28–35 s on
-   this console; the 30 s target is close but not consistently proven.
+5. Watch. The latest complete run was **31 s** with the right-only path,
+   login-refusal raw-PS fallback, immediate PS, and stale-pad cleanup. Expect
+   roughly 28–35 s on this console; the sub-30 target is close but not
+   consistently proven.
 
 Success looks like:
 
@@ -102,7 +103,11 @@ DEBUG   Login Successful
 INFO    home screen: right x1, X
 INFO    jailbreak is up (port 2121 open) in 31s
 INFO    leaving the browser (PS)
+INFO    key ps
 ```
+
+There is no notification hold between the jail line and PS. A cached page can
+omit the GET line entirely; that is expected.
 
 A cached page can log `no host request` and still be running; the FTP probe is
 the success signal.

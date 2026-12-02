@@ -117,8 +117,8 @@ class Config:
     # automation
     select_user: bool = True
     select_user_key: str = "enter"
-    select_user_wait_seconds: float = 0.5
-    boot_settle_seconds: float = 0.75
+    select_user_wait_seconds: float = 0.3
+    boot_settle_seconds: float = 0.3
     key_delay_seconds: float = 0.15
     nav_delay_seconds: float = 0.05
     nav_left: int = 0
@@ -134,13 +134,13 @@ class Config:
     press_keys: list = field(default_factory=lambda: ["enter"])
     settle_seconds: float = 2.0
     close_after_jail: bool = True
-    # Keep the page alive after GoldHEN answers so its delayed slopbreak
-    # notification can land after GoldHEN's own toast.
-    post_jail_notify_seconds: float = 2.6
+    # Reserved hold; 0 closes the browser the instant GoldHEN answers, which
+    # makes the page's second toast best-effort.
+    post_jail_notify_seconds: float = 0.0
     jail_timeout_seconds: float = 45.0
     attempts: int = 3
     retry_delay_seconds: float = 2.0
-    poll_seconds: float = 1.0
+    poll_seconds: float = 0.25
     console_wait_seconds: float = 180.0
     wake_from_standby: bool = False
     jail_ports: list = field(default_factory=lambda: list(DEFAULT_JAIL_PORTS))
@@ -383,7 +383,7 @@ class RealConsole:
                     self._ps4.open()
                 self._ps4.connection.remote_control(BUTTONS["ps"])
                 LOG.info("sent unauthenticated PS for the controller screen")
-                time.sleep(1.0)
+                time.sleep(0.3)
                 if name == "ps":
                     return True
                 return bool(self._ps4.remote_control(name))
@@ -1236,16 +1236,13 @@ class Orchestrator:
             if ok:
                 LOG.info("jailbreak is up (port %s open) in %.0fs",
                          port, time.monotonic() - t0)
-                self._drop_stale_virtual_pad()
                 if cfg.close_after_jail:
-                    # The page posts its slopbreak toast just after this
-                    # window; closing the browser earlier kills it.
-                    if cfg.post_jail_notify_seconds > 0:
-                        LOG.info("holding the page %.1fs for the notification",
-                                 cfg.post_jail_notify_seconds)
-                        time.sleep(cfg.post_jail_notify_seconds)
+                    # No hold: GoldHEN answering is the signal to leave the
+                    # browser.  The pad cleanup happens after PS so it cannot
+                    # delay the close.
                     LOG.info("leaving the browser (PS)")
                     self.console.key("ps")
+                self._drop_stale_virtual_pad()
                 set_state(state="jailbroken", jailbroken=True,
                           last_success=time.time(), last_error=None)
                 return True
@@ -1273,7 +1270,6 @@ class Orchestrator:
                 if status is None:
                     set_state(state="offline", jailbroken=False)
                     LOG.debug("console offline")
-                    self.console.press_ps_raw()
                     time.sleep(cfg.poll_seconds)
                     continue
 

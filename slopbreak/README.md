@@ -18,11 +18,11 @@ is the component, not the whole package.
 4. Opens the browser, waits for the page's HTTP GET, and polls GoldHEN FTP.
 5. Leaves the browser and returns to the home screen once the jail is up.
 
-On 13.52 the page auto-runs `jb.js`, so no second button press is needed. Once
-the chain is up, the page writes a real top-left PS4 system notification:
-**`slopbreak loaded`**. GoldHEN sends its own notification first; its message
-lives inside the private GoldHEN payload, so this adds ours instead of editing
-theirs.
+On 13.52 the page auto-runs `jb.js`, so no second button press is needed. The
+page also asks for a top-left **`slopbreak loaded`** notification, but PS is
+sent immediately when GoldHEN answers and the browser closes, so that second
+toast is best-effort and may be cut off. GoldHEN's own notification still
+appears; its message lives inside the private GoldHEN payload.
 
 ## Current entry point
 
@@ -126,10 +126,10 @@ http_port = 8000
 root = "host"
 
 [automation]
-boot_settle_seconds = 0.75
+boot_settle_seconds = 0.3
 select_user = true
 select_user_key = "enter"
-select_user_wait_seconds = 0.5
+select_user_wait_seconds = 0.3
 settle_seconds = 4
 nav_settle_seconds = 0.9
 nav_left = 0                  # normal path is right-only
@@ -137,7 +137,7 @@ nav_right = 1
 nav_fallback = true
 nav_fallback_left = 0
 nav_fallback_right = 1
-poll_seconds = 1
+poll_seconds = 0.25
 jail_timeout_seconds = 45
 ```
 
@@ -153,12 +153,12 @@ project name. Timing rationale and failure modes are in
 - The tile was visually confirmed at slot 3 as **Enable GoldHEN** with the
   custom icon.
 - The latest full run measured **31 s** detection → FTP
-  (2026-12-02 03:52:27–03:52:57): console answered at `03:52:27`, one Right at
-  `03:52:33`, host page requested at `03:52:37`, jail at `03:52:57`. The
-  stale virtual pad was removed and the final PS was sent at `03:53:00`.
-  The 30 s target is not yet consistently proven; raw older runs (61 s, 58 s,
-  49 s, 35 s) are in [PROOF.md](PROOF.md) and
-  [../TECHNICAL.md](../TECHNICAL.md).
+  (2026-12-02 04:27:23–04:27:53): console answered at `04:27:23`, the one Right
+  and X landed at `04:27:29–30`, and jail was up at `04:27:53`. PS was sent in
+  the same second, with no notification hold; the stale virtual pad was removed
+  after PS. The page came from AppCache, so there was no GET. The sub-30 target
+  is not yet consistently proven; raw older runs (61 s, 58 s, 49 s, 35 s) are in
+  [PROOF.md](PROOF.md) and [../TECHNICAL.md](../TECHNICAL.md).
 - Full timing breakdown and limits: [../TECHNICAL.md](../TECHNICAL.md).
 
 ## Documentation
@@ -188,7 +188,8 @@ project name. Timing rationale and failure modes are in
   so verify `nav_right` against `app.db` after reordering. A console that
   restores *inside* a folder still needs a deliberate folder-exit model.
 - GoldHEN's own load notification cannot be replaced without rebuilding its
-  private payload. `slopbreak` sends a separate system notification after it.
+  private payload. `slopbreak` asks for a separate notification, but PS closes
+  the browser immediately, so that second toast is best-effort.
 - Nothing survives a kernel panic; a power cut ends the jail.
 - The credential is a bearer token for console control. It is gitignored; do
   not share verbose `TX:` logs.

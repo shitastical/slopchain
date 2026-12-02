@@ -1,9 +1,9 @@
 # Proof
 
 > **Current result (2026-12-02):** a complete automatic boot reached GoldHEN in
-> **31 s** with the one-Right path, raw-PS Welcome-screen fallback, and stale
-> virtual-pad cleanup. The 30 s target is close but not yet consistently
-> proven. The authoritative timing breakdown and limits are in
+> **31 s** with the one-Right path, login-refusal raw-PS fallback, and stale
+> virtual-pad cleanup. PS was sent immediately, with no notification hold. The
+> sub-30 target is close but not yet consistently proven. The authoritative timing breakdown and limits are in
 > [../TECHNICAL.md](../TECHNICAL.md). The older sections below are preserved
 > raw evidence from the original `autojb.py` runs; they are historical, not the
 > current boot path.
@@ -15,22 +15,25 @@ and timestamps, and states plainly what it does and does not establish.
 bring it to a running GoldHEN without any controller, phone or human input after
 the power button.
 
-**Current result:** the 2026-12-02 run reached GoldHEN FTP in **31 s** from the
-console answering DDP. The original proof was two full cold boots on
+**Current result:** the latest 2026-12-02 run reached GoldHEN FTP in **31 s**
+from the console answering DDP. The original proof was two full cold boots on
 2026-12-01 at 61 s and 58 s; those runs established the protocol path and are
 kept below as the historical baseline.
 
 ```text
-03:52:27 console 192.168.0.2: 200 / None
-03:52:33 home screen: right x1, X
-03:52:37 host page requested after 3.13s
-03:52:57 jailbreak is up (port 2121 open) in 31s
-03:53:00 leaving the browser (PS)
+04:27:23 console 192.168.0.2: 200 / None
+04:27:24 selecting the user at the login screen
+04:27:29 home screen: right x1, X
+04:27:53 jailbreak is up (port 2121 open) in 31s
+04:27:53 leaving the browser (PS)
+04:27:53 key ps
 ```
 
-The virtual DualShock left by an earlier capture was removed after the jail, so
-it no longer leaves the console on the controller-assignment prompt. The final
-PS is still sent after the 2.6 s notification hold.
+The page came from AppCache, so this run has no host-GET line. The final PS is
+sent the instant GoldHEN answers; there is no notification hold. The virtual
+DualShock left by an earlier capture is removed after PS, so the cleanup cannot
+delay the browser close and the console does not stay on the
+controller-assignment prompt.
 
 ---
 

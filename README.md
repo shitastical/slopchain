@@ -113,21 +113,24 @@ python3 slopvisor.py mcp            # slopkit MCP over stdio (optional)
 
 ## How the automatic jailbreak works
 
-`slopvisor watch` polls DDP every second. When the console comes back from a
+`slopvisor watch` polls DDP every 250 ms. When the console comes back from a
 reboot it:
 
 1. probes GoldHEN FTP (`2121`) and does nothing if the console is already
    jailbroken;
-2. clears the Welcome screen with a raw PS packet if DDP login is refused,
-   waits `boot_settle_seconds`, selects the profile with Enter if the login
-   screen is up, then waits `nav_settle_seconds`;
+2. waits `boot_settle_seconds`, then selects the profile with Enter. If the
+   Welcome screen is up, DDP login is refused: the service sends a raw PS
+   packet and retries the same Enter. It does not send PS while the console is
+   still booting, because that can auto-open the wrong XMB tile; then it waits
+   `nav_settle_seconds`;
 3. steps right **once** to `NPXS20102` and presses X. There is no Circle and
    no left movement in the normal path. It waits briefly for the browser's
    HTTP GET; if DDP then reports a different foreground app, the fallback
    repeats one Right. A cached page can open without a GET, so a missing
    request alone does not trigger the retry;
 4. serves the firmware-specific page and polls FTP every 250 ms;
-5. on success, presses PS to leave the browser and returns to the home screen.
+5. on success, presses PS immediately to leave the browser and returns to the
+   home screen. There is no notification hold.
 
 For 13.52 the page auto-runs `jb.js` on load, so there is no second button
 press. The host is not a normal static server: every AppCache manifest is
@@ -190,10 +193,13 @@ TECHNICAL.md                    complete shareable writeup
 - The browser tile was visually confirmed at the third slot as
   **Enable GoldHEN** with the custom icon.
 - The latest full run measured **31 s** from DDP detection to GoldHEN FTP
-  (2026-12-02 03:52:27–03:52:57), with the page requested at 3.13 s and the
-  browser chain taking about 20 s. The raw-PS fallback, one-Right walk, and
-  stale-pad cleanup were all exercised. The 30 s target is close but **not yet
-  consistently proven**; see `TECHNICAL.md` for the breakdown.
+  (2026-12-02 04:27:23–04:27:53), with the cached page opening without a GET
+  and the browser chain taking about 23 s. The console answered at `04:27:23`,
+  the one Right and X landed at `04:27:29–30`, GoldHEN was up at `04:27:53`,
+  and PS was sent in the same second. The raw-PS fallback, one-Right walk, and
+  stale-pad cleanup were all exercised. The sub-30 target is close but **not
+  consistently proven**; 31 s is the accepted stable balance. See
+  `TECHNICAL.md` for the breakdown.
 
 ## Limits
 

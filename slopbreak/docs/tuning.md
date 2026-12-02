@@ -7,26 +7,29 @@ and how it fails.
 ## Measured on 13.52
 
 The latest complete run measured **31 s** from DDP detection to GoldHEN FTP
-(2026-12-02 03:52:27–03:52:57) with the current right-only path
-(`nav_left = 0`), raw-PS Welcome-screen fallback, and stale-pad cleanup.
+(2026-12-02 04:27:23–04:27:53) with the current right-only path
+(`nav_left = 0`), login-refusal raw-PS fallback, immediate PS, and stale-pad
+cleanup.
 
 ```text
-03:52:27 console 192.168.0.2: 200 / None
-03:52:33 home screen: right x1, X
-03:52:37 host page requested after 3.13s
-03:52:57 jailbreak is up (port 2121 open) in 31s
+04:27:23 console 192.168.0.2: 200 / None
+04:27:24 selecting the user at the login screen
+04:27:29 home screen: right x1, X
+04:27:53 jailbreak is up (port 2121 open) in 31s
+04:27:53 leaving the browser (PS)
 ```
 
-The earlier full runs (61 s, 58 s, 49 s, 35 s) are preserved in
-[../PROOF.md](../PROOF.md) and [../../TECHNICAL.md](../../TECHNICAL.md). The
-30 s target is close but not consistently proven: this run was 1 s over.
+The page was served from AppCache, so there is no GET line. The earlier full
+runs (61 s, 58 s, 49 s, 35 s) are preserved in [../PROOF.md](../PROOF.md) and
+[../../TECHNICAL.md](../../TECHNICAL.md). The sub-30 target is close but not
+consistently proven: this run was 1 s over.
 
 ## The knobs
 
 | Setting | Default | Raise it when | Lower it when |
 |---|---|---|---|
-| `boot_settle_seconds` | 0.75 | the walk starts before the login screen paints and X does nothing | you have measured a faster boot — do not guess |
-| `select_user_wait_seconds` | 0.5 | PS is pressed before the home screen appears | the home screen is reliably up sooner |
+| `boot_settle_seconds` | 0.3 | the walk starts before the login screen paints and X does nothing | you have measured a faster boot — do not guess |
+| `select_user_wait_seconds` | 0.3 | PS is pressed before the home screen appears | the home screen is reliably up sooner |
 | `settle_seconds` | 4 | the page is still white when X arrives | the page is reliably interactive sooner |
 | `key_delay_seconds` | 0.15 | a right press or X is dropped | the shell keeps up with a shorter gap |
 | `nav_delay_seconds` | 0.05 | taps are dropped during a fallback press | — |
@@ -38,7 +41,8 @@ The earlier full runs (61 s, 58 s, 49 s, 35 s) are preserved in
 | `jail_timeout_seconds` | 45 | the chain is slow on your console (watch for 40 s+) | you want faster retries and the chain is reliably under 25 s |
 | `attempts` | 3 | the chain is flaky | you want a single try per boot |
 | `retry_delay_seconds` | 2 | the browser needs longer to recover after a crash | — |
-| `poll_seconds` | 1 | you want quieter logs | you want faster pickup after power-on |
+| `poll_seconds` | 0.25 | you want quieter logs | you want faster pickup after power-on |
+| `post_jail_notify_seconds` | 0 | you deliberately want the slopbreak toast before the browser closes | keep at 0: PS must close the browser immediately |
 | `console_wait_seconds` | 180 | `--once` gives up before a slow boot | — |
 
 ## How to tune without guessing
@@ -65,8 +69,11 @@ foreground app after X, `nav_fallback` repeats the one-Right path. The package
 never moves left, so `nav_left` and `nav_fallback_left` stay at 0.
 
 On the Welcome screen ("press the PS button to use the controller") DDP login
-is refused. The service sends a raw PS packet on the open control socket before
-login; that fallback is what clears the screen without a real controller.
+is refused. The service sends a raw PS packet on the open control socket and
+retries the same Enter; that fallback is what clears the screen without a real
+controller. Do not send PS while the console is still booting: auto-login can
+finish before the pending Enter, and Enter then opens SSPI instead of the
+profile screen.
 
 A missing HTTP GET is **not** a navigation failure. The PS4 restores the local
 page from AppCache without contacting the host, so the service waits for the GET
@@ -85,7 +92,8 @@ console's own `app.db` with `--derive-index`; do not guess.
 
 ## Expected best case
 
-The browser chain itself is roughly 20 s of the 31 s run. The remaining time is
-boot settle, the DDP login/key gap, and the host page. The 30 s target is not
-proven: this run was 1 s over. The next measurement has to be a full cold boot
-with the same path; do not trim values blindly to chase the last second.
+The browser chain itself is roughly 23 s of the 31 s run. The remaining time is
+the 0.3 s boot settle, the 0.3 s profile wait, the 0.9 s strip settle, and the
+DDP key/login latency. The sub-30 target is not proven: this run was 1 s over.
+The next measurement has to be a full cold boot with the same path; do not trim
+values blindly to chase the last second.

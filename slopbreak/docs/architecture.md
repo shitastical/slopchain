@@ -60,8 +60,8 @@ power on
    ├─ sleep boot_settle_seconds     let the login screen finish painting
    │
    ├─ open_browser(select_user=True)
-   │     ├─ raw PS if login refused clear the Welcome screen
    │     ├─ key enter               pick the user  (if select_user)
+   │     ├─ if login refused: raw PS, retry the same enter
    │     ├─ sleep select_user_wait  wait for the home screen
    │     ├─ sleep nav_settle        wait for the strip to settle
    │     ├─ key right × nav_right  step once to NPXS20102
@@ -74,7 +74,7 @@ power on
    ├─ for attempt in 1..attempts:
    │     ├─ key enter (press_keys)  start the chain
    │     ├─ wait_for_jail(timeout)  poll 2121
-   │     ├─ on success: key ps, stop
+   │     ├─ on success: key ps immediately, then drop the stale pad
    │     └─ on failure: re-open the browser and retry
    │
    └─ idle until the next poll
@@ -82,9 +82,11 @@ power on
 
 The raw PS is not decoration. On the Welcome screen the console refuses DDP
 login while still accepting remote-control packets on the open socket; the raw
-PS clears the screen, then the normal login and profile selection run. The walk
-itself is one Right from the settled home strip. There is no Left and no Circle,
-so a game tile cannot be launched by a sweep.
+PS clears the screen, then the same Enter retries the login and profile
+selection. PS is never sent while the console is still booting: that lets
+auto-login finish first, and Enter then opens SSPI. The walk itself is one
+Right from the settled home strip. There is no Left and no Circle, so a game
+tile cannot be launched by a sweep.
 
 ## State machine
 

@@ -82,17 +82,18 @@ in [`slopbreak/docs/firmware.md`](slopbreak/docs/firmware.md).
 
 `slopvisor watch` is the service path. The loop is deliberately small:
 
-1. Read DDP status. If the console is offline, sleep `poll_seconds` (1 s) and
-   retry.
+1. Read DDP status. If the console is offline, sleep `poll_seconds` (0.25 s)
+   and retry.
 2. If the console is in standby and `wake_from_standby` is enabled, send the
    wake packet.
 3. Probe only GoldHEN FTP (`2121`). If it is open, the console is already
    jailbroken; do nothing.
-4. Otherwise wait `boot_settle_seconds` (0.75 s), then drive the XMB:
-   - if DDP login is refused while the Welcome screen is up, send a raw PS
-     packet on the open control socket (no login), then log in normally;
-   - select the profile with Enter (`select_user_key`), wait
-     `select_user_wait_seconds` for the home screen, then wait
+4. Otherwise wait `boot_settle_seconds` (0.3 s), then drive the XMB:
+   - select the profile with Enter (`select_user_key`); if DDP login is refused
+     because the Welcome screen is up, send a raw PS packet on the open control
+     socket (no login), then retry the same Enter. PS is not sent during boot:
+     doing that early lets auto-login finish before Enter, which opens SSPI;
+   - wait `select_user_wait_seconds` for the home screen, then wait
      `nav_settle_seconds` for the strip;
    - step Right **once** to `NPXS20102` and press X;
    - if DDP reports a different foreground app, the fallback repeats the one
@@ -142,10 +143,12 @@ After a successful chain, `relapse/jb.js` writes a real PS4 notification to
   icon, and `slopbreak loaded` at the message offset;
 - one `write`, then `close`.
 
-The result is a top-left system notification, not a browser banner. GoldHEN
-sends its own notification first; its message is baked into the private
-payload, so the project adds ours rather than editing theirs. The page title
-and the terminal page are `slopbreak`, not `ps4-autojb`.
+The result is a top-left system notification, not a browser banner, when it
+lands before the browser closes. GoldHEN sends its own notification first; its
+message is baked into the private payload, so the project adds ours rather than
+editing theirs. Since PS is sent immediately when GoldHEN answers, the second
+toast is best-effort: there is no notification hold. The page title and the
+terminal page are `slopbreak`, not `ps4-autojb`.
 
 ### Browser start page and the raw13g restore
 
@@ -334,21 +337,24 @@ A later full cold boot on 2026-12-02, including a restored folder, measured
 02:35:25 jailbreak is up (port 2121 open) in 35s
 ```
 
-A later full run on 2026-12-02 measured **31 s** with the current right-only
-path and raw-PS fallback:
+The latest full run on 2026-12-02 measured **31 s** with the current right-only
+path, login-refusal raw-PS fallback, and no notification hold:
 
 ```text
-03:52:27 console 192.168.0.2: 200 / None
-03:52:33 home screen: right x1, X
-03:52:37 host page requested after 3.13s
-03:52:57 jailbreak is up (port 2121 open) in 31s
-03:53:00 leaving the browser (PS)
+04:27:23 console 192.168.0.2: 200 / None
+04:27:24 selecting the user at the login screen
+04:27:29 home screen: right x1, X
+04:27:53 jailbreak is up (port 2121 open) in 31s
+04:27:53 leaving the browser (PS)
+04:27:53 key ps
 ```
 
-The 31 s breakdown is roughly 0.75 s boot settle, 0.5 s profile wait, 0.9 s
-navigation settle, XMB key latency, a 3.13 s page request, and about 20 s for
-the browser chain. The fallback has no left movement
-(`nav_fallback_left=0`, `nav_fallback_right=1`). The 30 s target is close but
+The page was served from AppCache, so there was no HTTP GET line. The 31 s
+breakdown is roughly 0.3 s boot settle, 0.3 s profile wait, 0.9 s navigation
+settle, a few seconds of DDP key/login latency, and about 23 s for the browser
+chain. PS is sent the instant GoldHEN answers; the pad cleanup happens after
+PS and cannot delay it. The fallback has no left movement
+(`nav_fallback_left=0`, `nav_fallback_right=1`). The sub-30 target is close but
 **not consistently proven**: this run was 1 s over. Do not claim sub-30 until
 it is measured repeatedly on a cold boot.
 
@@ -402,11 +408,13 @@ Systemd unit: `systemd/slopvisor.service` (runs `slopvisor.py watch`).
   hardware.
 - **Cold-boot target** is not yet consistently proven under 30 s; the latest
   complete run was 31 s. The remaining second is boot-dependent (mainly the
-  DDP login/key gap), not a fixed config value. The next step is repeated cold
-  boots with the current right-only path, not another blind trim.
+  DDP login/key gap and chain variance), not a fixed config value. The current
+  0.3 s boot/profile waits and 0.25 s poll are the accepted speed/stability
+  balance; the next step is repeated cold boots, not another blind trim.
 - **GoldHEN's own notification** cannot be disabled or renamed through a
-  documented config key; it is inside the private payload. `slopbreak` sends
-  its own system notification after it.
+  documented config key; it is inside the private payload. `slopbreak` asks the
+  page for its own notification, but PS is sent immediately when GoldHEN
+  answers, so that second toast is best-effort and may be cut off.
 - The PS4 browser can serve the restored page from AppCache without an HTTP
   GET. The GET wait is therefore an optimization, not a correctness
   dependency; `settle_seconds` remains a fallback. A missing GET alone does not
