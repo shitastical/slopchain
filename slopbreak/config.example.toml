@@ -39,14 +39,16 @@ boot_settle_seconds = 1
 key_delay_seconds = 0.2
 # Smaller gap for the clamp sweep; the shell handles taps fine this close.
 nav_delay_seconds = 0.05
-# From the leftmost tile: nav_left is a clamp, then nav_right reaches
-# NPXS20102 (titled "Enable GoldHEN"), which opens the cached page.
-# Run `--patch-browser-slot` once to force NPXS20102 to slot 3 on any console,
-# or `--derive-index` to read this DB's order and write both values. Manual
-# method: /system_data/priv/mms/app.db -> tbl_appbrowse_* -> sortPriority
-# (on this console Homebrew Store=6, SSPI=8, browser=10).
-nav_left = 10
-nav_right = 2
+# Fast path: assume the XMB focus is one tile left of NPXS20102 (titled
+# "Enable GoldHEN"), step right once, and press X.  The old left clamp is
+# not on the fast path; it is the recovery path below, used only if DDP
+# reports a different foreground app after that X.  A cached host page can
+# open without an HTTP request, so a missing request alone is not a failure.
+nav_left = 0
+nav_right = 1
+nav_fallback = true
+nav_fallback_left = 10
+nav_fallback_right = 2
 # The local host page auto-runs on load; no keypress is needed.
 press_keys = []
 # How long to wait for the cached page to render before polling for the jail.

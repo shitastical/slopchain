@@ -145,12 +145,12 @@ order.
 
 ## The arithmetic
 
-- The left clamp (`nav_left = 35`) always lands on the **lowest-priority tile**
-  in the strip. 35 is larger than any plausible strip, so it is a clamp, not a
-  count.
 - The browser is at priority 10, and there are exactly **two** tiles below it
   (6 and 8).
-- Therefore `nav_right = 2`, and X lands on `NPXS20102`.
+- The fast path assumes boot focus is on the second tile (the package
+  installer), so `nav_right = 1` and X lands on `NPXS20102`.
+- If focus is anywhere else, the fallback does one left clamp
+  (`nav_fallback_left = 10`) and `nav_fallback_right = 2`.
 
 `NPXS20102` is the system Internet Browser. Its `titleName` is `Enable GoldHEN`
 here because it was renamed on the console — the automation does not care about
@@ -162,8 +162,9 @@ If you install a homebrew app, add a folder, or change themes:
 
 1. Pull `app.db` again (it is rewritten when the home screen changes).
 2. Re-run the query.
-3. `nav_right` = number of rows with `sortPriority` below `NPXS20102`'s.
-4. Leave `nav_left` at 35 unless your strip is longer than 35 tiles.
+3. `nav_right` = 1 while the browser is third; `nav_fallback_right` = 2.
+4. Leave `nav_fallback_left` large enough to clamp the strip; 10 covers the
+   verified console, not every possible install.
 
 Or let the component do it: `python slopbreak/autojb.py --derive-index --host <console-ip>`
 reads `app.db` over FTP (the console must be jailbroken), counts the
@@ -208,20 +209,20 @@ walk checkable instead:
 
 - `running-app-titleid` in the DDP status reports games reliably (the failure
   mode that matters: X landed on a game).
-- The host page server sees the browser's GET when the page actually loads.
+- The host page server sees the browser's GET when the page actually loads, but
+  a cached page can make that GET disappear. The jail probe is the final check.
 
 Anything else in the foreground is treated as untouchable: `_is_game()` returns
 True for *any* title id other than `NPXS20102`, because homebrew ids
 (`QUAK03000`, `LAPY20009`, ...) do not use the `CUSA` prefix. Sending keys while
 an unknown app is foreground is how you launch a game by accident.
 
-## Why the clamp is not waste
+## Why the fast path has a fallback
 
-Boot focus is unknowable. The console can come up on the user screen, the home
-screen, an activity card, or the last game's tile. Pressing X on a game tile
-launches the game, which is the one outcome that makes the automation worse than
-doing nothing.
-
-Clamping left first makes the starting point deterministic regardless of focus,
-and 35 taps at 50 ms spacing cost under a second. The expensive part of a cold
-boot is the exploit, not the D-pad.
+Boot focus is not fully knowable. The console can come up on the user screen,
+the home screen, an activity card, or the last game's tile. The fast path is
+only one Right because the normal focus after user selection is the tile just
+left of the browser. If that assumption is wrong, a different foreground app is
+the one piece of evidence DDP can still report, and that triggers the one-time
+clamp. Keeping the clamp as a fallback avoids the 10-tap sweep on every normal
+boot while preserving the old reliable route.

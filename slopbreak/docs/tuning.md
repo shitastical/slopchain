@@ -1,82 +1,80 @@
 # Tuning
 
 Every number in `[automation]` exists because something was too slow or too
-fast on a real console. This is what each one does, what the measured value was,
+fast on a real console. This is what each one does, what the current default is,
 and how it fails.
 
 ## Measured on 13.52
 
-From the two cold boots in [../PROOF.md](../PROOF.md):
+The last complete cold boot measured **38 s** from DDP detection to GoldHEN FTP
+(2026-12-02): detection at `01:52:16`, control port at `01:52:18`, FTP at
+`01:52:54`. That run still used the old left clamp. The current one-right fast
+path has not yet been cold-boot verified.
 
-| Phase | Measured | Set by |
-|---|---|---|
-| console answers → start of walk | 10 s | `boot_settle_seconds` |
-| login round trip | 4 s | library |
-| X on user screen → PS | 8 s | `select_user_wait_seconds` |
-| clamp + two rights | ~3 s | `nav_left`, `nav_right`, `nav_delay_seconds` |
-| X on tile → page press | 6 s | `settle_seconds` |
-| page press → GoldHEN | 16–23 s | exploit chain (not tunable) |
-| **total** | **58–61 s** | |
+The earlier full runs (58 s, 61 s, 49 s) are preserved in
+[../PROOF.md](../PROOF.md) and [../../TECHNICAL.md](../../TECHNICAL.md).
 
 ## The knobs
 
 | Setting | Default | Raise it when | Lower it when |
 |---|---|---|---|
-| `boot_settle_seconds` | 10 | the walk starts before the login screen paints and X does nothing | you have measured a faster boot — do not guess |
-| `select_user_wait_seconds` | 8 | PS is pressed before the home screen appears, so the walk runs on the user screen | the home screen is reliably up sooner |
-| `settle_seconds` | 6 | the page is still white when X arrives (chain never starts) | the page is reliably interactive sooner |
-| `key_delay_seconds` | 0.55 | a right press or X is dropped | — 0.55 is already fast |
-| `nav_delay_seconds` | 0.05 | taps are dropped (unlikely; the shell keeps up) | — |
-| `nav_left` | 35 | your strip has more than 35 tiles | never below your strip length; it is a clamp |
-| `nav_right` | 2 | a tile was added below the browser | a tile below the browser was removed |
+| `boot_settle_seconds` | 1 | the walk starts before the login screen paints and X does nothing | you have measured a faster boot — do not guess |
+| `select_user_wait_seconds` | 1 | PS is pressed before the home screen appears | the home screen is reliably up sooner |
+| `settle_seconds` | 2 | the page is still white when X arrives | the page is reliably interactive sooner |
+| `key_delay_seconds` | 0.2 | a right press or X is dropped | the shell keeps up with a shorter gap |
+| `nav_delay_seconds` | 0.05 | taps are dropped during the fallback clamp | — |
+| `nav_left` | 0 | the fast path needs a clamp on your console | — |
+| `nav_right` | 1 | the browser moved right in the strip | the browser moved left |
+| `nav_fallback` | true | — | you want a miss to fail instead of sweeping |
+| `nav_fallback_left` | 10 | your strip is longer than 10 tiles | never; it is a clamp |
+| `nav_fallback_right` | 2 | a tile was added below the browser | a tile below the browser was removed |
 | `jail_timeout_seconds` | 45 | the chain is slow on your console (watch for 40 s+) | you want faster retries and the chain is reliably under 25 s |
 | `attempts` | 3 | the chain is flaky | you want a single try per boot |
-| `retry_delay_seconds` | 3 | the browser needs longer to recover after a crash | — |
-| `poll_seconds` | 10 | you want quieter logs | you want faster pickup after power-on |
+| `retry_delay_seconds` | 2 | the browser needs longer to recover after a crash | — |
+| `poll_seconds` | 1 | you want quieter logs | you want faster pickup after power-on |
 | `console_wait_seconds` | 180 | `--once` gives up before a slow boot | — |
 
 ## How to tune without guessing
 
 Run once with `-v` and read the timestamps. Every phase logs its own line:
 
-```
+```text
 INFO  console ...: 200 / None          <- t0
 INFO  picking the user ...             <- t0 + boot_settle
 DEBUG Login Successful
-INFO  home screen: left x35, right x2  <- after select_user_wait
-INFO  attempt 1/3: pressing enter ...  <- after settle_seconds
-INFO  jailbreak is up ... in 58s
+INFO  home screen: right x1, X         <- after select_user_wait
+INFO  jailbreak is up ... in 38s
 ```
 
 If the gap between two lines is bigger than the config value, the console was
 slow, not the config. If the walk starts and nothing happens, the config is too
 small for this console.
 
-## The two numbers that are not timings
+## Navigation and the cached page
 
-**`nav_left` is a clamp.** It must exceed the number of tiles in the strip so
-that the walk always starts from the leftmost one. Making it "exactly right" is
-a pessimisation: you would have to know boot focus. Leave it large.
+The fast path is **one Right, then X**. It assumes the XMB focus is already one
+tile left of `NPXS20102`; this is the normal focus after the user is selected.
+If DDP reports a different foreground app after that X, `nav_fallback` does one
+left clamp and two Rights, which is the old reliable path.
 
-**`nav_right` comes from the database.** `--derive-index` reads the order and
-writes both values; `--patch-browser-slot` instead forces `NPXS20102` to slot 3
-and leaves the walk at a fixed two presses. See [tile-map.md](tile-map.md). If
-you change it by trial and error you will eventually press X on a game tile and
-launch a game at boot.
+A missing HTTP GET is **not** a navigation failure. The PS4 restores the local
+page from AppCache without contacting the host, so the service waits for the GET
+only briefly and then lets the jail probe decide. If you make the GET the only
+success test, every cached boot will run a pointless fallback sweep and may
+press X on a different tile. If you change `nav_right`, verify it against the
+console's own `app.db` with `--derive-index`; do not guess.
 
 ## What not to tune
 
-- Do not shorten `settle_seconds` to "save time". The page render is the one
-  step where being early means the chain never starts and the attempt loop
-  wastes 45 s.
+- Do not shorten `settle_seconds` to "save time". Being early can mean the
+  chain never starts and the attempt loop wastes the full `jail_timeout`.
 - Do not enable `force` to "make it more reliable". It closes a running game.
-- Do not set `poll_seconds` below ~5. Each poll is a DDP round trip and a TCP
-  probe; faster polling does not make the boot faster, it just starts the run
-  sooner after power-on — and 10 s was already within one poll of the console
-  answering.
+- Do not make the fallback the normal path. It exists for a different initial
+  focus, not as the boot route.
 
 ## Expected best case
 
-Under about 50 s is not achievable on this console without touching the
-orchestration: ~29 s is deliberate settle time and ~16–23 s is the exploit.
-The only real lever is a faster chain in `host/`, not a faster orchestrator.
+The browser chain itself is roughly 20 s of the 38 s run. The remaining time is
+boot settle, user selection, XMB key latency and the host page. The 30 s target
+is not proven; the next measurement has to be a full cold boot with the
+one-right path and the local start page already primed.

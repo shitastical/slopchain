@@ -14,17 +14,21 @@ firmware ranges use their upstream browser chains.
 What a LAN device can still do is press the buttons.  This service:
   1. waits for the console to appear on the LAN (DDP, UDP 1987)
   2. serves the firmware-routed host tree from ./host (or redirects to a URL)
-  3. picks the user at the login screen and walks the home screen to the
-     "Enable GoldHEN" tile (NPXS20102), which opens the cached page
-  4. sends X so the page starts the chain
+  3. picks the user at the login screen and steps right once to the
+     "Enable GoldHEN" tile (NPXS20102)
+  4. presses X to open the browser; the cached local page starts the chain
   5. watches for the jailbreak to come up, then leaves the browser
 
 The console refuses to boot system titles through the second-screen
 start-title command (0x25), so the browser is reached like a controller
-would reach it: home, clamp to the leftmost tile, step right, press X.
+would reach it: home, step right, press X.  If that one-right path lands on
+the wrong tile, the service falls back to a full left clamp once; the normal
+boot never pays for the sweep.
 
-The console's browser must be left on the host page (it restores the last
-page by default).  GoldHEN's AutoRun then loads your payloads.
+The browser restores its last page by default.  `slopvisor setup` rewrites
+that start page, including all three browser databases and endhistory.txt, so
+the local host page is restored without a manual first open.  GoldHEN's
+AutoRun then loads your payloads.
 
 Usage
 -----
@@ -117,8 +121,14 @@ class Config:
     boot_settle_seconds: float = 1.0
     key_delay_seconds: float = 0.2
     nav_delay_seconds: float = 0.05
-    nav_left: int = 10
-    nav_right: int = 2
+    nav_left: int = 0
+    nav_right: int = 1
+    # Only used when the one-right path lands on the wrong tile.  The normal
+    # boot never pays for this clamp; it is a recovery path, not a second try
+    # on every boot.
+    nav_fallback: bool = True
+    nav_fallback_left: int = 10
+    nav_fallback_right: int = 2
     press_keys: list = field(default_factory=lambda: ["enter"])
     settle_seconds: float = 2.0
     close_after_jail: bool = True
@@ -177,6 +187,9 @@ def load_config(path: Path) -> Config:
         a.get("nav_delay_seconds", cfg.nav_delay_seconds))
     cfg.nav_left = int(a.get("nav_left", cfg.nav_left))
     cfg.nav_right = int(a.get("nav_right", cfg.nav_right))
+    cfg.nav_fallback = bool(a.get("nav_fallback", cfg.nav_fallback))
+    cfg.nav_fallback_left = int(a.get("nav_fallback_left", cfg.nav_fallback_left))
+    cfg.nav_fallback_right = int(a.get("nav_fallback_right", cfg.nav_fallback_right))
     cfg.press_keys = list(a.get("press_keys", cfg.press_keys))
     cfg.settle_seconds = float(a.get("settle_seconds", cfg.settle_seconds))
     cfg.close_after_jail = bool(a.get("close_after_jail", cfg.close_after_jail))
@@ -927,12 +940,42 @@ class Orchestrator:
             time.sleep(0.25)
         return False, None
 
+    def _x_and_wait(self) -> bool:
+        """Press X and wait for the browser's own HTTP request."""
+        cfg = self.cfg
+        set_state(page_requested_at=None)
+        self.console.key("enter")
+        started = time.monotonic()
+        deadline = started + max(0.2, cfg.settle_seconds)
+        while time.monotonic() < deadline:
+            with STATE_LOCK:
+                hit = STATE.get("page_requested_at")
+            if hit is not None and hit >= started:
+                LOG.info("host page requested after %.2fs", hit - started)
+                return True
+            time.sleep(0.03)
+        return False
+
+    def _walk(self, left: int, right: int) -> None:
+        cfg = self.cfg
+        for _ in range(max(0, left)):
+            self.console.key("left")
+            time.sleep(cfg.nav_delay_seconds)
+        time.sleep(cfg.key_delay_seconds)
+        for _ in range(max(0, right)):
+            self.console.key("right")
+            time.sleep(cfg.key_delay_seconds)
+        time.sleep(cfg.key_delay_seconds)
+
     def open_browser(self, select_user: bool = False) -> None:
         """Drive the XMB to the browser tile.
 
         The second-screen API refuses to boot system titles (0x25), so the
-        only path is the controller: select the user, go home, clamp to the
-        leftmost tile, step right to NPXS20102, press X.
+        only path is the controller: select the user, go home, step right to
+        NPXS20102, press X.  The normal path is deliberately one right press.
+        A cached page can open without an HTTP request, so only a different
+        foreground app in DDP status triggers the one-time left-clamp fallback.
+        That covers a wrong initial focus without sweeping on every boot.
         """
         cfg = self.cfg
         self.console.reconnect()
@@ -948,31 +991,44 @@ class Orchestrator:
         self.console.key("back")
         time.sleep(0.3)
 
-        LOG.info("home screen: left x%d, right x%d, X",
-                 cfg.nav_left, cfg.nav_right)
-        for _ in range(max(0, cfg.nav_left)):
-            self.console.key("left")
-            time.sleep(cfg.nav_delay_seconds)
-        time.sleep(cfg.key_delay_seconds)
-        for _ in range(max(0, cfg.nav_right)):
-            self.console.key("right")
-            time.sleep(cfg.key_delay_seconds)
-        time.sleep(cfg.key_delay_seconds)
-        # Clear the prior page event, press Enter, then wait for the browser's
-        # actual HTTP request instead of always burning settle_seconds.
-        set_state(page_requested_at=None)
-        self.console.key("enter")
-        started = time.monotonic()
-        deadline = started + max(0.2, cfg.settle_seconds)
-        while time.monotonic() < deadline:
-            with STATE_LOCK:
-                hit = STATE.get("page_requested_at")
-            if hit is not None and hit >= started:
-                LOG.info("host page requested after %.2fs", hit - started)
-                return
-            time.sleep(0.03)
-        LOG.warning("host page not requested within %.1fs; continuing",
-                    cfg.settle_seconds)
+        LOG.info("home screen: %sright x%d, X",
+                 ("left x%d, " % cfg.nav_left) if cfg.nav_left else "",
+                 cfg.nav_right)
+        self._walk(cfg.nav_left, cfg.nav_right)
+        if self._x_and_wait():
+            return
+
+        if not cfg.nav_fallback:
+            LOG.info("no host request within %.1fs (cached page or wrong tile); "
+                     "continuing", cfg.settle_seconds)
+            return
+
+        # A cached page can open without any HTTP request.  Only treat the
+        # miss as a navigation failure when DDP reports a different foreground
+        # app; otherwise let wait_for_jail decide and avoid a pointless sweep
+        # on every cached boot.
+        status = self.console.status() or {}
+        running = str(status.get("running-app-titleid") or "").upper()
+        if not running or running == BROWSER_TILE_ID:
+            LOG.info("no host request within %.1fs; assuming the cached "
+                     "browser page opened", cfg.settle_seconds)
+            return
+
+        LOG.warning("one-right path opened %s instead of the browser; "
+                    "falling back to left x%d, right x%d", running,
+                    cfg.nav_fallback_left, cfg.nav_fallback_right)
+        # PS returns from a wrong app to the home screen; back closes the
+        # quick menu if PS opened that instead.  The wrong app stays suspended.
+        self.console.key("ps")
+        time.sleep(0.6)
+        self.console.key("back")
+        time.sleep(0.3)
+        self._walk(cfg.nav_fallback_left, cfg.nav_fallback_right)
+        if self._x_and_wait():
+            LOG.info("browser opened on the fallback path")
+        else:
+            LOG.warning("host page not requested within %.1fs; continuing",
+                        cfg.settle_seconds)
 
     # -- one pass ---------------------------------------------------------
     def run_once(self, wait_for_console: bool = True) -> bool:
@@ -1495,6 +1551,143 @@ def patch_browser_slot(host: str, ftp_port: int = 2121,
     return report, icon_report, changed, patched
 
 
+BROWSER_PROFILE_DBS = (
+    ("webbrowser_history.db", True),
+    ("webbrowser_bookmark.db", True),
+    ("webbrowser_frequency.db", False),
+)
+
+
+def _browser_db_with_local_start(raw: bytes, url: str, now: str,
+                                 newest: bool) -> bytes:
+    """Point the browser's last-used/history rows at the local host.
+
+    The browser restores more than endhistory.txt: on this firmware the latest
+    history row is enough to bring back raw13g even after endhistory.txt is
+    changed.  Rewrite the raw13g rows and (for history/bookmarks) make the
+    newest row the local page, then verify SQLite is still healthy.  The
+    original bytes are returned unchanged when there is nothing to do.
+    """
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as fh:
+        fh.write(raw)
+        tmp = fh.name
+    try:
+        con = sqlite3.connect(tmp)
+        changed = 0
+        tables = [r[0] for r in con.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'")]
+        for table in tables:
+            cols = {r[1] for r in con.execute("PRAGMA table_info(%s)" % table)}
+            if not {"id", "url"} <= cols:
+                continue
+            sets = ["url=?", "title=?"]
+            values = [url, BROWSER_TITLE_NAME]
+            if "lastaccess_time" in cols:
+                sets.append("lastaccess_time=?")
+                values.append(now)
+            if "update_time" in cols:
+                sets.append("update_time=?")
+                values.append(now)
+            cur = con.execute(
+                "UPDATE %s SET %s WHERE url LIKE ?" % (table, ", ".join(sets)),
+                values + ["%raw13g.github.io%"])
+            changed += cur.rowcount
+            if newest:
+                order = "lastaccess_time DESC, id DESC" if \
+                    "lastaccess_time" in cols else "id DESC"
+                row = con.execute(
+                    "SELECT id, url FROM %s ORDER BY %s LIMIT 1" %
+                    (table, order)).fetchone()
+                if row is not None and row[1] != url:
+                    con.execute(
+                        "UPDATE %s SET %s WHERE id=?" %
+                        (table, ", ".join(sets)), values + [row[0]])
+                    changed += 1
+        if not changed:
+            con.close()
+            return raw
+        con.commit()
+        integrity = con.execute("PRAGMA integrity_check").fetchone()[0]
+        if integrity != "ok":
+            raise RuntimeError("browser database failed integrity: %s" % integrity)
+        con.close()
+        return Path(tmp).read_bytes()
+    finally:
+        os.unlink(tmp)
+
+
+def point_browser_at_host(host: str, url: str, ftp_port: int = 2121,
+                          timeout: float = 20.0) -> list[tuple[str, list[str]]]:
+    """Make the local host the PS4 browser's restored start page.
+
+    Run only after the browser is killed/closed: the browser rewrites these
+    files from its in-memory state on exit, so patching while it is open is a
+    no-op.  Every changed file gets a pre_slopchain_ backup on the console and
+    is read back before this returns.  Returns [(profile, changed files)].
+    """
+    ftp = ftplib.FTP()
+    ftp.connect(host, ftp_port, timeout=timeout)
+    ftp.login()
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    results: list[tuple[str, list[str]]] = []
+
+    def get(path: str) -> bytes:
+        buf = io.BytesIO()
+        ftp.retrbinary("RETR " + path, buf.write)
+        return buf.getvalue()
+
+    def put(path: str, data: bytes) -> None:
+        ftp.storbinary("STOR " + path, io.BytesIO(data))
+        if get(path) != data:
+            raise RuntimeError("upload verification failed: %s" % path)
+
+    try:
+        for entry in ftp.nlst("/user/home"):
+            profile = Path(entry).name
+            base = "/user/home/%s/webbrowser" % profile
+            try:
+                files = {Path(name).name for name in ftp.nlst(base)}
+            except ftplib.error_perm:
+                continue
+            if "endhistory.txt" not in files:
+                continue
+
+            changed: list[str] = []
+            for name, newest in BROWSER_PROFILE_DBS:
+                if name not in files:
+                    continue
+                path = base + "/" + name
+                original = get(path)
+                patched = _browser_db_with_local_start(original, url, now,
+                                                       newest)
+                if patched == original:
+                    continue
+                put(path + ".pre_slopchain_" + stamp, original)
+                put(path, patched)
+                changed.append(name)
+
+            path = base + "/endhistory.txt"
+            original = get(path)
+            lines = original.decode("utf-8", "replace").splitlines()
+            replaced = False
+            for i, line in enumerate(lines):
+                if line.startswith("url=") and line.strip() != "url=":
+                    if line != "url=" + url:
+                        lines[i] = "url=" + url
+                        replaced = True
+                    break
+            if replaced:
+                patched = ("\r\n".join(lines) + "\r\n").encode("utf-8")
+                put(path + ".pre_slopchain_" + stamp, original)
+                put(path, patched)
+                changed.append("endhistory.txt")
+            results.append((profile, changed))
+    finally:
+        ftp.quit()
+    return results
+
+
 def write_nav_config(path: Path, nav_left: int, nav_right: int) -> None:
     """Rewrite nav_left/nav_right under [automation], keeping comments."""
     text = path.read_text() if path.exists() else ""
@@ -1532,7 +1725,7 @@ def parse_args(argv=None):
     p.add_argument("--probe", action="store_true",
                    help="show discovery, status and jailbreak ports")
     p.add_argument("--derive-index", action="store_true",
-                   help="read app.db over FTP and write nav_left/nav_right "
+                   help="read app.db over FTP and write the one-right nav values "
                         "for this console (needs a jailbroken console)")
     p.add_argument("--patch-browser-slot", action="store_true",
                    help="rewrite app.db so the browser is the third visible "
@@ -1633,10 +1826,13 @@ def main(argv=None) -> int:
         except Exception as err:
             LOG.error("cannot derive the browser slot: %s", err)
             return 2
-        nav_left = max(35, total + 5)
-        write_nav_config(config_path, nav_left, slot)
-        LOG.info("browser tile is visible slot %d of %d; wrote nav_left=%d "
-                 "nav_right=%d to %s", slot, total, nav_left, slot, config_path)
+        nav_left = 0
+        nav_right = 1
+        write_nav_config(config_path, nav_left, nav_right)
+        LOG.info("browser tile is visible slot %d of %d; wrote the one-right "
+                 "path (nav_left=%d, nav_right=%d) to %s; the fallback still "
+                 "covers a different initial focus", slot, total, nav_left,
+                 nav_right, config_path)
         for i, (prio, tid, name) in enumerate(before):
             print("  slot %d: %s (%s, priority %d)" % (i, name, tid, prio))
         print("  slot %d: %s <- browser" % (slot, BROWSER_TILE_ID))

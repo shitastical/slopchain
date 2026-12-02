@@ -29,14 +29,16 @@ The log tells you how far it got. Walk it in order:
 1. `selecting the user at the login screen` then nothing → `select_user_wait_seconds`
    too short, or the account has a passcode. Enable automatic login on the
    console.
-2. `home screen: left x35, right x2, X` logged, then the TV shows the wrong app
-   → `nav_right` is wrong. Re-derive it with `--derive-index` (or force slot 3
+2. `home screen: right x1, X` logged, then the TV shows the wrong app → the
+   fast-path focus assumption was wrong. The fallback only runs when DDP can
+   see the other app; re-derive the slot with `--derive-index` (or force slot 3
    with `--patch-browser-slot`): [tile-map.md](tile-map.md).
 3. X lands on a game tile → same cause, and the worst outcome. Lower
    `nav_right`, verify against `app.db`.
-4. Browser opens but a blank page → the cached page is not the host. Open
-   `http://<host>:8000/` once in the browser and leave it there; do not clear
-   cache or history.
+4. Browser opens but a blank page → the cached page is not the host. Run
+   `slopvisor setup` again so it rewrites all three browser DBs and
+   `endhistory.txt`, then leave the browser on `http://<host>:8000/`; do not
+   clear cache or history.
 5. Browser opens, page renders, nothing starts → the page needs a button press
    the automation is not sending. Change `press_keys`, or use a host that
    auto-starts.
@@ -70,7 +72,10 @@ timeout 2 bash -c "</dev/tcp/192.168.0.2/2121" 2>/dev/null \
 ## Logs that lie
 
 - `running-app-titleid` is `None` after the browser opens. DDP cannot see system
-  apps; this is normal, not a failure.
+  apps; this is normal, not a failure. It also means the fallback cannot detect
+  every wrong system tile.
+- `no host request ...` is normal on a cached page. The page was served from
+  AppCache and made no HTTP GET; do not treat that line as a failed launch.
 - `INFO jailbreak is up` means a TCP connect succeeded. A port that accepts and
   immediately closes still counts. If you need stronger proof, fetch a directory
   listing over FTP.

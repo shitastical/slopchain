@@ -89,9 +89,13 @@ firmware's offsets first; they are not portable.
 4. Otherwise wait `boot_settle_seconds` (1 s), then drive the XMB:
    - select the user at the login screen (`select_user_key`, default Enter);
    - press PS, close the quick menu with Circle;
-   - clamp to the leftmost tile with Left, step Right to `NPXS20102`, press X.
-5. Wait for the browser to request the host page (`page_requested_at`), with
-   `settle_seconds` only as a fallback.
+   - step Right once to `NPXS20102` and press X;
+   - if DDP reports a different foreground app, do one left clamp and two
+     rights as a recovery pass.
+5. Wait briefly for the browser to request the host page (`page_requested_at`).
+   A restored page can come from AppCache without any HTTP request, so a
+   missing request alone is not treated as a failed navigation; the jail probe
+   is the real success signal.
 6. For 13.52, `press_keys` is empty: `relapse/index.html` starts `jb.js` on
    load, so no extra button press is needed.
 7. Poll FTP every 250 ms until `jail_timeout_seconds` expires.
@@ -120,6 +124,31 @@ The HTTP handler is not a plain static server. For any `.appcache` request it:
 Static assets also strip `If-Modified-Since`, `If-None-Match`, `If-Range` and
 `Range`, because the PS4 AppCache requires real `200` responses for every
 cached entry.
+
+### Browser start page and the raw13g restore
+
+Changing only `endhistory.txt` is not enough on 13.52. The browser also
+restores the last URL from three SQLite files in the same profile directory:
+
+```text
+/user/home/<profile>/webbrowser/endhistory.txt
+/user/home/<profile>/webbrowser/webbrowser_history.db
+/user/home/<profile>/webbrowser/webbrowser_bookmark.db
+/user/home/<profile>/webbrowser/webbrowser_frequency.db
+```
+
+`autojb.point_browser_at_host()` discovers the profile, closes `NPXS20102`,
+rewrites every `raw13g.github.io` row and the newest history/bookmark row to
+the local URL, uploads each file, and reads it back. Each original is kept on
+the console with a `.pre_slopchain_<timestamp>` suffix. `slopvisor setup` calls
+this after slopkit is ready, then relaunches the browser once.
+
+The local URL is the host's LAN address, not a hostname: for the verified
+console it is `http://192.168.0.7:8000/`. The root router sends 13.52 to
+`/relapse/`; its `cache.appcache` was checked live with a conditional request
+and returned `HTTP/1.0 200 OK`, `Content-Type: text/cache-manifest`, with the
+injected `# bundle` and `# payload` hashes. The browser therefore has a local
+page it can serve from AppCache on later boots.
 
 ---
 
@@ -210,15 +239,16 @@ boot has it available before the exploit runs.
 
 ### Automated tests
 
-`slopchain/slopbreak/tests/` currently has 22 tests:
+`slopchain/slopbreak/tests/` currently has 25 tests:
 
 - 14 router/host tests: firmware parsing, every route range, unsupported
   ranges, restored-tab re-routing, MIME types, AppCache hashing and no-304
   behavior, status JSON, and the 13.52-only kit gate;
 - 2 kit-gate tests;
-- 6 pairing/tile tests: non-13.52 PIN prompt behavior, `--no-auto`, invalid
-  PIN rejection before login, rename-in-place, move-to-slot-3, and icon
-  upload/database verification.
+- 9 pairing/tile tests: non-13.52 PIN prompt behavior, `--no-auto`, invalid
+  PIN rejection before login, rename-in-place, move-to-slot-3, icon
+  upload/database verification, browser start-page rewriting, and the
+  one-right/fallback navigation split.
 
 Command:
 
@@ -227,7 +257,7 @@ cd slopchain/slopbreak
 ../.venv/bin/python -m unittest discover -s tests -v
 ```
 
-Latest result: **22 tests, OK** (7.4 s). `python3 slopvisor.py status` also
+Latest result: **25 tests, OK** (7.9 s). `python3 slopvisor.py status` also
 passes after the venv re-exec change.
 
 ### Setup
@@ -260,33 +290,25 @@ A full restart on 2026-12-02 produced this log:
 01:37:54 INFO    jailbreak is up (port 2121 open) in 49s
 ```
 
-That is **detection -> FTP in 49 s**, over the 45 s target. The breakdown was:
+That is **detection -> FTP in 49 s**, over the 45 s target. The breakdown was
+5 s boot settle, 5 s user wait, ~8 s of XMB key latency and `nav_left=37`, an
+8 s cache fallback wait, and ~20 s for the browser chain.
 
-- 5 s `boot_settle_seconds`;
-- 5 s `select_user_wait_seconds`;
-- ~8 s of XMB key latency and `nav_left=37`;
-- 8 s fallback `settle_seconds` because the restored page came from cache and
-  made no HTTP request;
-- ~20 s for the browser chain itself to finish.
+After trimming, a second full cold boot on 2026-12-02 measured **38 s** from
+detection to FTP:
 
-The timing was then trimmed to:
-
-```toml
-select_user_wait_seconds = 1
-boot_settle_seconds = 1
-key_delay_seconds = 0.2
-nav_left = 10
-settle_seconds = 2
-poll_seconds = 1
+```text
+01:52:16 detection
+01:52:18 control port open
+01:52:54 FTP open
 ```
 
-The orchestrator now waits for the host page's actual GET and polls FTP every
-250 ms. The intended detection -> attempt budget is roughly 6–7 s, leaving the
-browser chain as the dominant cost. **The trimmed cold-boot run has not been
-measured yet**: the PS4 Slim powered off during the restart attempt and
-could not be woken over the network. The 49 s number above is the last
-complete cold-boot measurement; do not present the 30 s target as proven until
-that run is repeated with the console physically powered on.
+The timing was then trimmed again to a one-right fast path (`nav_left=0`,
+`nav_right=1`, fallback `left x10, right x2`) with `boot_settle_seconds=1`,
+`select_user_wait_seconds=1`, `key_delay_seconds=0.2`, `settle_seconds=2`, and
+`poll_seconds=1`. **That navigation has not been cold-boot verified yet.** The
+last complete cold-boot measurement is 38 s; the 30 s target is not proven.
+Do not present the fast path as measured until a fresh boot is recorded.
 
 ### Pairing
 
@@ -316,9 +338,10 @@ python3 slopvisor.py setup
 python3 slopvisor.py watch
 ```
 
-On the console, open `http://<LAN-IP>:8000/` once. The PS4 browser restores
-that page after a reboot; `watch` then serves the cached no-UI page on every
-boot.
+`setup` writes `http://<LAN-IP>:8000/` into the browser's restored start page
+(history, bookmarks, frequency DB, and `endhistory.txt`) while the browser is
+closed. No manual first open is required. After a reboot the browser restores
+that local page and `watch` serves the cached no-UI page on every boot.
 
 Systemd unit: `systemd/slopvisor.service` (runs `slopvisor.py watch`).
 
@@ -335,11 +358,15 @@ Systemd unit: `systemd/slopvisor.service` (runs `slopvisor.py watch`).
   based on OCR of the current screen is the next robustness step.
 - **Afterglow/WebKitty routes** are upstream-supported but not tested on local
   hardware.
-- **Cold-boot target** is not yet proven under 30 s with the trimmed timing;
-  the last complete run was 49 s.
+- **Cold-boot target** is not yet proven under 30 s; the last complete run was
+  38 s, and the one-right navigation has not yet been cold-boot verified.
 - The PS4 browser can serve the restored page from AppCache without an HTTP
   GET. The GET wait is therefore an optimization, not a correctness
-  dependency; `settle_seconds` remains a fallback.
+  dependency; `settle_seconds` remains a fallback. A missing GET alone does not
+  trigger the navigation fallback.
+- Browser start-page priming depends on the profile layout under
+  `/user/home/<profile>/webbrowser/`; a console with a different layout still
+  needs one manual open.
 
 ---
 

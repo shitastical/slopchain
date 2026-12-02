@@ -66,9 +66,11 @@ python3 slopvisor.py setup          # jail, patch the tile, load slopkit, pair
 python3 slopvisor.py watch          # keep the jail alive across reboots
 ```
 
-On the console, open `http://<this-machine>:8000/` in the PS4 browser **once**.
-The browser restores that page after a reboot; `watch` then serves the cached
-no-UI host on every boot. `setup` is the one-shot path. `once` performs a single
+`setup` writes this machine's LAN URL (for example `http://192.168.0.7:8000/`)
+into the browser's restored start page, so no manual first open is needed. It
+edits `endhistory.txt` plus all three browser SQLite databases while the browser
+is closed; each file is backed up first. `watch` then serves the cached no-UI
+host on every boot. `setup` is the one-shot path. `once` performs a single
 attempt and exits.
 
 Other commands:
@@ -115,9 +117,11 @@ reboot it:
 1. probes GoldHEN FTP (`2121`) and does nothing if the console is already
    jailbroken;
 2. waits `boot_settle_seconds`, selects the user if the login screen is up, and
-   drives the XMB to `NPXS20102`;
-3. presses X and waits for the browser's actual HTTP GET of the host page
-   (`settle_seconds` is only a fallback);
+   steps right once to `NPXS20102`;
+3. presses X. It waits briefly for the browser's HTTP GET; if DDP then reports
+   a different foreground app, it falls back to the left clamp. A cached page
+   can open without a GET, so a missing request alone does not trigger the
+   sweep;
 4. serves the firmware-specific page and polls FTP every 250 ms;
 5. on success, presses PS to leave the browser and returns to the home screen.
 
@@ -126,6 +130,23 @@ press. The host is not a normal static server: every AppCache manifest is
 served as `text/cache-manifest`, hashed (assets + `goldhen.bin`), always `200`,
 and never `304`. Restored entry pages are re-routed by the current firmware UA
 so a page saved for one firmware cannot run another firmware's chain.
+
+### Browser start page and cache
+
+The browser restores raw13g's GitHub page from four places, not just
+`endhistory.txt`: `webbrowser_history.db`, `webbrowser_bookmark.db`,
+`webbrowser_frequency.db`, and `endhistory.txt` in
+`/user/home/<profile>/webbrowser/`. `setup` kills `NPXS20102`, rewrites the
+raw13g rows and the newest row in each file to the local URL, uploads them,
+verifies each upload, and leaves a `.pre_slopchain_<timestamp>` backup beside
+every original. The browser is relaunched only after the writes.
+
+The correct URL is this host's LAN address and port, for example
+`http://192.168.0.7:8000/`, **not** `raw13g.github.io`. The 13.52 page is
+`/relapse/`, and its AppCache manifest is checked live: `text/cache-manifest`,
+hashed, `200` even with a conditional request, never `304`. The page keeps
+working after the host is unreachable because the browser serves it from
+AppCache; the exploit itself still needs the host while it runs.
 
 ## Components
 
@@ -156,18 +177,18 @@ TECHNICAL.md                    complete shareable writeup
 
 ## Verification
 
-- **22 automated tests pass**: firmware parsing/routing, unsupported ranges,
+- **25 automated tests pass**: firmware parsing/routing, unsupported ranges,
   restored-tab rerouting, AppCache hashing/no-304, MIME types, status JSON, the
-  13.52-only kit gate, pairing prompts, browser rename/move, and icon upload.
+  13.52-only kit gate, pairing prompts, browser rename/move, icon upload, and
+  browser start-page rewriting.
 - `slopvisor setup --no-auto` completed in **5.00 s** on 13.52 with the tile
   already patched and slopkit already live.
 - The browser tile was visually confirmed at the third slot as
   **Enable GoldHEN** with the custom icon.
-- The last full cold boot measured **49 s** from DDP detection to GoldHEN FTP.
-  The timing was then trimmed to a ~6–7 s detection-to-attempt budget, but that
-  run has not been repeated because the PS4 Slim powered off during the
-  restart and could not be woken remotely. The 30 s target is **not proven
-  yet**; see `TECHNICAL.md` for the exact breakdown.
+- The last full cold boot measured **38 s** from DDP detection to GoldHEN FTP
+  (2026-12-02), before the navigation change. The walk is now a one-right fast
+  path with a one-clamp fallback; that path has not yet been cold-boot verified.
+  The 30 s target is **not proven**; see `TECHNICAL.md` for the breakdown.
 
 ## Limits
 
@@ -177,7 +198,9 @@ TECHNICAL.md                    complete shareable writeup
 - Add Device automation assumes the English XMB and falls back to a typed PIN.
 - Afterglow/WebKitty routes are upstream-supported but untested locally.
 - The PS4 browser can restore a cached page without an HTTP GET; the GET wait
-  is an optimization, not a correctness dependency.
+  is an optimization, not a correctness dependency. The one-right path assumes
+  the usual XMB focus; the fallback does one left clamp if a different app
+  opens.
 
 ## systemd
 

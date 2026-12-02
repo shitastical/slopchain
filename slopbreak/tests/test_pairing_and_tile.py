@@ -129,6 +129,88 @@ class BrowserTileTest(unittest.TestCase):
             self.assertEqual(row, ("Enable GoldHEN", 10))
 
 
+class BrowserStartPageTest(unittest.TestCase):
+    def test_raw13g_rows_and_newest_history_become_local(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "webbrowser_history.db"
+            con = sqlite3.connect(path)
+            con.execute(
+                "CREATE TABLE tbl_browserbookmark ("
+                "id INTEGER PRIMARY KEY, title TEXT, url TEXT, "
+                "lastaccess_time TEXT, update_time TEXT)")
+            con.executemany(
+                "INSERT INTO tbl_browserbookmark VALUES (?, ?, ?, ?, ?)",
+                [
+                    (1, "old", "https://example.test/",
+                     "2026-01-01T00:00:00", "2026-01-01T00:00:00"),
+                    (2, "RAW GAME", "https://raw13g.github.io/jb.html",
+                     "2026-11-02T02:09:30", "2026-11-02T02:09:30"),
+                ])
+            con.commit()
+            con.close()
+
+            original = path.read_bytes()
+            patched = autojb._browser_db_with_local_start(
+                original, "http://192.168.0.7:8000/",
+                "2026-12-02T02:00:00", newest=True)
+            self.assertNotEqual(patched, original)
+
+            check = Path(td) / "check.db"
+            check.write_bytes(patched)
+            con = sqlite3.connect(check)
+            rows = list(con.execute(
+                "SELECT title, url, lastaccess_time FROM tbl_browserbookmark "
+                "ORDER BY id"))
+            integrity = con.execute("PRAGMA integrity_check").fetchone()[0]
+            con.close()
+
+            self.assertEqual(integrity, "ok")
+            self.assertEqual(rows[0][1], "https://example.test/")
+            self.assertEqual(rows[1], ("Enable GoldHEN",
+                                       "http://192.168.0.7:8000/",
+                                       "2026-12-02T02:00:00"))
+
+
+class NavigationTest(unittest.TestCase):
+    class FakeConsole:
+        def __init__(self, foreground=None):
+            self.keys = []
+            self.foreground = foreground
+
+        def reconnect(self):
+            pass
+
+        def key(self, name):
+            self.keys.append(name)
+
+        def status(self):
+            return {"running-app-titleid": self.foreground}
+
+    def _open(self, foreground):
+        cfg = autojb.Config()
+        cfg.settle_seconds = 0.01
+        cfg.key_delay_seconds = 0
+        cfg.nav_delay_seconds = 0
+        cfg.select_user_wait_seconds = 0
+        console = self.FakeConsole(foreground)
+        orchestrator = autojb.Orchestrator(cfg, console, None)
+        autojb.set_state(page_requested_at=None)
+        with mock.patch.object(autojb.time, "sleep", return_value=None):
+            orchestrator.open_browser(select_user=False)
+        return console.keys
+
+    def test_cached_page_does_not_trigger_fallback(self):
+        keys = self._open(None)
+        self.assertEqual(keys, ["ps", "back", "right", "enter"])
+
+    def test_wrong_foreground_app_triggers_fallback(self):
+        keys = self._open("CUSA00001")
+        self.assertEqual(keys[:4], ["ps", "back", "right", "enter"])
+        self.assertIn("left", keys)
+        self.assertEqual(keys[-1], "enter")
+        self.assertEqual(keys.count("left"), 10)
+
+
 class PairingTest(unittest.TestCase):
     class FakeAuto:
         def __init__(self):

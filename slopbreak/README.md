@@ -78,8 +78,11 @@ presses X. It does not modify the exploit chain itself; swap the page under
 
 The console refuses `start-title` for system titles (`NPXS20102`), which is why
 the service walks the home screen instead of launching the browser directly.
-It clamps left, then steps right to the browser tile. The default is slot 3
-because the first two slots were unreliable for loading GoldHEN.
+The fast path assumes the XMB focus is one tile left of the browser: one Right,
+then X. If DDP reports a different foreground app, it does one left clamp and
+two Rights instead. The browser stays in slot 3; the first two slots were
+unreliable for loading GoldHEN. A cached page can open without an HTTP GET, so
+the GET is not used as the only success test.
 
 ## Pairing
 
@@ -115,8 +118,11 @@ root = "host"
 boot_settle_seconds = 1
 select_user_wait_seconds = 1
 settle_seconds = 2
-nav_left = 10
-nav_right = 2
+nav_left = 0
+nav_right = 1
+nav_fallback = true
+nav_fallback_left = 10
+nav_fallback_right = 2
 poll_seconds = 1
 jail_timeout_seconds = 45
 ```
@@ -127,13 +133,15 @@ project name. Timing rationale and failure modes are in
 
 ## Verification
 
-- 22 tests cover routing, AppCache, the 13.52 kit gate, pairing prompts, the
-  tile move/rename, and icon upload.
+- 25 tests cover routing, AppCache, the 13.52 kit gate, pairing prompts, the
+  tile move/rename, icon upload, browser start-page rewriting, and the
+  one-right/fallback navigation split.
 - The tile was visually confirmed at slot 3 as **Enable GoldHEN** with the
   custom icon.
-- The latest full cold boot measured **49 s** detection → FTP (2026-12-02).
-  Timing was then trimmed; the trimmed run is not yet measured because the test
-  console is powered off. Raw older runs (61 s, 58 s) are in [PROOF.md](PROOF.md).
+- The latest full cold boot measured **38 s** detection → FTP (2026-12-02),
+  before the one-right navigation change. That path has not yet been
+  cold-boot verified; the 30 s target is not proven. Raw older runs (61 s,
+  58 s, 49 s) are in [PROOF.md](PROOF.md) and [../TECHNICAL.md](../TECHNICAL.md).
 - Full timing breakdown and limits: [../TECHNICAL.md](../TECHNICAL.md).
 
 ## Documentation
@@ -157,8 +165,9 @@ project name. Timing rationale and failure modes are in
   chains but are untested here.
 - The slopkit payload contains 13.52 offsets only.
 - Add Device automation assumes the English XMB; the typed PIN is the fallback.
-- The left clamp is deliberate: boot focus is unknowable, and pressing X on a
-  game tile would launch the game.
+- The fast path assumes the usual boot focus (one tile left of the browser).
+  If a different app opens, the one-time left-clamp fallback recovers; a game
+  tile must never be launched, so verify `nav_right` after reordering.
 - Nothing survives a kernel panic; a power cut ends the jail.
 - The credential is a bearer token for console control. It is gitignored; do
   not share verbose `TX:` logs.

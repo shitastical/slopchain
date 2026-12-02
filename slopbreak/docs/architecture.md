@@ -61,11 +61,12 @@ power on
    │     ├─ sleep select_user_wait  wait for the home screen
    │     ├─ key ps                 leave the user screen
    │     ├─ key back               dismiss the activity card
-   │     ├─ key left  × nav_left   clamp to the leftmost tile
-   │     ├─ key right × nav_right  walk to NPXS20102
-   │     └─ key enter              open the browser
+   │     ├─ key right × nav_right  fast path to NPXS20102
+   │     ├─ key enter              open the browser
+   │     └─ if a different app is foreground:
+   │           key left × fallback_left, right × fallback_right, enter
    │
-   ├─ sleep settle_seconds          cached page renders
+   ├─ sleep settle_seconds          cached page renders (may make no GET)
    │
    ├─ for attempt in 1..attempts:
    │     ├─ key enter (press_keys)  start the chain

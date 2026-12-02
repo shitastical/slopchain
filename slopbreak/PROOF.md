@@ -2,8 +2,9 @@
 
 > **Historical evidence.** These runs used the standalone `autojb.py` CLI before
 > the bridge was renamed to `slopvisor` and the package became `slopchain`. The
-> raw transcripts are preserved. The current 49 s cold boot and the trimmed
-> timing are in [../TECHNICAL.md](../TECHNICAL.md).
+> raw transcripts are preserved. The latest complete cold boot (38 s), the
+> one-right navigation change and its unverified status are in
+> [../TECHNICAL.md](../TECHNICAL.md).
 
 This document records what was actually observed on hardware, with raw output
 and timestamps, and states plainly what it does and does not establish.

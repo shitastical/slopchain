@@ -576,6 +576,40 @@ def cmd_pair(args) -> int:
     return pair(cfg, config_path, host, pin=args.pin or "", auto=not args.no_auto)
 
 
+def close_browser(host: str) -> bool:
+    """Kill NPXS20102 so its in-memory URL cannot overwrite the patch."""
+    try:
+        from ps4_slopvisor.console import Console  # noqa: PLC0415
+
+        Console.from_env({"PS4_HOST": host}).kill("NPXS20102")
+        time.sleep(0.5)
+        return True
+    except Exception as err:
+        say(f"browser close: {err}")
+        return False
+
+
+def prime_browser(host: str, cfg, autojb) -> bool:
+    """Write the local host URL into the browser's restored start page."""
+    if not cfg.serve:
+        say("browser start page: skipped (host_page.serve is false)")
+        return False
+    url = autojb.HostServer(cfg).url()
+    try:
+        profiles = autojb.point_browser_at_host(host, url)
+    except Exception as err:
+        say(f"browser start page: {err}")
+        return False
+    if not profiles:
+        say(f"browser start page: no webbrowser profile found; open {url} once")
+        return False
+    summary = ", ".join(
+        "%s:%s" % (profile, "+".join(changed) if changed else "already set")
+        for profile, changed in profiles)
+    say(f"browser start page: {url} ({summary})")
+    return True
+
+
 def cmd_setup(args) -> int:
     cfg, config_path, autojb = load_config(args.config)
     host = resolve_host(cfg)
@@ -625,6 +659,17 @@ def cmd_setup(args) -> int:
         say(f"slopkit: skipped on {firmware or 'unknown firmware'}; the "
             f"payload has {KIT_FIRMWARE} offsets only")
 
+    browser_home = False
+    if kit_ready:
+        if close_browser(host):
+            browser_home = prime_browser(host, cfg, autojb)
+        else:
+            say("browser start page: skipped (browser did not close; "
+                "rerun setup or reboot before relying on the cached page)")
+    else:
+        say("browser start page: skipped (slopkit is not running, so the "
+            "browser cannot be closed safely)")
+
     rc = pair(cfg, config_path, host, pin=args.pin or "", auto=not args.no_auto)
     if rc == 0:
         extras = ["GoldHEN"]
@@ -632,6 +677,8 @@ def cmd_setup(args) -> int:
             extras.append("browser tile")
         if kit_ready:
             extras.append("slopkit")
+        if browser_home:
+            extras.append("browser start page")
         extras.append("pairing")
         say("setup complete: " + " + ".join(extras))
     else:
