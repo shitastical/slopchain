@@ -1,6 +1,6 @@
 # slopchain
 
-One private package for the PS4 jailbreak and the console kit.
+One complete package to fuck Sony. Remember when they added a timer to all of the games that we bought digitally, lied about it, and called it an accident? Remember how a couple months after that they announced they are killing physical games? I remember. This is for the other people who remember.
 
 - **slopbreak** — finds the console, walks the XMB, runs the exploit page, and
   waits for GoldHEN (`slopbreak/autojb.py`).
