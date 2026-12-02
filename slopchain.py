@@ -33,6 +33,9 @@ PAYLOAD = KIT_DIR / "payload" / "slopvisor.elf"
 DEFAULT_CONFIG = BREAK_DIR / "config.toml"
 RUNS = ROOT / "runs"
 KIT_PORT = 9103
+# The payload is compiled against this kernel's offsets.  Browser entry and
+# GoldHEN are firmware-routed, but the slopkit payload is not portable.
+KIT_FIRMWARE = "13.52"
 
 # Both subprojects are plain source trees. Put them on the path once so the
 # modules can be imported without installing either package.
@@ -118,14 +121,51 @@ def upload_payload(host: str) -> list[str]:
     return written
 
 
+def console_firmware(cfg, host: str) -> str | None:
+    """Read the console's DDP ``system-version`` without probing any port."""
+    if not getattr(cfg, "credential", ""):
+        return None
+    try:
+        from pyps4_2ndscreen.ps4 import Ps4Legacy  # noqa: PLC0415
+
+        ps4 = Ps4Legacy(host, cfg.credential,
+                        device_name=cfg.device_name,
+                        port=cfg.udp_port)
+        try:
+            status = ps4.get_status()
+        finally:
+            try:
+                ps4.close()
+            except Exception:
+                pass
+    except Exception as err:
+        say(f"  ! could not read firmware: {err}")
+        return None
+    return _autojb().firmware_from_system_version(
+        (status or {}).get("system-version"))
+
+
 def ensure_kit(host: str, *, upload: bool = True, wait: float = 30.0,
-               quiet: bool = False) -> dict:
-    """Make port 9103 answer. Upload for next boot; inject now if 9090 is open."""
+               quiet: bool = False, cfg=None) -> dict:
+    """Make port 9103 answer. Upload for next boot; send one payload to 9090.
+
+    The ELF is 13.52-only.  Refuse to inject it into another kernel: the
+    browser chain can still jailbreak that console, but the screenshot/pad/
+    FTP payload needs offsets for its firmware first.
+    """
     ping = kit_ping(host)
     if ping:
         if not quiet:
             say(f"slopkit already live: {ping.get('build')} (pid {ping.get('pid')})")
         return ping
+
+    firmware = console_firmware(cfg, host) if cfg is not None else None
+    if firmware != KIT_FIRMWARE:
+        raise RuntimeError(
+            "slopkit payload is built for 13.52 offsets; refusing to load it "
+            f"on {firmware or 'unknown firmware'}. The browser jailbreak and "
+            "GoldHEN are unaffected; add offsets for this firmware first."
+        )
 
     written: list[str] = []
     if upload:
@@ -137,14 +177,19 @@ def ensure_kit(host: str, *, upload: bool = True, wait: float = 30.0,
             if not quiet:
                 say(f"  ! payload staging failed: {err}")
 
-    if _port_open(host, 9090):
+    # EV2 rule: never open a bare connection to 9090 just to test it; an
+    # empty connection can kill GoldHEN's BinLoader.  Sending the ELF is the
+    # only contact, and it is sent at most once here.  If 9090 is closed the
+    # send fails harmlessly and AutoRun loads the staged file next boot.
+    try:
         from ps4_slopvisor.client import PayloadLoader  # noqa: PLC0415
 
         if not quiet:
-            say("starting slopkit through GoldHEN BinLoader on 9090")
+            say("sending slopkit to GoldHEN BinLoader on 9090 (one send, no probe)")
         PayloadLoader(host).send(PAYLOAD.read_bytes())
-    elif not quiet:
-        say("BinLoader 9090 is closed; the payload will load on the next boot")
+    except Exception as err:
+        if not quiet:
+            say(f"BinLoader send skipped: {err} (AutoRun will load it next boot)")
 
     deadline = time.monotonic() + wait
     while time.monotonic() < deadline:
@@ -166,9 +211,9 @@ def console_for(host: str):
     return Console(Config(host=host))
 
 
-def capture(host: str, save_to: str | Path | None = None):
+def capture(host: str, save_to: str | Path | None = None, cfg=None):
     """Screenshot the console through the virtual pad; returns (path, Screenshot)."""
-    ensure_kit(host, quiet=True)
+    ensure_kit(host, quiet=True, cfg=cfg)
     con = console_for(host)
     target = Path(save_to).expanduser() if save_to else (
         RUNS / time.strftime("screen-%Y%m%d-%H%M%S.png"))
@@ -259,7 +304,7 @@ def ocr_pin(image_path: str | Path) -> list[str]:
 def pair(cfg, config_path: Path, host: str, *, pin: str = "",
          auto: bool = True) -> int:
     autojb = _autojb()
-    ensure_kit(host)
+    ensure_kit(host, cfg=cfg)
 
     if pin:
         return autojb.do_pair(cfg, config_path, pin, "", 2121, False)
@@ -273,7 +318,7 @@ def pair(cfg, config_path: Path, host: str, *, pin: str = "",
 
     say("login was refused; looking at the TV for the Add Device PIN")
     try:
-        image, _ = capture(host)
+        image, _ = capture(host, cfg=cfg)
     except Exception as err:
         say(f"  ! could not capture the screen: {err}")
         return rc
@@ -313,7 +358,7 @@ def chain_orchestrator(autojb):
                 host = self.console.host
                 if host:
                     try:
-                        ensure_kit(host, quiet=True)
+                        ensure_kit(host, quiet=True, cfg=self.cfg)
                     except Exception as err:
                         autojb.LOG.warning("slopkit did not start: %s", err)
             return ok, port
@@ -341,9 +386,12 @@ def cmd_status(args) -> int:
         say(f"configured: {host}")
 
     ping = kit_ping(host)
+    firmware = console_firmware(cfg, host)
+    say(f"firmware: {firmware or 'unknown'} (slopkit payload: {KIT_FIRMWARE} only)")
     say(f"slopkit 9103: {'up ' + str(ping.get('build')) if ping else 'down'}")
-    for port, label in ((2121, "GoldHEN FTP"), (9090, "BinLoader"), (3232, "klog")):
+    for port, label in ((2121, "GoldHEN FTP"), (3232, "klog")):
         say(f"{label} {port}: {'open' if _port_open(host, port) else 'closed'}")
+    say("BinLoader 9090: not probed (empty connections can kill it)")
     local = "unknown"
     if PAYLOAD.is_file():
         local = PAYLOAD.stat().st_size
@@ -355,7 +403,11 @@ def cmd_status(args) -> int:
 def cmd_kit(args) -> int:
     cfg, _, _ = load_config(args.config)
     host = resolve_host(cfg)
-    ping = ensure_kit(host, upload=not args.no_upload)
+    try:
+        ping = ensure_kit(host, upload=not args.no_upload, cfg=cfg)
+    except Exception as err:
+        say(f"slopkit: {err}")
+        return 2
     say(f"build={ping.get('build')} pid={ping.get('pid')} uptime_ms={ping.get('uptime_ms')}")
     return 0
 
@@ -363,7 +415,11 @@ def cmd_kit(args) -> int:
 def cmd_capture(args) -> int:
     cfg, _, _ = load_config(args.config)
     host = resolve_host(cfg)
-    image, _ = capture(host, args.out)
+    try:
+        image, _ = capture(host, args.out, cfg=cfg)
+    except Exception as err:
+        say(f"capture: {err}")
+        return 2
     say(f"saved: {image}")
     if args.ocr:
         pins = ocr_pin(image)
@@ -396,7 +452,7 @@ def cmd_setup(args) -> int:
         return 2
 
     try:
-        ping = ensure_kit(host)
+        ping = ensure_kit(host, cfg=cfg)
     except Exception as err:
         say(f"slopkit: {err}")
         return 2

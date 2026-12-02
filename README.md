@@ -17,7 +17,7 @@ gitignored; do not publish them.
 ```
 slopchain.py              the unified CLI
 slopbreak/                jailbreak/boot automation (was ps4-autojb)
-slopbreak/host/           pinned 13.52 no-UI Slopkit/Relapse host
+slopbreak/host/           firmware-routed no-UI exploit hosts
 slopkit/                  console kit + payload (was ps4-slopvisor)
 slopkit/payload/slopvisor.elf   full-profile payload b00055
 systemd/slopchain.service
@@ -33,11 +33,20 @@ pip install -r requirements.txt
 cp slopbreak/config.example.toml slopbreak/config.toml
 ```
 
-The 13.52 host is bundled at `slopbreak/host/`: a no-UI, auto-running
-Slopkit/Relapse page with its kpatch and GoldHEN 2.4b18.12 payload. It is
-tracked with provenance in `slopbreak/host/NOTICE.md`; see that file before
-replacing it. `host_page.root` and `host_page.exploit_url` are still available
-if you want to point the service at a different host.
+The host tree is bundled at `slopbreak/host/` and routed by the PS4 browser's
+firmware UA:
+
+- `host/relapse/` — the locally proven 13.52 no-UI Slopkit/Relapse page with
+  its kpatch and GoldHEN 2.4b18.12 payload.
+- `host/afterglow/` — Afterglow for 12.00-13.50 and 14.00-14.02, including
+  its per-firmware patchsets and GoldHEN/ps4-hen payloads.
+- `host/legacy/` — WebKitty's barebone tree for 4.50-5.07 and 6.70-11.52.
+- `host/unsupported.html` — an explicit refusal for 5.08-6.69, which has no
+  public browser chain in these sources.
+
+13.52 stays on Relapse because that path is the one verified on this console;
+Afterglow also supports it. `host_page.root` and `host_page.exploit_url` are
+still available if you want to point the service at a different host.
 
 ## Use
 
@@ -59,7 +68,7 @@ Other commands:
 
 ```bash
 python3 slopchain.py status         # host, ports, payload, config
-python3 slopchain.py kit            # stage /data/payloads + start on 9090
+python3 slopchain.py kit            # stage /data/payloads + start on 9090 (13.52)
 python3 slopchain.py capture        # pad + SHARE screenshot, OCR the PIN
 python3 slopchain.py ocr shot.png   # OCR an existing screenshot
 python3 slopchain.py pair --auto    # credential login, then TV-screen PIN
@@ -77,9 +86,13 @@ console moves, it is found again without editing the config. `--host` and
 1. **Discover** the console on the LAN.
 2. **Jail** with slopbreak if GoldHEN is not already up.
 3. **Stage** `slopkit/payload/slopvisor.elf` at `/data/payloads/slopvisor.elf`
-   so GoldHEN AutoRun loads it on the next boot.
+   so GoldHEN AutoRun loads it on the next boot. This step is 13.52-only:
+   the payload is compiled against 13.52 kernel offsets. On other firmware
+   the chain stops after the browser jailbreak/GoldHEN instead of injecting
+   a mismatched ELF.
 4. **Start it now** through GoldHEN BinLoader on 9090 when that port is open,
-   then wait for 9103. If 9090 is closed the payload starts on the next boot.
+   then wait for 9103 (13.52 only). If 9090 is closed the payload starts on
+   the next boot.
 5. **Pair** by harvesting the existing account credential over FTP. A
    registered console accepts the credential alone. If it refuses, the chain
    attaches the virtual pad, taps SHARE, screenshots the TV, and OCRs the
@@ -94,6 +107,12 @@ there if you opt into LLM control.
 payload includes the pad, screenshots, FTP, install/launch, BGFT and reload.
 The cloud package, cloud build profile and grant/action sources are not part of
 this repository.
+
+The payload currently carries **13.52 offsets only**. The browser-side router
+can jailbreak the other listed firmwares, but `slopchain setup`, `kit`,
+`capture` and `pair` refuse to load this ELF on them. Screenshot, virtual-pad
+and FTP support for another firmware needs that firmware's offsets first; do
+not expect them to be portable.
 
 ## systemd
 

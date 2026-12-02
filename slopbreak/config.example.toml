@@ -19,8 +19,9 @@ serve = true
 bind = "0.0.0.0"
 port = 8000
 root = "host"
-# If host/index.html is missing, / redirects here instead. Useful to point
-# at an ESP32-S3 WebKitty box or an online host.
+# Optional fallback used by /go. The root / is a firmware router for the
+# bundled host tree; point this at an ESP32-S3 WebKitty box or online host if
+# you want a manual escape hatch.
 exploit_url = ""
 
 [automation]
@@ -63,9 +64,9 @@ console_wait_seconds = 180
 wake_from_standby = false
 # Leave the browser (PS, home screen) as soon as GoldHEN answers.
 close_after_jail = true
-# A jailbreak is considered up when any of these TCP ports accepts a
-# connection: 9090 GoldHEN BinLoader, 2121 GoldHEN FTP.
-jail_ports = [9090, 2121]
+# GoldHEN FTP is the jail signal.  Never probe 9090: an empty connection
+# can make BinLoader jump into an empty buffer and kill it.
+jail_ports = [2121]
 # Close a running game to reach the browser. Off on purpose: it is rude.
 force = false
 

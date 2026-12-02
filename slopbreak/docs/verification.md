@@ -41,11 +41,9 @@ Equivalent by hand:
 python3 -c "from pyps4_2ndscreen.ps4 import Ps4Legacy; \
 print(Ps4Legacy('192.168.0.2','',device_name='p').get_status())"
 
-# jailbreak probe
-for p in 9090 2121; do
-  timeout 2 bash -c "</dev/tcp/192.168.0.2/$p" 2>/dev/null \
-    && echo "$p open" || echo "$p closed"
-done
+# jailbreak probe (FTP only; never empty-connect to 9090)
+timeout 2 bash -c "</dev/tcp/192.168.0.2/2121" 2>/dev/null \
+  && echo "2121 open" || echo "2121 closed"
 ```
 
 ## 2. The staged harness

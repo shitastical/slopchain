@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>unsupported firmware</title>
+  <style>
+    html, body { margin: 0; min-height: 100%; background: #000; color: #aaa;
+      font: 15px/1.5 monospace; }
+    main { max-width: 46em; margin: 12vh auto; padding: 0 1.4em; }
+    h1 { color: #f66; font-size: 1.4em; letter-spacing: .06em; }
+    code { color: #6cf; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>NO CHAIN FOR THIS FIRMWARE</h1>
+    <p>Detected: <code id="fw">unknown</code>. Nothing was run.</p>
+    <p>This bundle supports <code>4.50-5.07</code>,
+      <code>6.70-11.52</code>, and <code>12.00-14.02</code>.</p>
+    <p><code>5.08-6.69</code> has no public browser chain in these sources.
+      Do not expect a jailbreak there from this server.</p>
+  </main>
+  <script>
+    (function () {
+      var fw = new URLSearchParams(location.search).get('fw');
+      if (fw) document.getElementById('fw').textContent = fw;
+    })();
+  </script>
+</body>
+</html>

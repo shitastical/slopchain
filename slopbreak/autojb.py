@@ -4,14 +4,16 @@ ps4-autojb - jailbreak a PS4 automatically from the LAN, at every boot.
 
 Why this exists
 ---------------
-On PS4 firmware 13.52 the only public entry point is the console's web
-browser (WebKit userland + a kernel exploit).  The network stack itself is
-patched: PPPwn, the one exploit that a LAN device could push at boot, ended
-at 11.00.  So nothing on the network can *inject* the exploit any more.
+On PS4 firmware up to 14.02 the only public entry point is the console's web
+browser (a WebKit userland bug plus a kernel exploit).  The network stack
+itself is patched: PPPwn, the one exploit that a LAN device could push at
+boot, ended at 11.00.  So nothing on the network can *inject* the exploit any
+more.  The 13.52 Relapse path is the one verified on this console; the other
+firmware ranges use their upstream browser chains.
 
 What a LAN device can still do is press the buttons.  This service:
   1. waits for the console to appear on the LAN (DDP, UDP 1987)
-  2. serves the exploit host page from ./host (or redirects to a URL)
+  2. serves the firmware-routed host tree from ./host (or redirects to a URL)
   3. picks the user at the login screen and walks the home screen to the
      "Enable GoldHEN" tile (NPXS20102), which opens the cached page
   4. sends X so the page starts the chain
@@ -38,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import ftplib
+import hashlib
 import io
 import json
 import logging
@@ -60,7 +63,7 @@ LOG = logging.getLogger("autojb")
 # "Enable GoldHEN" and sits at sortPriority 10, i.e. the third visible tile
 # from the left (after Homebrew Store at 6 and SSPI at 8).
 BROWSER_TILE_ID = "NPXS20102"
-DEFAULT_JAIL_PORTS = (9090, 2121)  # GoldHEN BinLoader, GoldHEN FTP
+DEFAULT_JAIL_PORTS = (2121,)  # GoldHEN FTP only; never probe BinLoader 9090
 
 STATE_LOCK = threading.Lock()
 STATE = {
@@ -412,13 +415,159 @@ class SimProbe:
         if self.fail:
             return False, None
         if self.calls >= self.ok_after:
-            return True, 9090
+            return True, 2121
         return False, None
 
 
 # --------------------------------------------------------------------------
 # host page server
 # --------------------------------------------------------------------------
+
+# --------------------------------------------------------------------------
+# firmware routing
+# --------------------------------------------------------------------------
+
+# The PS4 browser has used both "PlayStation 4/13.52" and
+# "PlayStation 4 13.52" in its UA over the years.  Accept either.
+_PS4_UA_RE = re.compile(
+    r"PlayStation\s*4(?:\s*/?\s*)(\d+)\.(\d+)", re.IGNORECASE)
+
+
+def firmware_from_ua(user_agent: str) -> tuple[int, str] | None:
+    """Return (numeric firmware code, display version) for a PS4 UA.
+
+    The code is major * 100 + minor, so 13.52 -> 1352 and 14.02 -> 1402.
+    That ordering is what the public firmware tables use, and it avoids
+    float comparisons like 12.02 < 12.2.
+    """
+    if not user_agent:
+        return None
+    match = _PS4_UA_RE.search(user_agent)
+    if not match:
+        return None
+    major = int(match.group(1))
+    minor = int(match.group(2))
+    if major < 0 or major > 99 or minor < 0 or minor > 99:
+        return None
+    return major * 100 + minor, "%d.%02d" % (major, minor)
+
+
+def firmware_from_system_version(raw) -> str | None:
+    """Turn the DDP ``system-version`` field into a display version.
+
+    The console reports values like ``13520001`` for 13.52, ``9000000`` for
+    9.00 and ``11020001`` for 11.02.  The field is major+minor+four-digit
+    build, so split by its length rather than assuming two-digit majors.
+    """
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    if "." in text:
+        parts = text.split(".", 1)
+        try:
+            return "%d.%02d" % (int(parts[0]), int(parts[1][:2]))
+        except ValueError:
+            return None
+    digits = "".join(ch for ch in text if ch.isdigit())
+    if len(digits) >= 8:
+        major, minor = int(digits[:2]), int(digits[2:4])
+    elif len(digits) >= 7:
+        major, minor = int(digits[:1]), int(digits[1:3])
+    else:
+        return None
+    if major < 0 or major > 99 or minor < 0 or minor > 99:
+        return None
+    return "%d.%02d" % (major, minor)
+
+
+def route_for_firmware(code: int | None) -> str | None:
+    """Pick the entry page for a firmware code.
+
+    13.52 stays on the locally proven Relapse host.  Afterglow covers
+    12.00-14.02 except that one version.  WebKitty's barebone tree covers
+    4.50-5.07 and 6.70-11.52.  Everything else is explicitly unsupported:
+    there is no public browser chain for 5.08-6.69 in these sources.
+    """
+    if code is None:
+        return None
+    if code == 1352:
+        return "relapse"
+    if 1200 <= code <= 1402:
+        return "afterglow"
+    if 450 <= code <= 507 or 670 <= code <= 1152:
+        return "legacy"
+    return None
+
+
+def _manifest_dir(root: str, request_path: str) -> str | None:
+    """Map /sub/cache.appcache to <root>/sub without escaping root."""
+    rel = request_path.lstrip("/")
+    base = os.path.dirname(rel)
+    root_real = os.path.realpath(root)
+    target = os.path.realpath(os.path.join(root_real, base))
+    try:
+        if os.path.commonpath((root_real, target)) != root_real:
+            return None
+    except ValueError:
+        return None
+    return target
+
+
+def _cache_manifest_body(root: str) -> bytes | None:
+    """Return the appcache manifest with a content hash added on the wire.
+
+    The PS4 browser re-fetches cached files only when the manifest bytes
+    change.  The static file on disk cannot know that goldhen.bin or any JS
+    asset was replaced, so hash every CACHE entry here.  This is the same
+    fix EV2 used for WebKitty, but it covers the whole bundle rather than
+    only the payload slot.
+    """
+    manifest = os.path.join(root, "cache.appcache")
+    try:
+        with open(manifest, "rb") as fh:
+            raw = fh.read()
+    except OSError:
+        return None
+
+    digest = hashlib.sha256()
+    section = "CACHE"
+    for line in raw.decode("utf-8", "replace").splitlines():
+        entry = line.strip()
+        if not entry or entry.startswith("#"):
+            continue
+        if entry == "CACHE MANIFEST":
+            continue
+        if entry in ("CACHE:", "NETWORK:", "FALLBACK:"):
+            section = entry[:-1]
+            continue
+        if section != "CACHE":
+            continue
+        asset = entry.split("?", 1)[0]
+        if not asset or asset == "*" or ".." in Path(asset).parts:
+            continue
+        digest.update(asset.encode("utf-8"))
+        digest.update(b"\0")
+        try:
+            with open(os.path.join(root, asset), "rb") as fh:
+                digest.update(fh.read())
+        except OSError:
+            digest.update(b"<missing>")
+
+    try:
+        with open(os.path.join(root, "goldhen.bin"), "rb") as fh:
+            payload = hashlib.sha256(fh.read()).hexdigest()
+    except OSError:
+        payload = "none"
+
+    # Drop any previous injected tags so a hand-edited manifest stays sane.
+    lines = [
+        line for line in raw.decode("utf-8", "replace").splitlines()
+        if not line.startswith("# bundle ") and not line.startswith("# payload ")
+    ]
+    text = "\n".join(lines).rstrip()
+    text += "\n# bundle " + digest.hexdigest() + "\n# payload " + payload + "\n"
+    return text.encode("utf-8")
+
 
 class HostServer:
     def __init__(self, cfg: Config):
@@ -441,6 +590,10 @@ class HostServer:
                 **SimpleHTTPRequestHandler.extensions_map,
                 ".appcache": "text/cache-manifest",
                 ".bin": "application/octet-stream",
+                ".js": "text/javascript",
+                ".mjs": "text/javascript",
+                ".html": "text/html; charset=utf-8",
+                ".css": "text/css; charset=utf-8",
             }
 
             def __init__(self, *args, **kwargs):
@@ -451,9 +604,21 @@ class HostServer:
 
             def end_headers(self):
                 path = self.path.split("?", 1)[0]
-                if path in ("/", "/index.html") or path.endswith(".appcache"):
+                if path == "/" or path.endswith((".html", ".js", ".mjs", ".css")):
                     self.send_header("Cache-Control", "no-cache")
                 super().end_headers()
+
+            def send_head(self):
+                # The AppCache contract is stricter than a normal browser
+                # cache: every cached entry must be a real 200.  Python would
+                # otherwise answer If-Modified-Since/If-None-Match with 304,
+                # so make every static asset unconditional.  The manifests
+                # have their own handler below and never reach this path.
+                for header in ("If-Modified-Since", "If-None-Match",
+                               "If-Range", "Range"):
+                    if header in self.headers:
+                        del self.headers[header]
+                return super().send_head()
 
             def _json(self, payload, code=200):
                 body = json.dumps(payload).encode()
@@ -470,8 +635,94 @@ class HostServer:
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
 
+            def _serve_manifest(self, head: bool = False) -> None:
+                manifest_dir = _manifest_dir(
+                    root, self.path.split("?", 1)[0])
+                body = _cache_manifest_body(manifest_dir) if manifest_dir else None
+                if body is None:
+                    self.send_error(404)
+                    return
+                # Deliberately no Last-Modified and no 304: a conditional
+                # request must still receive the freshly hashed manifest.
+                self.send_response(200)
+                self.send_header("Content-Type", "text/cache-manifest")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+                self.send_header("Pragma", "no-cache")
+                self.send_header("Expires", "0")
+                super().end_headers()
+                if not head:
+                    self.wfile.write(body)
+
+            def do_HEAD(self):  # noqa: N802 - stdlib naming
+                if self.path.split("?", 1)[0].endswith(".appcache"):
+                    self._serve_manifest(head=True)
+                    return
+                super().do_HEAD()
+
+            def _ps4_firmware(self):
+                return firmware_from_ua(self.headers.get("User-Agent", ""))
+
+            def _done(self, head: bool = False) -> None:
+                body = (
+                    "<!doctype html><meta charset=utf-8>"
+                    "<title>ps4-autojb</title>"
+                    "<body style='margin:0;height:100vh;display:grid;"
+                    "place-items:center;background:#000;color:#6f6;"
+                    "font:14px/1.4 monospace'>JAILBROKEN</body>"
+                ).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                if not head:
+                    self.wfile.write(body)
+
+            def _afterglow_boot(self, head: bool = False) -> None:
+                # Served at /afterglow/ and /afterglow/index.html for a PS4
+                # UA.  The referrer guard in jb.js accepts a same-directory
+                # index.html (or the directory itself), so this arms the chain
+                # without the vendor landing page's five-second countdown.
+                body = (
+                    "<!doctype html><meta charset=utf-8>"
+                    "<title>afterglow</title>"
+                    "<body style='margin:0;height:100vh;background:#000'>"
+                    "<script>location.replace("
+                    "'jb.html?afterglow=run&mode=goldhen');</script>"
+                ).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                if not head:
+                    self.wfile.write(body)
+
+            def _route_root(self) -> None:
+                parsed = self._ps4_firmware()
+                if parsed is None:
+                    self._info_page()
+                    return
+                code, fw = parsed
+                if STATE["jailbroken"]:
+                    self._done()
+                    return
+                route = route_for_firmware(code)
+                if route == "relapse":
+                    self._redirect("/relapse/")
+                elif route == "afterglow":
+                    self._redirect("/afterglow/")
+                elif route == "legacy":
+                    self._redirect("/legacy/")
+                else:
+                    self._redirect("/unsupported.html?fw=" + fw)
+
             def do_GET(self):  # noqa: N802 - stdlib naming
                 path = self.path.split("?", 1)[0]
+                if path.endswith(".appcache"):
+                    self._serve_manifest()
+                    return
                 if path == "/status":
                     with STATE_LOCK:
                         self._json(dict(STATE))
@@ -482,6 +733,41 @@ class HostServer:
                     else:
                         self._json({"error": "exploit_url is not set"}, 404)
                     return
+                if path == "/":
+                    self._route_root()
+                    return
+
+                parsed = self._ps4_firmware()
+                fw_route = route_for_firmware(parsed[0]) if parsed else None
+
+                # The browser restores its last page after a reboot.  While
+                # the service already sees a jailbroken console, every entry
+                # page is a terminal "done" page instead of a second run.
+                entry_pages = {
+                    "/relapse/", "/relapse/index.html",
+                    "/legacy/", "/legacy/index.html", "/legacy/exploit.html",
+                    "/afterglow/", "/afterglow/index.html",
+                    "/afterglow/jb.html",
+                }
+                if parsed and STATE["jailbroken"] and path in entry_pages:
+                    self._done()
+                    return
+
+                if path == "/afterglow":
+                    self._redirect("/afterglow/")
+                    return
+                if path in ("/afterglow/", "/afterglow/index.html"):
+                    if fw_route == "afterglow":
+                        self._afterglow_boot()
+                    else:
+                        super().do_GET()
+                    return
+                if path == "/relapse":
+                    self._redirect("/relapse/")
+                    return
+                if path == "/legacy":
+                    self._redirect("/legacy/")
+                    return
                 if path == "/" and not self._has_index():
                     if exploit_url:
                         self._redirect(exploit_url)
@@ -491,6 +777,8 @@ class HostServer:
                 super().do_GET()
 
             def do_POST(self):  # noqa: N802 - stdlib naming
+                # /t used to be a telemetry sink; keep the 204 so an old cached
+                # wrapper never hangs, but do not log or store anything.
                 length = int(self.headers.get("Content-Length") or 0)
                 if length:
                     self.rfile.read(length)
@@ -508,13 +796,21 @@ class HostServer:
                 body = (
                     "<!doctype html><meta charset=utf-8>"
                     "<title>ps4-autojb</title>"
-                    "<body style='font:16px/1.5 sans-serif;margin:3em'>"
+                    "<body style='font:16px/1.5 sans-serif;margin:3em;"
+                    "max-width:46em'>"
                     "<h1>ps4-autojb</h1>"
-                    "<p>This server is running, but <code>host/index.html</code> "
-                    "does not exist and no <code>exploit_url</code> is set.</p>"
-                    "<p>Either extract an exploit host (WebKitty, ps4aio, ...) "
-                    "into <code>host/</code>, or set <code>exploit_url</code> "
-                    "in the config.</p>"
+                    "<p>Open this address in the PS4 browser.  The server "
+                    "picks the chain from the browser's firmware UA.</p>"
+                    "<ul>"
+                    "<li><a href='/relapse/'>13.52 Relapse</a> (locally proven)</li>"
+                    "<li><a href='/afterglow/'>12.00-14.02 Afterglow</a> "
+                    "(13.52 excluded)</li>"
+                    "<li><a href='/legacy/'>4.50-5.07, 6.70-11.52 "
+                    "WebKitty barebone</a></li>"
+                    "<li><a href='/unsupported.html'>Unsupported firmware</a></li>"
+                    "</ul>"
+                    "<p>5.08-6.69 has no public browser chain in this bundle. "
+                    "Nothing is run on an unsupported firmware.</p>"
                     "</body>"
                 ).encode()
                 self.send_response(200)
@@ -669,6 +965,11 @@ class Orchestrator:
             LOG.info("already jailbroken (port %s open) - nothing to do", port)
             set_state(state="jailbroken", jailbroken=True)
             return True
+
+        # The browser is about to be opened.  A previous boot's state must
+        # not make the host page answer with the "done" page before this
+        # attempt can run.
+        set_state(jailbroken=False)
 
         if self._is_game(status) and not cfg.force:
             LOG.warning("an app is running (%s); refusing to send input "

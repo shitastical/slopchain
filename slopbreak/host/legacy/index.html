@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>legacy</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; color: #777;
+      font: 12px/1.2 monospace; overflow: hidden; }
+    body { display: grid; place-items: center; }
+    #msg { letter-spacing: .08em; }
+    body.fail #msg { color: #f66; }
+  </style>
+</head>
+<body>
+  <div id="msg">ROUTING</div>
+  <script src="./includes/js/firmware.js"></script>
+  <script>
+    (function () {
+      var msg = document.getElementById('msg');
+      var fw = getPs4FwVersion();
+      var chain = fw === null ? null : getDefaultChain(fw);
+
+      if (chain === null || !isFirmwareSupported(fw)) {
+        location.replace('../unsupported.html?fw=' + encodeURIComponent(fw || 'unknown'));
+        return;
+      }
+
+      var n = parseFloat(fw);
+      var payload = './includes/payloads/HEN/goldhen_v2.4b18.14.bin';
+      if (n === 4.55) {
+        payload = './includes/payloads/HEN/PS4HEN-455.bin';
+      } else if (n === 4.74) {
+        payload = './includes/payloads/HEN/PS4HEN-474.bin';
+      } else if (n < 5.05) {
+        payload = './includes/payloads/HEN/PS4HEN.bin';
+      }
+
+      try {
+        localStorage.setItem('bareboneJB', 'true');
+        localStorage.setItem('exploitChain', String(chain));
+        localStorage.setItem('reloadAfterJb', 'false');
+        sessionStorage.setItem('payload_path', payload);
+      } catch (e) {
+        document.body.className = 'fail';
+        msg.textContent = 'STORAGE FAILED';
+        return;
+      }
+
+      location.replace('./exploit.html');
+    })();
+  </script>
+</body>
+</html>

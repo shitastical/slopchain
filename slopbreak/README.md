@@ -7,9 +7,12 @@ tile, opens the browser, waits for GoldHEN, then closes the browser and leaves
 the console sitting on the home screen, jailbroken. No controller, no phone, no
 second screen app, no clicking.
 
-Target firmware: **13.52** (`system-version 13520001`). The same approach works
-on any firmware whose entry point is the browser (roughly 12.50–13.52). It does
-not and cannot bypass the browser — see [Why it has to drive the UI](#why-it-has-to-drive-the-ui).
+The 13.52 path is **verified on hardware** (`system-version 13520001`). The
+bundled host tree also routes 12.00–13.50 and 14.00–14.02 to Afterglow, and
+4.50–5.07 / 6.70–11.52 to WebKitty's barebone chains; those are upstream-
+supported but not hardware-tested here. 5.08–6.69 has no public browser chain
+and is refused explicitly. The service does not and cannot bypass the browser —
+see [Why it has to drive the UI](#why-it-has-to-drive-the-ui).
 
 Verified twice end to end on a real console: **61 s** and then **58 s** from the
 console answering on the LAN to GoldHEN being up. Details and raw transcripts in
@@ -22,8 +25,8 @@ console answering on the LAN to GoldHEN being up. Details and raw transcripts in
         ▼           │  1. DDP search (UDP 1987) ──► console  │
    ┌─────────┐      │  2. serve http://lan-ip:8000/          │
    │  PS4    │◄─────┤  3. select user, walk to tile, press X │
-   │ 13.52   │      │  4. poll 9090/2121 until jailed        │
-   └─────────┘      │  5. press PS, browser closed           │
+   └─────────┘      │  4. poll 2121 until jailed             │
+                    │  5. press PS, browser closed           │
         │           └────────────────────────────────────────┘
         ▼ browser restores last page → host/ → chain → GoldHEN
         ▼ GoldHEN AutoRun loads your payloads
@@ -41,7 +44,9 @@ console answering on the LAN to GoldHEN being up. Details and raw transcripts in
 | Home-screen D-pad walk reaches `NPXS20102` | verified on hardware |
 | Full cold boot to GoldHEN, no input | verified twice (61 s, 58 s) |
 | Browser closed after GoldHEN answers | verified on hardware |
-| Works on 12.50–13.51 | **not tested** — same entry point, untested |
+| 12.00–13.50 / 14.00–14.02 Afterglow | upstream-supported, **not tested here** |
+| 4.50–5.07 / 6.70–11.52 WebKitty | upstream-supported, **not tested here** |
+| 5.08–6.69 | no public browser chain; refused |
 | Survives a console reboot without the host | no; the host must be up |
 
 Everything claimed above is backed by timestamps in [PROOF.md](PROOF.md).
@@ -79,7 +84,7 @@ python3 -m venv .venv
 cp config.example.toml config.toml
 ```
 
-Drop an exploit host into `host/` (see [host/README.md](host/README.md)) **or**
+Drop an exploit host into `host/` (see [host/relapse/README.md](host/relapse/README.md)) **or**
 set `host_page.exploit_url` to point at an ESP32-S3 WebKitty box or an online
 host. Serving it locally is the reliable option: no DNS, no internet, no cache
 misses.
@@ -170,6 +175,21 @@ journalctl -u ps4-autojb -f
 The unit assumes `/opt/ps4-autojb`; edit `ExecStart`/`WorkingDirectory` if you
 put it elsewhere.
 
+## Firmware routing
+
+`GET /` reads the PS4 browser's `User-Agent` and redirects:
+
+| Firmware | Entry |
+|---|---|
+| 13.52 | `/relapse/` (the locally proven chain) |
+| 12.00-13.50, 14.00-14.02 | `/afterglow/` (no-UI direct arm) |
+| 4.50-5.07, 6.70-11.52 | `/legacy/` (WebKitty barebone) |
+| 5.08-6.69 | `/unsupported.html` (no public browser chain) |
+
+A desktop browser gets a link page, not an exploit. Both appcache manifests
+are hashed on the wire and served as `text/cache-manifest` with a 200 even for
+conditional requests.
+
 ## How the tile is found
 
 The console refuses to launch system titles (the browser is `NPXS20102`) through
@@ -199,7 +219,8 @@ patch:
 Full method, SQL and re-derivation steps: [docs/tile-map.md](docs/tile-map.md).
 
 A jailbreak is "up" when any port in `automation.jail_ports` accepts a TCP
-connection — GoldHEN's BinLoader (`9090`) or FTP (`2121`).
+connection. The default is GoldHEN FTP (`2121`) only; BinLoader (`9090`) is
+never probed, because an empty connection can kill it.
 
 ## Documentation
 
@@ -219,15 +240,18 @@ connection — GoldHEN's BinLoader (`9090`) or FTP (`2121`).
 ## Limits (read this)
 
 - **Verified on one real 13.52 console** (`system-version: 13520001`), two cold
-  boots. Other firmwares in the browser-entry range should work but are
-  untested.
+  boots. The other routed firmwares use upstream chains but are untested here.
+- **The slopkit payload is 13.52-only.** It contains 13.52 kernel offsets, so
+  `slopchain` refuses to stage or inject it on any other firmware. The browser
+  jailbreak and GoldHEN still work there; screenshots, the virtual pad and FTP
+  need offsets for that firmware before they can be enabled.
 - `start-title` cannot boot the browser, which is why the service walks the home
   screen instead of launching anything directly.
 - The left clamp is deliberate. Boot focus is unknowable, and pressing X on a
   game tile would launch the game. 35 is a floor; `--derive-index` raises it to
   the strip length + 5. The taps take about a second.
-- If the 13.52 chain fails or Sony patches it, update `host/`; the orchestrator
-  does not care which chain it loads.
+- If a chain fails or Sony patches it, update the matching directory under
+  `host/`; the orchestrator does not care which chain it loads.
 - The console must reach the host page. Offline serving is strongly preferred
   over an online host.
 - Nothing here survives a kernel panic. Rest mode is still the only

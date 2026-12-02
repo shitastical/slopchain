@@ -75,9 +75,9 @@ patching a dependency after the fact would invalidate the proof.
 | Malicious page in `host/` | the console runs it as the exploit | only serve pages you trust; keep `host/` out of git |
 
 The host page is the sharpest edge: it is arbitrary code executed on the
-console with kernel privileges after the chain succeeds. Treat `host/` like a
-binary, pin its version, and do not let anything else write to it — which is why
-`.gitignore` excludes `host/*` except its README.
+console with kernel privileges after the chain succeeds. The bundled host tree
+is intentionally tracked so it can be audited, but treat it like a binary: pin
+its version, review any vendor update, and do not let anything else write to it.
 
 ## Exposure
 

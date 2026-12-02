@@ -170,7 +170,7 @@ a TCP connect to a port the payload opens:
 
 | Port | Opened by | Default |
 |---|---|---|
-| 9090 | GoldHEN BinLoader | enabled in `jail_ports` |
+| 9090 | GoldHEN BinLoader | never probed; one ELF send only |
 | 2121 | GoldHEN FTP | enabled in `jail_ports` |
 
 Either is sufficient. If you run a different payload, point `jail_ports` at a

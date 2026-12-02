@@ -11,9 +11,9 @@ decides when to press what.
                     │        │                                          │
   TCP 997 ◄────────►│  RealConsole.reconnect()  hello → login → keys     │
                     │        │                                          │
-  TCP 8000 ◄────────│  HostServer.start()       host/ + /status          │
+  TCP 8000 ◄────────│  HostServer.start()  firmware router + /status    │
                     │        │                                          │
-                    │  Orchestrator.run_once() ──► PortProbe(9090,2121)  │
+                    │  Orchestrator.run_once() ──► PortProbe(2121)       │
                     │        │                                          │
                     │  Orchestrator.watch()     poll loop + signals      │
                     └───────────────────────────────────────────────────┘
@@ -26,7 +26,7 @@ decides when to press what.
 | `Config` / `load_config` | TOML → dataclass, defaults, path resolution | bad config exits 2 with the key name |
 | `RealConsole` | discovery, login, key presses, reconnect | stale socket after a console reboot |
 | `SimConsole` | same interface, scripted, no network | used by `--simulate` |
-| `HostServer` | serves `host/`, `/status` JSON, optional redirect | port already in use |
+| `HostServer` | firmware-routes `/`, serves `host/`, `/status` JSON, optional redirect | port already in use |
 | `PortProbe` | TCP connect to `jail_ports` | payload did not come up |
 | `Orchestrator` | the sequence and the retry policy | everything above |
 
@@ -69,7 +69,7 @@ power on
    │
    ├─ for attempt in 1..attempts:
    │     ├─ key enter (press_keys)  start the chain
-   │     ├─ wait_for_jail(timeout)  poll 9090/2121
+   │     ├─ wait_for_jail(timeout)  poll 2121
    │     ├─ on success: key ps, stop
    │     └─ on failure: re-open the browser and retry
    │
@@ -108,8 +108,8 @@ every poll; if GoldHEN dies, the next poll sees `offline` ports and starts over.
 | 997 | TCP | host → console | second-screen control channel |
 | 1987 | UDP | local | source port for DDP searches |
 | 8000 | TCP | console → host | exploit page + `/status` |
-| 9090 | TCP | host → console | GoldHEN BinLoader (probe only) |
-| 2121 | TCP | host → console | GoldHEN FTP (probe; also how `app.db` was pulled) |
+| 9090 | TCP | host → console | GoldHEN BinLoader (one ELF send only; never probed) |
+| 2121 | TCP | host → console | GoldHEN FTP (jail probe; also how `app.db` was pulled) |
 
 Only 8000 is inbound. The console initiates the page fetch; the host never
 connects to the browser.

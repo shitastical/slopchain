@@ -43,19 +43,16 @@ The log tells you how far it got. Walk it in order:
 ## GoldHEN never detected
 
 ```bash
-for p in 9090 2121; do
-  timeout 2 bash -c "</dev/tcp/192.168.0.2/$p" 2>/dev/null \
-    && echo "$p open" || echo "$p closed"
-done
+timeout 2 bash -c "</dev/tcp/192.168.0.2/2121" 2>/dev/null \
+  && echo "2121 open" || echo "2121 closed"
 ```
 
-- Both closed and the browser is sitting on a page: the chain did not run —
-  go back to the previous section.
-- Both closed and the browser is gone: the chain crashed the browser. The retry
-  loop re-opens it; if it keeps failing, the page/payload is wrong.
-- One open: fine. `jail_ports` only needs one to match.
-- GoldHEN loaded with BinLoader disabled: `9090` stays closed by design; `2121`
-  is the one that answers.
+- Closed and the browser is sitting on a page: the chain did not run — go back
+  to the previous section.
+- Closed and the browser is gone: the chain crashed the browser. The retry loop
+  re-opens it; if it keeps failing, the page/payload is wrong.
+- Do **not** test 9090 with an empty connection. GoldHEN's BinLoader can die on
+  it. The service only sends the slopkit ELF there, at most once.
 
 ## Watch mode / service
 
