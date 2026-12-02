@@ -1,5 +1,9 @@
 # Running on an Android TV stick
 
+> This recipe predates the packaged `slopchain` tree. On a normal Linux host use
+> `python3 slopvisor.py watch`; the Termux recipe below runs the standalone
+> `slopbreak` component and is kept for reference.
+
 A $10 arm64 TV stick is enough for the orchestrator: it needs outbound UDP 987,
 outbound TCP 997, and a listening TCP port for the host page. No root, no
 broadcast, no privileged port — **provided `console.host` is set**, which

@@ -1,5 +1,13 @@
 # slopchain
 
+> ## ⚠️ UNFINISHED, PRIVATE, VIBE-CODED — DEVELOPERS ONLY
+>
+> This project is unfinished, private, and heavily vibe coded. It is **not**
+> ready for a general release and **not** intended for normal usage yet. Expect
+> broken firmware support, untested paths, sharp edges and incomplete docs.
+> Right now it is only useful to developers working on PS4 research. Do not run
+> it on a console you care about.
+
 One complete chain to fuck Sony.
 
 Remember when they added a timer to all of the games that we bought
@@ -7,7 +15,7 @@ digitally, lied about it, and called it an accident? Remember how a couple
 months after that they announced they are killing physical games? I remember.
 This is for the other people who remember.
 
-slopchain is a private, no-UI PS4 jailbreak package. Point it at a console on
+slopchain is a no-UI PS4 jailbreak package. Point it at a console on
 your LAN and it does the whole chain: finds the console, serves the correct
 browser exploit for its firmware, waits for GoldHEN, installs the console-side
 slopkit payload, and keeps the jail alive across reboots. A one-time setup also
@@ -132,7 +140,7 @@ project.
 
 ```text
 slopvisor.py                    bridge CLI
-slopbreak/                      jailbreak/boot automation (was ps4-autojb)
+slopbreak/                      jailbreak/boot automation
 slopbreak/host/                 firmware-routed no-UI exploit hosts
 slopbreak/host/relapse/         proven 13.52 host
 slopbreak/host/afterglow/       12.00-13.50 and 14.00-14.02

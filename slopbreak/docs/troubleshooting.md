@@ -1,9 +1,12 @@
 # Troubleshooting
 
-Start with `--probe`; it answers most of these in one command.
+> The supported entry point is `python3 slopvisor.py status` from the repository
+> root. `autojb.py --probe` below is the component-level equivalent.
+
+Start with `status`; it answers most of these in one command.
 
 ```bash
-.venv/bin/python autojb.py --probe
+python3 slopvisor.py status
 curl -s http://127.0.0.1:8000/status
 ```
 
@@ -61,7 +64,7 @@ timeout 2 bash -c "</dev/tcp/192.168.0.2/2121" 2>/dev/null \
 | `status` stays `offline` | console off, or host on another subnet | check `--probe` from the same machine |
 | `status` says `jailbroken` but the console is not | a port in `jail_ports` is open for another reason | change `jail_ports` to something only the payload opens |
 | runs again after a successful jailbreak | GoldHEN died, or the port probe is wrong | check the port by hand |
-| service exits immediately | bad config, port 8000 taken | `journalctl -u ps4-autojb -n 50`; `ss -ltnp | grep 8000` |
+| service exits immediately | bad config, port 8000 taken | `journalctl -u slopvisor -n 50`; `ss -ltnp | grep 8000` |
 | restarts every 5 s | `Restart=always` with a crash loop | read the journal; usually config or credential |
 
 ## Logs that lie

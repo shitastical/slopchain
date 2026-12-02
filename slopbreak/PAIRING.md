@@ -1,5 +1,10 @@
 # Pairing, and why the phone app is optional
 
+> **Current entry point:** use `python3 slopvisor.py setup` (or `pair`) from the
+> repository root. On 13.52 `pair` captures the Add Device screen, OCRs the code
+> and submits it automatically; on other firmware it prompts for the 8 digits.
+> The `autojb.py` snippets below are historical/component-level commands.
+
 The original goal was to pair without the PS4 Second Screen app and without a
 PSN login on the phone. The short version:
 
@@ -84,7 +89,7 @@ formality.
 2. On the host:
 
 ```bash
-.venv/bin/python autojb.py --pair --pin 12345678 --host 192.168.0.2
+python3 slopvisor.py --host 192.168.0.2 pair --pin 12345678
 ```
 
 `--pair` harvests the credential over FTP if it does not have one, sends the
@@ -225,11 +230,11 @@ storage after sign-in. Neither is needed to run this service.
 
 ```bash
 # console must be jailbroken (GoldHEN FTP on 2121)
-.venv/bin/python harvest_credential.py --host 192.168.0.2 --dry-run
-.venv/bin/python harvest_credential.py --host 192.168.0.2
-.venv/bin/python autojb.py --pair  --host 192.168.0.2
-.venv/bin/python autojb.py --pair --pin <code> --host 192.168.0.2  # if refused
-.venv/bin/python autojb.py --probe        # credential=set, jailbreak probe
+.venv/bin/python slopbreak/harvest_credential.py --host 192.168.0.2 --dry-run
+.venv/bin/python slopbreak/harvest_credential.py --host 192.168.0.2
+python3 slopvisor.py pair
+python3 slopvisor.py pair --pin <code>      # if the device was removed
+python3 slopvisor.py status                 # credential=set, jailbreak probe
 ```
 
 `--dry-run` reports which user directory has a credential and writes nothing.

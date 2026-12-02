@@ -5,7 +5,7 @@ control channel, an HTTP server that feeds the console, and a state machine that
 decides when to press what.
 
 ```
-                    ┌──────────────────── autojb.py ────────────────────┐
+                    ┌─────────────── slopbreak/autojb.py ───────────────┐
                     │                                                   │
   UDP 987 ◄────────►│  RealConsole.discover()   DDP search/response      │
                     │        │                                          │

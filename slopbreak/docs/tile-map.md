@@ -165,7 +165,7 @@ If you install a homebrew app, add a folder, or change themes:
 3. `nav_right` = number of rows with `sortPriority` below `NPXS20102`'s.
 4. Leave `nav_left` at 35 unless your strip is longer than 35 tiles.
 
-Or let the service do it: `python autojb.py --derive-index --host <console-ip>`
+Or let the component do it: `python slopbreak/autojb.py --derive-index --host <console-ip>`
 reads `app.db` over FTP (the console must be jailbroken), counts the
 top-level visible tiles below `NPXS20102`, and writes `nav_left`/`nav_right`
 into the config. It only reads the database; no rows are written and no tile
@@ -173,7 +173,7 @@ moves. Run it once per console, or again after reordering.
 
 ## Forcing slot 3 on any console
 
-`python autojb.py --patch-browser-slot --host <console-ip>` rewrites `app.db`
+`python slopbreak/autojb.py --patch-browser-slot --host <console-ip>` rewrites `app.db`
 so `NPXS20102` is the **third** top-level visible tile, keeping every other
 tile in its current order. It only changes `sortPriority`; when there is no
 integer gap between slots 2 and 3 it shifts the tiles after the browser up by

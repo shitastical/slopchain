@@ -53,7 +53,7 @@ off the box.
 
 **Mitigations, in order of preference:**
 
-1. Run at `INFO` in production. `autojb.py` defaults to `INFO`. The
+1. Run at `INFO` in production. `slopbreak/autojb.py` defaults to `INFO`. The
    harvesting path does not log the credential at all.
 2. If you must capture a verbose log, redact `TX:` lines before sharing:
    `grep -v 'TX:' run.log > run-redacted.log`

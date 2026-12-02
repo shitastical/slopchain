@@ -1,4 +1,4 @@
-# ps4-autojb configuration. Copy to config.toml and edit.
+# slopbreak configuration (used by slopvisor). Copy to config.toml and edit.
 # Every value here is optional; the defaults are shown.
 
 [console]

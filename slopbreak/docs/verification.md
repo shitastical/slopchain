@@ -1,5 +1,10 @@
 # Verification
 
+> The supported entry point is `python3 slopvisor.py` from the repository root
+> (`status`, `once`, `setup`, `watch`). The `autojb.py` commands below are
+> component-level debugging paths; `--simulate` and `--patch-browser-slot` have
+> no `slopvisor` equivalent and still run against the component directly.
+
 Three levels, cheapest first. None of them can prove the browser opened — the
 console does not report system apps over DDP — so the last step is always
 "did a port open".

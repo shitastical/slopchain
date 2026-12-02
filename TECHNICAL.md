@@ -2,11 +2,15 @@
 
 **One complete chain to fuck Sony.**
 
-slopchain is a private, no-UI PS4 jailbreak package. It discovers a console on
+slopchain is a no-UI PS4 jailbreak package in research preview. It discovers a console on
 the LAN, serves the correct browser exploit for that firmware, waits for
 GoldHEN, installs a console-side service called **slopkit**, and optionally
 renames the PS4 browser tile to **Enable GoldHEN** with a custom icon and a
 registered remote-play credential.
+
+Status: unfinished, vibe-coded research code. 13.52 is the only firmware
+verified end to end; everything else is upstream-supported but untested here.
+Do not treat this as a general-release tool.
 
 The project is split into three pieces:
 
