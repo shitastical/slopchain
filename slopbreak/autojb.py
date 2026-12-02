@@ -14,16 +14,16 @@ firmware ranges use their upstream browser chains.
 What a LAN device can still do is press the buttons.  This service:
   1. waits for the console to appear on the LAN (DDP, UDP 1987)
   2. serves the firmware-routed host tree from ./host (or redirects to a URL)
-  3. picks the user at the login screen, leaves any restored folder, clamps
-     left and steps right to the "Enable GoldHEN" tile (NPXS20102)
+  3. clears the Welcome screen with a raw PS if DDP login is refused, picks
+     the user, then steps right once to the "Enable GoldHEN" tile (NPXS20102)
   4. presses X to open the browser; the cached local page starts the chain
   5. watches for the jailbreak to come up, then leaves the browser
 
 The console refuses to boot system titles through the second-screen
 start-title command (0x25), so the browser is reached like a controller
-would reach it: leave any open folder, clamp to the leftmost tile, step
-right, press X.  The clamp is required because a restored folder or focus
-can put the browser at an unknown distance; one right press was not reliable.
+would reach it: select the profile, step right once, press X.  There is no
+Left and no Circle in the normal or fallback path; a left sweep could launch
+a game tile, and the browser is already one tile from the verified focus.
 
 The browser restores its last page by default.  `slopvisor setup` rewrites
 that start page, including all three browser databases and endhistory.txt, so
@@ -122,15 +122,21 @@ class Config:
     key_delay_seconds: float = 0.15
     nav_delay_seconds: float = 0.05
     nav_left: int = 0
-    nav_right: int = 2
+    nav_right: int = 1
+    # Let the quick-menu close/folder exit animation finish before the walk.
+    # A right sent into that animation can be repeated by the shell.
+    nav_settle_seconds: float = 0.9
     # Recovery path if the foreground app after X is not the browser.  The
-    # normal path already clamps left; this is a second, explicit retry.
+    # package never moves left: retry the normal one-Right path instead.
     nav_fallback: bool = True
-    nav_fallback_left: int = 10
-    nav_fallback_right: int = 2
+    nav_fallback_left: int = 0
+    nav_fallback_right: int = 1
     press_keys: list = field(default_factory=lambda: ["enter"])
     settle_seconds: float = 2.0
     close_after_jail: bool = True
+    # Keep the page alive after GoldHEN answers so its delayed slopbreak
+    # notification can land after GoldHEN's own toast.
+    post_jail_notify_seconds: float = 2.6
     jail_timeout_seconds: float = 45.0
     attempts: int = 3
     retry_delay_seconds: float = 2.0
@@ -186,12 +192,16 @@ def load_config(path: Path) -> Config:
         a.get("nav_delay_seconds", cfg.nav_delay_seconds))
     cfg.nav_left = int(a.get("nav_left", cfg.nav_left))
     cfg.nav_right = int(a.get("nav_right", cfg.nav_right))
+    cfg.nav_settle_seconds = float(
+        a.get("nav_settle_seconds", cfg.nav_settle_seconds))
     cfg.nav_fallback = bool(a.get("nav_fallback", cfg.nav_fallback))
     cfg.nav_fallback_left = int(a.get("nav_fallback_left", cfg.nav_fallback_left))
     cfg.nav_fallback_right = int(a.get("nav_fallback_right", cfg.nav_fallback_right))
     cfg.press_keys = list(a.get("press_keys", cfg.press_keys))
     cfg.settle_seconds = float(a.get("settle_seconds", cfg.settle_seconds))
     cfg.close_after_jail = bool(a.get("close_after_jail", cfg.close_after_jail))
+    cfg.post_jail_notify_seconds = float(
+        a.get("post_jail_notify_seconds", cfg.post_jail_notify_seconds))
     cfg.jail_timeout_seconds = float(a.get("jail_timeout_seconds", cfg.jail_timeout_seconds))
     cfg.attempts = int(a.get("attempts", cfg.attempts))
     cfg.retry_delay_seconds = float(a.get("retry_delay_seconds", cfg.retry_delay_seconds))
@@ -336,14 +346,49 @@ class RealConsole:
             LOG.warning("reconnect to console failed: %s", err)
             return False
 
+    def press_ps_raw(self) -> bool:
+        """Send PS on the DDP socket without logging in first.
+
+        The Welcome screen answers DDP status but refuses login.  It still
+        accepts the raw PS packet, which dismisses the controller screen and
+        lets the next status/login call succeed.
+        """
+        self.ensure_host()
+        try:
+            from pyps4_2ndscreen.ps4 import BUTTONS
+            if not self._ps4.connected:
+                self._ps4.open()
+            self._ps4.connection.remote_control(BUTTONS["ps"])
+            LOG.info("sent raw PS for the controller screen")
+            return True
+        except Exception as err:
+            LOG.debug("raw PS failed: %s", err)
+            return False
+
     def key(self, name: str) -> bool:
         self.ensure_host()
         try:
             if not self._ps4.connected:
                 self._ps4.open()
+            LOG.info("key %s", name)
             return bool(self._ps4.remote_control(name))
         except Exception as err:
             LOG.warning("remote_control(%s) failed: %s", name, err)
+            # The Welcome screen refuses DDP login but still accepts a raw PS
+            # packet on the open connection.  Send it before retrying; this is
+            # what lets a cold boot clear the controller screen by itself.
+            try:
+                from pyps4_2ndscreen.ps4 import BUTTONS
+                if not self._ps4.connected:
+                    self._ps4.open()
+                self._ps4.connection.remote_control(BUTTONS["ps"])
+                LOG.info("sent unauthenticated PS for the controller screen")
+                time.sleep(1.0)
+                if name == "ps":
+                    return True
+                return bool(self._ps4.remote_control(name))
+            except Exception as err2:
+                LOG.warning("unauthenticated PS fallback failed: %s", err2)
             # A console reboot drops the socket. Reopen once and retry.
             try:
                 self._ps4.close()
@@ -925,6 +970,10 @@ class Orchestrator:
             status = self.console.status()
             if status is not None:
                 return status
+            # DDP is dead on the Welcome screen but the socket still takes a
+            # raw PS.  Send it while we wait; once the screen clears, the
+            # next status call succeeds and the normal walk starts.
+            self.console.press_ps_raw()
             if deadline is not None and time.monotonic() >= deadline:
                 return None
             # coarse for a 3-minute wait, fine-grained for short ones
@@ -940,6 +989,47 @@ class Orchestrator:
             # chain finishing.  A two-second poll added avoidable latency.
             time.sleep(0.25)
         return False, None
+
+    def hold_jail(self, port: int) -> None:
+        """Block on GoldHEN's FTP socket instead of rescanning every second.
+
+        The console closes this TCP connection when it powers off or reboots.
+        While it is open the watcher does no DDP queries and opens no new
+        probes.  TCP keepalive notices an ungraceful power loss without a
+        user-space poll loop.
+        """
+        host = self.console.host
+        if not host:
+            return
+        sock = None
+        try:
+            sock = socket.create_connection((host, port), timeout=5)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+            for name, value in (
+                ("TCP_KEEPIDLE", 10),
+                ("TCP_KEEPINTVL", 3),
+                ("TCP_KEEPCNT", 3),
+            ):
+                opt = getattr(socket, name, None)
+                if opt is None:
+                    continue
+                try:
+                    sock.setsockopt(socket.IPPROTO_TCP, opt, value)
+                except OSError:
+                    pass
+            sock.settimeout(None)
+            LOG.info("jail confirmed; holding port %d until the console "
+                     "closes it", port)
+            while sock.recv(4096):
+                pass
+        except OSError as err:
+            LOG.debug("jail hold ended: %s", err)
+        finally:
+            if sock is not None:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
 
     def _x_and_wait(self) -> bool:
         """Press X and wait for the browser's own HTTP request."""
@@ -972,12 +1062,11 @@ class Orchestrator:
         """Drive the XMB to the browser tile.
 
         The second-screen API refuses to boot system titles (0x25), so the
-        only path is the controller: select the user, leave any open folder,
-        go home, clamp left, then step right to NPXS20102 and press X.  The
-        left clamp is needed because folders and the restored focus make the
-        number of tiles to the browser unknowable; a cached page can open
-        without an HTTP request, so only a different foreground app in DDP
-        status triggers the explicit fallback retry.
+        only path is the controller: select the user, wait for the strip,
+        step right once to NPXS20102 and press X.  There is no Left and no
+        Circle.  A cached page can open without an HTTP request, so only a
+        different foreground app in DDP status triggers the explicit fallback
+        retry.
         """
         cfg = self.cfg
         self.console.reconnect()
@@ -986,18 +1075,19 @@ class Orchestrator:
             self.console.key(cfg.select_user_key)
             time.sleep(cfg.select_user_wait_seconds)
 
-        # The console can restore into an open folder (for example HOMEBREW
-        # GAMES).  Circle exits a folder; at the top level it is a no-op.  Do
-        # this before PS so the quick-menu close cannot strand us in a folder.
-        self.console.key("back")
-        time.sleep(0.25)
-
-        self.console.key("ps")
-        time.sleep(0.4)
-        # If PS opened the home menu, Circle closes it. At the home screen
-        # itself Circle is a no-op.
-        self.console.key("back")
-        time.sleep(0.2)
+        # There is no quick menu to dismiss on a cold boot.  Selecting the
+        # user already put us on the home screen, so do not send PS or Circle
+        # at all: either one can move the restored focus before the walk.
+        # DDP status takes several seconds while the shell is still settling;
+        # after selecting a user there cannot be a foreground app, so skip it.
+        running = ""
+        if not select_user:
+            status = self.console.status() or {}
+            running = str(status.get("running-app-titleid") or "").upper()
+        if running:
+            self.console.key("ps")
+            time.sleep(0.5)
+        time.sleep(max(0.2, cfg.nav_settle_seconds))
 
         if cfg.nav_left:
             LOG.info("home screen: left x%d, right x%d, X",
@@ -1008,6 +1098,10 @@ class Orchestrator:
         if self._x_and_wait():
             return
 
+        status = self.console.status() or {}
+        running = str(status.get("running-app-titleid") or "").upper()
+        LOG.info("after X: foreground %s", running or "none")
+
         if not cfg.nav_fallback:
             LOG.info("no host request within %.1fs (cached page or wrong tile); "
                      "continuing", cfg.settle_seconds)
@@ -1017,28 +1111,61 @@ class Orchestrator:
         # miss as a navigation failure when DDP reports a different foreground
         # app; otherwise let wait_for_jail decide and avoid a pointless sweep
         # on every cached boot.
-        status = self.console.status() or {}
-        running = str(status.get("running-app-titleid") or "").upper()
+        if not running:
+            # A wrong tile can still be launching when the first DDP reply
+            # lands.  Give it one short grace period before assuming this was
+            # a cached browser page with no HTTP request.
+            time.sleep(1.0)
+            status = self.console.status() or {}
+            running = str(status.get("running-app-titleid") or "").upper()
+            LOG.info("after X + 1s: foreground %s", running or "none")
         if not running or running == BROWSER_TILE_ID:
             LOG.info("no host request within %.1fs; assuming the cached "
                      "browser page opened", cfg.settle_seconds)
             return
 
-        LOG.warning("navigation opened %s instead of the browser; "
-                    "falling back to left x%d, right x%d", running,
-                    cfg.nav_fallback_left, cfg.nav_fallback_right)
-        # PS returns from a wrong app to the home screen; back closes the
-        # quick menu if PS opened that instead.  The wrong app stays suspended.
+        if cfg.nav_fallback_left:
+            LOG.warning("navigation opened %s instead of the browser; "
+                        "falling back to left x%d, right x%d", running,
+                        cfg.nav_fallback_left, cfg.nav_fallback_right)
+        else:
+            LOG.warning("navigation opened %s instead of the browser; "
+                        "retrying right x%d", running,
+                        cfg.nav_fallback_right)
+        # PS returns from a wrong foreground app to the home screen.  There
+        # is no quick menu on this path, so do not send a second PS or Circle.
         self.console.key("ps")
         time.sleep(0.6)
-        self.console.key("back")
-        time.sleep(0.3)
         self._walk(cfg.nav_fallback_left, cfg.nav_fallback_right)
         if self._x_and_wait():
             LOG.info("browser opened on the fallback path")
         else:
             LOG.warning("host page not requested within %.1fs; continuing",
                         cfg.settle_seconds)
+
+    def _drop_stale_virtual_pad(self) -> None:
+        """Remove a virtual DualShock left over from an interrupted capture.
+
+        The console prompts "Who's using this controller?" on every boot while
+        that pad exists, which stalls the walk.  This is the slopkit service's
+        own PAD DISCONNECT command; a physical controller is never touched.
+        """
+        host = getattr(self.console, "host", "")
+        if not host:
+            return
+        for _ in range(3):
+            try:
+                with socket.create_connection((host, 9103), 0.4) as sock:
+                    sock.settimeout(1.5)
+                    sock.sendall(b"PAD DISCONNECT\n")
+                    try:
+                        sock.recv(256)
+                    except OSError:
+                        pass
+                LOG.info("removed the stale virtual pad")
+                return
+            except OSError:
+                time.sleep(0.2)
 
     # -- one pass ---------------------------------------------------------
     def run_once(self, wait_for_console: bool = True) -> bool:
@@ -1109,7 +1236,14 @@ class Orchestrator:
             if ok:
                 LOG.info("jailbreak is up (port %s open) in %.0fs",
                          port, time.monotonic() - t0)
+                self._drop_stale_virtual_pad()
                 if cfg.close_after_jail:
+                    # The page posts its slopbreak toast just after this
+                    # window; closing the browser earlier kills it.
+                    if cfg.post_jail_notify_seconds > 0:
+                        LOG.info("holding the page %.1fs for the notification",
+                                 cfg.post_jail_notify_seconds)
+                        time.sleep(cfg.post_jail_notify_seconds)
                     LOG.info("leaving the browser (PS)")
                     self.console.key("ps")
                 set_state(state="jailbroken", jailbroken=True,
@@ -1131,13 +1265,15 @@ class Orchestrator:
     # -- service loop -----------------------------------------------------
     def watch(self):
         cfg = self.cfg
-        LOG.info("watch mode: polling every %.0fs", cfg.poll_seconds)
+        LOG.info("watch mode: %.0fs discovery poll; polling stops once "
+                 "jailbroken", cfg.poll_seconds)
         while True:
             try:
                 status = self.console.status()
                 if status is None:
                     set_state(state="offline", jailbroken=False)
                     LOG.debug("console offline")
+                    self.console.press_ps_raw()
                     time.sleep(cfg.poll_seconds)
                     continue
 
@@ -1158,7 +1294,15 @@ class Orchestrator:
                     if not STATE["jailbroken"]:
                         LOG.info("jailbroken and idle (port %s open)", port)
                     set_state(state="jailbroken", jailbroken=True)
-                    time.sleep(cfg.poll_seconds)
+                    # GoldHEN FTP is the liveness signal.  Hold the socket
+                    # instead of polling DDP and 2121 every second; the
+                    # console closing it means it powered off or rebooted.
+                    if port == 2121:
+                        self.hold_jail(port)
+                        LOG.info("console closed the jail connection; "
+                                 "resuming discovery")
+                    else:
+                        time.sleep(cfg.poll_seconds)
                     continue
 
                 if self._is_game(status) and not cfg.force:
@@ -1735,7 +1879,7 @@ def parse_args(argv=None):
     p.add_argument("--probe", action="store_true",
                    help="show discovery, status and jailbreak ports")
     p.add_argument("--derive-index", action="store_true",
-                   help="read app.db over FTP and write the clamped nav values "
+                   help="read app.db over FTP and write the right-only nav values "
                         "for this console (needs a jailbroken console)")
     p.add_argument("--patch-browser-slot", action="store_true",
                    help="rewrite app.db so the browser is the third visible "
@@ -1837,7 +1981,9 @@ def main(argv=None) -> int:
             LOG.error("cannot derive the browser slot: %s", err)
             return 2
         nav_left = 0
-        nav_right = slot
+        # The verified home-screen focus is one tile before the browser; the
+        # measured normal path is one Right, not slot presses or a left clamp.
+        nav_right = 1
         write_nav_config(config_path, nav_left, nav_right)
         LOG.info("browser tile is visible slot %d of %d; wrote the right-only "
                  "path (nav_left=%d, nav_right=%d) to %s", slot, total, nav_left,
@@ -1857,7 +2003,7 @@ def main(argv=None) -> int:
         cfg.boot_settle_seconds = 0.05
         cfg.key_delay_seconds = 0.01
         cfg.nav_left = 0
-        cfg.nav_right = 2
+        cfg.nav_right = 1
         cfg.jail_timeout_seconds = 0.2
         cfg.retry_delay_seconds = 0.05
         cfg.console_wait_seconds = 5.0

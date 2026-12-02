@@ -17,7 +17,8 @@ curl -s http://127.0.0.1:8000/status
 | `no PS4 found on the LAN` | different VLAN, guest Wi-Fi, AP/client isolation | set `console.host` explicitly; ensure UDP 987 and TCP 997 are not filtered |
 | discovered the wrong console | several on the LAN | set `console.host` or `console.host_name` |
 | `no credential` | nothing harvested yet, or `credentials.json` is next to a different config | run `--pair --host <ip>` while the console is jailbroken; if FTP is closed, jailbreak once by hand first |
-| `LoginFailed: Device not registered` | the device was removed, or this console never registered one | `Settings > Mobile App Connection Settings > Add Device`, then `--pair --pin <8-digit code>`; no phone app is involved |
+| `LoginFailed: Device not registered` on the Welcome screen | the console refuses DDP login there while still accepting raw control packets | let the service send its raw PS; if testing by hand, send PS on the open socket before login |
+| `LoginFailed: Device not registered` after the Welcome screen | the device was removed, or this console never registered one | `Settings > Mobile App Connection Settings > Add Device`, then `--pair --pin <8-digit code>`; no phone app is involved |
 | other `LoginFailed` | wrong account, rest mode, stale credential | `--pair` to re-harvest; make sure the console is on and signed in |
 | login works but nothing happens | stale TCP session after a console reboot | the orchestrator calls `reconnect()` per run; if you are testing by hand, reconnect before pressing |
 | `cannot bind UDP 987` | only the legacy `--capture` path binds this port | use `--pair` (FTP 2121) instead; if you must capture, `sudo setcap cap_net_bind_service=+ep $(readlink -f .venv/bin/python)` |
@@ -29,10 +30,11 @@ The log tells you how far it got. Walk it in order:
 1. `selecting the user at the login screen` then nothing → `select_user_wait_seconds`
    too short, or the account has a passcode. Enable automatic login on the
    console.
-2. `home screen: right x2, X` logged, then the TV shows the wrong app → the
-   folder may not have closed, or the strip changed. The fallback only runs
-   when DDP can see the other app; re-derive the slot with `--derive-index`
-   (or force slot 3 with `--patch-browser-slot`): [tile-map.md](tile-map.md).
+2. `home screen: right x1, X` logged, then the TV shows the wrong app → the
+   strip changed or the console restored on a different focus. The fallback
+   only runs when DDP can see the other app; re-derive the slot with
+   `--derive-index` (or force slot 3 with `--patch-browser-slot`):
+   [tile-map.md](tile-map.md).
 3. X lands on a game tile → the worst outcome; stop and re-derive. Verify
    `nav_right` against `app.db`; do not guess a smaller number. The console
    must not be left with a game tile under X.

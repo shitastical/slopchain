@@ -6,13 +6,20 @@ and how it fails.
 
 ## Measured on 13.52
 
-The last complete cold boot measured **35 s** from DDP detection to GoldHEN FTP
-(2026-12-02), including a restored folder. The current right-only path
-(`nav_left = 0`) has not yet been cold-boot verified end-to-end; the 35 s run
-used the left clamp.
+The latest complete run measured **31 s** from DDP detection to GoldHEN FTP
+(2026-12-02 03:52:27–03:52:57) with the current right-only path
+(`nav_left = 0`), raw-PS Welcome-screen fallback, and stale-pad cleanup.
 
-The earlier full runs (58 s, 61 s, 49 s) are preserved in
-[../PROOF.md](../PROOF.md) and [../../TECHNICAL.md](../../TECHNICAL.md).
+```text
+03:52:27 console 192.168.0.2: 200 / None
+03:52:33 home screen: right x1, X
+03:52:37 host page requested after 3.13s
+03:52:57 jailbreak is up (port 2121 open) in 31s
+```
+
+The earlier full runs (61 s, 58 s, 49 s, 35 s) are preserved in
+[../PROOF.md](../PROOF.md) and [../../TECHNICAL.md](../../TECHNICAL.md). The
+30 s target is close but not consistently proven: this run was 1 s over.
 
 ## The knobs
 
@@ -22,12 +29,12 @@ The earlier full runs (58 s, 61 s, 49 s) are preserved in
 | `select_user_wait_seconds` | 0.5 | PS is pressed before the home screen appears | the home screen is reliably up sooner |
 | `settle_seconds` | 4 | the page is still white when X arrives | the page is reliably interactive sooner |
 | `key_delay_seconds` | 0.15 | a right press or X is dropped | the shell keeps up with a shorter gap |
-| `nav_delay_seconds` | 0.05 | taps are dropped during the fallback clamp | — |
-| `nav_left` | 0 | you want the normal path to clamp first (slower) | keep it at 0 for right-only |
-| `nav_right` | 2 | a tile was added below the browser | a tile below the browser was removed |
+| `nav_delay_seconds` | 0.05 | taps are dropped during a fallback press | — |
+| `nav_left` | 0 | you want the legacy left clamp (slower) | keep it at 0 for right-only |
+| `nav_right` | 1 | a tile was added below the browser | a tile below the browser was removed |
 | `nav_fallback` | true | — | you want a miss to fail instead of sweeping |
-| `nav_fallback_left` | 10 | your strip is longer than 10 tiles | never; it is a clamp |
-| `nav_fallback_right` | 2 | a tile was added below the browser | a tile below the browser was removed |
+| `nav_fallback_left` | 0 | — | keep at 0; there is no left movement |
+| `nav_fallback_right` | 1 | a tile was added below the browser | a tile below the browser was removed |
 | `jail_timeout_seconds` | 45 | the chain is slow on your console (watch for 40 s+) | you want faster retries and the chain is reliably under 25 s |
 | `attempts` | 3 | the chain is flaky | you want a single try per boot |
 | `retry_delay_seconds` | 2 | the browser needs longer to recover after a crash | — |
@@ -42,8 +49,8 @@ Run once with `-v` and read the timestamps. Every phase logs its own line:
 INFO  console ...: 200 / None          <- t0
 INFO  picking the user ...             <- t0 + boot_settle
 DEBUG Login Successful
-INFO  home screen: right x2, X       <- after select_user_wait
-INFO  jailbreak is up ... in 35s
+INFO  home screen: right x1, X       <- after select_user_wait + nav_settle
+INFO  jailbreak is up ... in 31s
 ```
 
 If the gap between two lines is bigger than the config value, the console was
@@ -52,11 +59,14 @@ small for this console.
 
 ## Navigation and the cached page
 
-The normal path is **Circle (leave folder), PS + Circle (close the quick menu),
-then Right twice**. The left clamp is only the fallback: if DDP reports a
-different foreground app after X, `nav_fallback` clamps left and repeats the
-two Rights. A folder or restored focus can put the browser at an unknown
-distance, which is why the fallback still exists.
+The normal path is **select the profile, wait for the strip, then Right once
+and X**. There is no Circle and no PS in the walk. If DDP reports a different
+foreground app after X, `nav_fallback` repeats the one-Right path. The package
+never moves left, so `nav_left` and `nav_fallback_left` stay at 0.
+
+On the Welcome screen ("press the PS button to use the controller") DDP login
+is refused. The service sends a raw PS packet on the open control socket before
+login; that fallback is what clears the screen without a real controller.
 
 A missing HTTP GET is **not** a navigation failure. The PS4 restores the local
 page from AppCache without contacting the host, so the service waits for the GET
@@ -75,7 +85,7 @@ console's own `app.db` with `--derive-index`; do not guess.
 
 ## Expected best case
 
-The browser chain itself is roughly 20 s of the 35 s run. The remaining time is
-boot settle, user selection, XMB key latency and the host page. The 30 s target
-is not proven; the next measurement has to be a full cold boot with the
-right-only path and the local start page already primed.
+The browser chain itself is roughly 20 s of the 31 s run. The remaining time is
+boot settle, the DDP login/key gap, and the host page. The 30 s target is not
+proven: this run was 1 s over. The next measurement has to be a full cold boot
+with the same path; do not trim values blindly to chase the last second.

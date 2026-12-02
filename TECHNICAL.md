@@ -10,7 +10,8 @@ registered remote-play credential.
 
 Status: unfinished, vibe-coded research code. 13.52 is the only firmware
 verified end to end; everything else is upstream-supported but untested here.
-Do not treat this as a general-release tool.
+The latest complete boot reached GoldHEN in **31 s**; the sub-30 target is not
+yet consistently proven. Do not treat this as a general-release tool.
 
 The project is split into three pieces:
 
@@ -72,7 +73,8 @@ The **slopkit payload is 13.52-only**. It is compiled against 13.52 kernel
 offsets. On every other firmware the browser chain can still install GoldHEN,
 but `slopvisor setup`, `kit`, `capture` and `pair` refuse to load this ELF.
 Screenshot, virtual-pad and FTP support for another firmware needs that
-firmware's offsets first; they are not portable.
+firmware's offsets first; they are not portable. The full porting checklist is
+in [`slopbreak/docs/firmware.md`](slopbreak/docs/firmware.md).
 
 ---
 
@@ -86,16 +88,16 @@ firmware's offsets first; they are not portable.
    wake packet.
 3. Probe only GoldHEN FTP (`2121`). If it is open, the console is already
    jailbroken; do nothing.
-4. Otherwise wait `boot_settle_seconds` (1 s), then drive the XMB:
-   - select the user at the login screen (`select_user_key`, default Enter);
-   - press Circle to leave any restored folder, then press PS and close the
-     quick menu with Circle;
-   - step Right twice to `NPXS20102` and press X; the normal path is
-     right-only;
-   - if DDP reports a different foreground app, the fallback clamps left and
-     repeats the two rights as a recovery pass.  The clamp is only for the
-     fallback: a folder or a restored focus can leave the browser at an
-     unknown distance in the strip.
+4. Otherwise wait `boot_settle_seconds` (0.75 s), then drive the XMB:
+   - if DDP login is refused while the Welcome screen is up, send a raw PS
+     packet on the open control socket (no login), then log in normally;
+   - select the profile with Enter (`select_user_key`), wait
+     `select_user_wait_seconds` for the home screen, then wait
+     `nav_settle_seconds` for the strip;
+   - step Right **once** to `NPXS20102` and press X;
+   - if DDP reports a different foreground app, the fallback repeats the one
+     Right step. The package has no left movement and no Circle in the normal
+     or fallback path.
 5. Wait briefly for the browser to request the host page (`page_requested_at`).
    A restored page can come from AppCache without any HTTP request, so a
    missing request alone is not treated as a failed navigation; the jail probe
@@ -259,16 +261,16 @@ boot has it available before the exploit runs.
 
 ### Automated tests
 
-`slopchain/slopbreak/tests/` currently has 25 tests:
+`slopchain/slopbreak/tests/` currently has 26 tests:
 
 - 14 router/host tests: firmware parsing, every route range, unsupported
   ranges, restored-tab re-routing, MIME types, AppCache hashing and no-304
   behavior, status JSON, and the 13.52-only kit gate;
 - 2 kit-gate tests;
-- 9 pairing/tile tests: non-13.52 PIN prompt behavior, `--no-auto`, invalid
+- 10 pairing/tile tests: non-13.52 PIN prompt behavior, `--no-auto`, invalid
   PIN rejection before login, rename-in-place, move-to-slot-3, icon
   upload/database verification, browser start-page rewriting, and the
-  folder-exit/right-only navigation split and fallback clamp.
+  right-only navigation/fallback path.
 
 Command:
 
@@ -277,8 +279,8 @@ cd slopchain/slopbreak
 ../.venv/bin/python -m unittest discover -s tests -v
 ```
 
-Latest result: **25 tests, OK** (7.9 s). `python3 slopvisor.py status` also
-passes after the venv re-exec change.
+Latest result: **26 tests, OK**. `python3 slopvisor.py status` also passes
+after the venv re-exec change.
 
 ### Setup
 
@@ -332,14 +334,23 @@ A later full cold boot on 2026-12-02, including a restored folder, measured
 02:35:25 jailbreak is up (port 2121 open) in 35s
 ```
 
-The walk now exits any restored folder and steps right twice
-(`nav_left=0`, `nav_right=2`) as the normal path. The fallback still clamps
-left (`nav_fallback_left=10`, `nav_fallback_right=2`) if DDP reports a wrong
-foreground app. The timing trims are `boot_settle_seconds=0.75`,
-`select_user_wait_seconds=0.5`, `key_delay_seconds=0.15`, and shorter
-folder/PS gaps. The right-only path and these trims have **not yet been
-cold-boot verified**; the 30 s target is not proven. Do not present it as
-measured until a fresh boot is recorded.
+A later full run on 2026-12-02 measured **31 s** with the current right-only
+path and raw-PS fallback:
+
+```text
+03:52:27 console 192.168.0.2: 200 / None
+03:52:33 home screen: right x1, X
+03:52:37 host page requested after 3.13s
+03:52:57 jailbreak is up (port 2121 open) in 31s
+03:53:00 leaving the browser (PS)
+```
+
+The 31 s breakdown is roughly 0.75 s boot settle, 0.5 s profile wait, 0.9 s
+navigation settle, XMB key latency, a 3.13 s page request, and about 20 s for
+the browser chain. The fallback has no left movement
+(`nav_fallback_left=0`, `nav_fallback_right=1`). The 30 s target is close but
+**not consistently proven**: this run was 1 s over. Do not claim sub-30 until
+it is measured repeatedly on a cold boot.
 
 ### Pairing
 
@@ -389,9 +400,10 @@ Systemd unit: `systemd/slopvisor.service` (runs `slopvisor.py watch`).
   based on OCR of the current screen is the next robustness step.
 - **Afterglow/WebKitty routes** are upstream-supported but not tested on local
   hardware.
-- **Cold-boot target** is not yet proven under 30 s; the last complete run was
-  35 s. The normal right-only navigation is newer than that measurement and
-  still needs a fresh cold-boot proof.
+- **Cold-boot target** is not yet consistently proven under 30 s; the latest
+  complete run was 31 s. The remaining second is boot-dependent (mainly the
+  DDP login/key gap), not a fixed config value. The next step is repeated cold
+  boots with the current right-only path, not another blind trim.
 - **GoldHEN's own notification** cannot be disabled or renamed through a
   documented config key; it is inside the private payload. `slopbreak` sends
   its own system notification after it.

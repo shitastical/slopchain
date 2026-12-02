@@ -13,7 +13,8 @@ is the component, not the whole package.
 
 1. Finds the PS4 over DDP (UDP 987).
 2. Serves the correct browser chain at `http://<host>:8000/`.
-3. Selects the user and walks the home screen to `NPXS20102`.
+3. Clears the Welcome screen, selects the user, and walks the home screen to
+   `NPXS20102` with one Right.
 4. Opens the browser, waits for the page's HTTP GET, and polls GoldHEN FTP.
 5. Leaves the browser and returns to the home screen once the jail is up.
 
@@ -82,11 +83,17 @@ presses X. It does not modify the exploit chain itself; swap the page under
 
 The console refuses `start-title` for system titles (`NPXS20102`), which is why
 the service walks the home screen instead of launching the browser directly.
-It first presses Circle to leave any restored folder, then presses Right
-twice. If DDP reports a different foreground app, the fallback clamps left
-and repeats the right steps; the normal boot path does not sweep left. The browser stays in
-slot 3; the first two slots were unreliable for loading GoldHEN. A cached page
-can open without an HTTP GET, so the GET is not used as the only success test.
+It selects the profile with Enter, waits for the strip to settle, and presses
+Right **once**. If DDP reports a different foreground app, the fallback repeats
+the right step; the package never moves left and never presses Circle in the
+normal path. The browser stays in slot 3; the first two slots were unreliable
+for loading GoldHEN. A cached page can open without an HTTP GET, so the GET is
+not used as the only success test.
+
+On the Welcome screen the console refuses DDP login ("Device not registered")
+while still accepting remote-control packets on the open connection. The
+service sends a raw PS packet to clear that screen, then logs in normally. This
+is why a cold boot no longer stalls on "Who's using this controller?".
 
 ## Pairing
 
@@ -120,13 +127,16 @@ root = "host"
 
 [automation]
 boot_settle_seconds = 0.75
+select_user = true
+select_user_key = "enter"
 select_user_wait_seconds = 0.5
 settle_seconds = 4
+nav_settle_seconds = 0.9
 nav_left = 0                  # normal path is right-only
-nav_right = 2
+nav_right = 1
 nav_fallback = true
-nav_fallback_left = 10
-nav_fallback_right = 2
+nav_fallback_left = 0
+nav_fallback_right = 1
 poll_seconds = 1
 jail_timeout_seconds = 45
 ```
@@ -137,15 +147,17 @@ project name. Timing rationale and failure modes are in
 
 ## Verification
 
-- 25 tests cover routing, AppCache, the 13.52 kit gate, pairing prompts, the
-  tile move/rename, icon upload, browser start-page rewriting, and the
-  folder-exit/right-only navigation split and fallback clamp.
+- **26 tests** cover routing, AppCache, the 13.52 kit gate, pairing prompts,
+  the tile move/rename, icon upload, browser start-page rewriting, and the
+  right-only navigation/fallback.
 - The tile was visually confirmed at slot 3 as **Enable GoldHEN** with the
   custom icon.
-- The latest full cold boot measured **35 s** detection → FTP (2026-12-02),
-  including exiting a restored folder and the left-clamp path. The new
-  right-only path has not yet been cold-boot verified; the 30 s target is not
-  proven. Raw older runs (61 s, 58 s, 49 s) are in [PROOF.md](PROOF.md) and
+- The latest full run measured **31 s** detection → FTP
+  (2026-12-02 03:52:27–03:52:57): console answered at `03:52:27`, one Right at
+  `03:52:33`, host page requested at `03:52:37`, jail at `03:52:57`. The
+  stale virtual pad was removed and the final PS was sent at `03:53:00`.
+  The 30 s target is not yet consistently proven; raw older runs (61 s, 58 s,
+  49 s, 35 s) are in [PROOF.md](PROOF.md) and
   [../TECHNICAL.md](../TECHNICAL.md).
 - Full timing breakdown and limits: [../TECHNICAL.md](../TECHNICAL.md).
 
@@ -153,7 +165,8 @@ project name. Timing rationale and failure modes are in
 
 | Document | Contents |
 |---|---|
-| [PROOF.md](PROOF.md) | Historical raw evidence: DDP, port state, cold-boot timelines |
+| [PROOF.md](PROOF.md) | Raw evidence: DDP, port state, cold-boot timelines, latest 31 s run |
+| [docs/firmware.md](docs/firmware.md) | Adding browser, navigation, and slopkit support for another firmware |
 | [PAIRING.md](PAIRING.md) | APK reversal, credential model, TV code, registration |
 | [docs/architecture.md](docs/architecture.md) | Components, state machine, sequence, failure paths |
 | [docs/protocol.md](docs/protocol.md) | DDP and second-screen wire format, key codes |
@@ -170,9 +183,10 @@ project name. Timing rationale and failure modes are in
   chains but are untested here.
 - The slopkit payload contains 13.52 offsets only.
 - Add Device automation assumes the English XMB; the typed PIN is the fallback.
-- Navigation exits a restored folder, then steps right; the fallback clamps
-  left only when DDP reports a wrong app. A game tile must never be launched,
-  so verify `nav_right` against `app.db` after reordering.
+- Navigation is one Right and X, with a one-Right fallback. There is no left
+  movement and no Circle in either path. A game tile must never be launched,
+  so verify `nav_right` against `app.db` after reordering. A console that
+  restores *inside* a folder still needs a deliberate folder-exit model.
 - GoldHEN's own load notification cannot be replaced without rebuilding its
   private payload. `slopbreak` sends a separate system notification after it.
 - Nothing survives a kernel panic; a power cut ends the jail.

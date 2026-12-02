@@ -37,19 +37,19 @@ select_user_wait_seconds = 0.5
 boot_settle_seconds = 0.75
 # Pause between D-pad presses. Too fast and the shell drops a press.
 key_delay_seconds = 0.15
-# Smaller gap for the clamp sweep; the shell handles taps fine this close.
+# Smaller gap for the fallback press; the shell handles taps fine this close.
 nav_delay_seconds = 0.05
-# Exit any restored folder, then clamp to the leftmost tile and step right
-# to NPXS20102 (titled "Enable GoldHEN").  Folders and restored focus make
-# a restored folder is exited with Circle. The normal path is right-only;
-# the fallback below clamps and retries if DDP reports a different foreground
-# app after X. A cached host page can open without an HTTP request, so a
-# missing request alone is not a failure.
+# The normal path is one Right to NPXS20102 (titled "Enable GoldHEN").
+# There is no Left and no Circle: the fallback below repeats the one-Right
+# path if DDP reports a different foreground app after X. A cached host page
+# can open without an HTTP request, so a missing request alone is not a failure.
 nav_left = 0
-nav_right = 2
+nav_right = 1
+# Let the home strip paint and settle before the one Right.
+nav_settle_seconds = 0.9
 nav_fallback = true
-nav_fallback_left = 10
-nav_fallback_right = 2
+nav_fallback_left = 0
+nav_fallback_right = 1
 # The local host page auto-runs on load; no keypress is needed.
 press_keys = []
 # How long to wait for the cached page's first request before polling.  The
@@ -69,6 +69,9 @@ console_wait_seconds = 180
 wake_from_standby = false
 # Leave the browser (PS, home screen) as soon as GoldHEN answers.
 close_after_jail = true
+# Keep the page open after GoldHEN answers so slopbreak's delayed toast can
+# replace GoldHEN's own "Ready to use" toast.
+post_jail_notify_seconds = 2.6
 # GoldHEN FTP is the jail signal.  Never probe 9090: an empty connection
 # can make BinLoader jump into an empty buffer and kill it.
 jail_ports = [2121]

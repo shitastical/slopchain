@@ -33,6 +33,9 @@ decides when to press what.
 `RealConsole` wraps `pyps4_2ndscreen.ps4.Ps4Legacy` with `auto_close=False`, so
 one login session is reused for every key press in a run. The library's default
 (`auto_close=True`) reconnects per press, which added seconds to every step.
+`press_ps_raw()` sends the PS button on the already-open control socket without
+logging in; `wait_for_console()` and the watch offline branch use it when DDP
+status or login is refused on the Welcome screen.
 
 `reconnect()` exists because the console closes TCP sessions when it reboots.
 The first run after a power-on can otherwise inherit a socket from a previous
@@ -57,16 +60,14 @@ power on
    ├─ sleep boot_settle_seconds     let the login screen finish painting
    │
    ├─ open_browser(select_user=True)
+   │     ├─ raw PS if login refused clear the Welcome screen
    │     ├─ key enter               pick the user  (if select_user)
    │     ├─ sleep select_user_wait  wait for the home screen
-   │     ├─ key back               leave a restored folder (no-op at top level)
-   │     ├─ key ps                 leave the user screen
-   │     ├─ key back               dismiss the activity card / quick menu
-   │     ├─ key left × nav_left    normal path: 0 (right-only)
-   │     ├─ key right × nav_right  step to NPXS20102
+   │     ├─ sleep nav_settle        wait for the strip to settle
+   │     ├─ key right × nav_right  step once to NPXS20102
    │     ├─ key enter              open the browser
    │     └─ if a different app is foreground:
-   │           key left × fallback_left, right × fallback_right, enter
+   │           key right × fallback_right, enter  (no left, no Circle)
    │
    ├─ sleep settle_seconds          cached page renders (may make no GET)
    │
@@ -79,10 +80,11 @@ power on
    └─ idle until the next poll
 ```
 
-The PS and back presses are not decoration. On a cold boot the console shows the
-user screen, then the home screen with an activity card over it; PS clears the
-user screen, back dismisses the card. Without them the D-pad presses land on
-whatever has focus, which is how you accidentally start a game.
+The raw PS is not decoration. On the Welcome screen the console refuses DDP
+login while still accepting remote-control packets on the open socket; the raw
+PS clears the screen, then the normal login and profile selection run. The walk
+itself is one Right from the settled home strip. There is no Left and no Circle,
+so a game tile cannot be launched by a sweep.
 
 ## State machine
 

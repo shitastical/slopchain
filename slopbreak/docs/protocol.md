@@ -127,18 +127,18 @@ Key codes (from `pyps4_2ndscreen.ps4.BUTTONS`):
 |---|---|---|
 | `up` | 1 | not used |
 | `down` | 2 | not used |
-| `right` | 4 | tile walk |
-| `left` | 8 | tile clamp |
+| `right` | 4 | one-step tile walk |
+| `left` | 8 | not used; no left movement |
 | `enter` | 16 | X — select user, open tile, start chain |
-| `back` | 32 | dismiss activity card |
+| `back` | 32 | legacy fallback only |
 | `option` | 64 | not used |
-| `ps` | 128 | leave user screen, close browser |
+| `ps` | 128 | raw Welcome-screen escape, final browser exit |
 | `ps_hold` | 128 + 2000 ms | not used |
 
-The console accepts frames far faster than a human can press. The 50 ms spacing
-used for the clamp sweep measured fine; the two right presses use 550 ms because
-they are the ones that must not be dropped, and a dropped right press puts X on
-the wrong tile.
+The console accepts frames far faster than a human can press. The one Right
+press uses a 550 ms settle because it must not be dropped; a dropped press puts
+X on the wrong tile. There is no Left clamp any more: the normal and fallback
+paths are both one Right.
 
 ## Why start-title cannot open the browser
 

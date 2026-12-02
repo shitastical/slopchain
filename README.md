@@ -41,7 +41,9 @@ The browser router is multi-firmware. The **slopkit payload is not**: it is
 compiled against 13.52 kernel offsets, so pad, screenshots, FTP, installs and
 pairing are 13.52-only until another firmware's offsets are added. On other
 firmwares the browser chain can still install GoldHEN; the bridge refuses to
-inject a mismatched ELF.
+inject a mismatched ELF. See
+[slopbreak/docs/firmware.md](slopbreak/docs/firmware.md) for the porting
+checklist.
 
 ## Install
 
@@ -116,13 +118,14 @@ reboot it:
 
 1. probes GoldHEN FTP (`2121`) and does nothing if the console is already
    jailbroken;
-2. waits `boot_settle_seconds`, selects the user if the login screen is up,
-   leaves any restored folder with Circle, and clamps to the leftmost tile;
-3. steps right twice to `NPXS20102` and presses X. The clamp is required
-   because a restored folder or focus can be anywhere in the strip. It waits
-   briefly for the browser's HTTP GET; if DDP then reports a different
-   foreground app, it retries with the explicit fallback. A cached page can
-   open without a GET, so a missing request alone does not trigger the retry;
+2. clears the Welcome screen with a raw PS packet if DDP login is refused,
+   waits `boot_settle_seconds`, selects the profile with Enter if the login
+   screen is up, then waits `nav_settle_seconds`;
+3. steps right **once** to `NPXS20102` and presses X. There is no Circle and
+   no left movement in the normal path. It waits briefly for the browser's
+   HTTP GET; if DDP then reports a different foreground app, the fallback
+   repeats one Right. A cached page can open without a GET, so a missing
+   request alone does not trigger the retry;
 4. serves the firmware-specific page and polls FTP every 250 ms;
 5. on success, presses PS to leave the browser and returns to the home screen.
 
@@ -178,19 +181,19 @@ TECHNICAL.md                    complete shareable writeup
 
 ## Verification
 
-- **25 automated tests pass**: firmware parsing/routing, unsupported ranges,
+- **26 automated tests pass**: firmware parsing/routing, unsupported ranges,
   restored-tab rerouting, AppCache hashing/no-304, MIME types, status JSON, the
-  13.52-only kit gate, pairing prompts, browser rename/move, icon upload, and
-  browser start-page rewriting.
+  13.52-only kit gate, pairing prompts, browser rename/move, icon upload,
+  browser start-page rewriting, and the right-only navigation/fallback.
 - `slopvisor setup --no-auto` completed in **5.00 s** on 13.52 with the tile
   already patched and slopkit already live.
 - The browser tile was visually confirmed at the third slot as
   **Enable GoldHEN** with the custom icon.
-- The last full cold boot measured **38 s** from DDP detection to GoldHEN FTP
-  (2026-12-02), before the folder-exit/clamp navigation change. That path has
-  now opened the local page from an already-running home screen, but has not
-  yet been cold-boot verified. The 30 s target is **not proven**; see
-  `TECHNICAL.md` for the breakdown.
+- The latest full run measured **31 s** from DDP detection to GoldHEN FTP
+  (2026-12-02 03:52:27–03:52:57), with the page requested at 3.13 s and the
+  browser chain taking about 20 s. The raw-PS fallback, one-Right walk, and
+  stale-pad cleanup were all exercised. The 30 s target is close but **not yet
+  consistently proven**; see `TECHNICAL.md` for the breakdown.
 
 ## Limits
 
@@ -200,9 +203,10 @@ TECHNICAL.md                    complete shareable writeup
 - Add Device automation assumes the English XMB and falls back to a typed PIN.
 - Afterglow/WebKitty routes are upstream-supported but untested locally.
 - The PS4 browser can restore a cached page without an HTTP GET; the GET wait
-  is an optimization, not a correctness dependency. Navigation exits a folder,
-  clamps left, then steps right; one right press is not enough once a folder or
-  a restored focus is in play.
+  is an optimization, not a correctness dependency. Navigation is one Right
+  and X, with a one-Right fallback; there is no Circle or Left in either path.
+  A restored folder still needs a deliberate folder-exit model on a console
+  that boots into one.
 
 ## systemd
 
@@ -228,6 +232,8 @@ with its AGPL/provenance notice.
 ## More documentation
 
 - `TECHNICAL.md` — full end-to-end writeup, timing evidence, limitations.
+- `slopbreak/docs/firmware.md` — adding browser, navigation, and slopkit
+  support for another firmware.
 - `slopbreak/PAIRING.md` — pairing details.
 - `slopbreak/PROOF.md` — verification notes.
 - `slopbreak/docs/` — protocol, architecture, tuning, troubleshooting.

@@ -1,10 +1,12 @@
 # Proof
 
-> **Historical evidence.** These runs used the standalone `autojb.py` CLI before
-> the bridge was renamed to `slopvisor` and the package became `slopchain`. The
-> raw transcripts are preserved. The latest complete cold boot (35 s, including
-> a restored folder), the right-only navigation change and its unverified
-> cold-boot status are in [../TECHNICAL.md](../TECHNICAL.md).
+> **Current result (2026-12-02):** a complete automatic boot reached GoldHEN in
+> **31 s** with the one-Right path, raw-PS Welcome-screen fallback, and stale
+> virtual-pad cleanup. The 30 s target is close but not yet consistently
+> proven. The authoritative timing breakdown and limits are in
+> [../TECHNICAL.md](../TECHNICAL.md). The older sections below are preserved
+> raw evidence from the original `autojb.py` runs; they are historical, not the
+> current boot path.
 
 This document records what was actually observed on hardware, with raw output
 and timestamps, and states plainly what it does and does not establish.
@@ -13,8 +15,22 @@ and timestamps, and states plainly what it does and does not establish.
 bring it to a running GoldHEN without any controller, phone or human input after
 the power button.
 
-**Result:** two full cold boots on 2026-12-01, 61 s and 58 s from the console
-answering DDP to GoldHEN accepting connections on `9090`.
+**Current result:** the 2026-12-02 run reached GoldHEN FTP in **31 s** from the
+console answering DDP. The original proof was two full cold boots on
+2026-12-01 at 61 s and 58 s; those runs established the protocol path and are
+kept below as the historical baseline.
+
+```text
+03:52:27 console 192.168.0.2: 200 / None
+03:52:33 home screen: right x1, X
+03:52:37 host page requested after 3.13s
+03:52:57 jailbreak is up (port 2121 open) in 31s
+03:53:00 leaving the browser (PS)
+```
+
+The virtual DualShock left by an earlier capture was removed after the jail, so
+it no longer leaves the console on the controller-assignment prompt. The final
+PS is still sent after the 2.6 s notification hold.
 
 ---
 
@@ -103,7 +119,7 @@ Console was offline at `22:13:02`, answered at `22:13:45`. Nothing was pressed.
 | 22:14:05 | `Login Successful`, X pressed on the user screen | +4 s |
 | 22:14:13 | PS pressed (leave user screen) | +8 s |
 | 22:14:15 | back pressed | +2 s |
-| 22:14:16 | clamp: left ×35, then right ×2, then X | ~+1 s |
+| 22:14:16 | clamp: left ×35, then right ×2, then X (historical) | ~+1 s |
 | 22:14:18 | X sent on the browser tile | +2 s |
 | 22:14:30 | page settled, X pressed on the page | +12 s |
 | **22:14:46** | **`jailbreak is up (port 9090 open)`** | **+16 s** |
@@ -186,7 +202,8 @@ NPXS20102  Enable GoldHEN                  10
 
 `NPXS20102` is the system browser, renamed to `Enable GoldHEN` on the home
 screen. It sits at priority 10, with exactly two tiles below it, so from the
-clamped leftmost position it is two presses right. That prediction was made
+clamped leftmost position it is two presses right (historical; the current
+right-only path is one press). That prediction was made
 before the first automated run and held on both boots — the X press lands on the
 tile and the page renders.
 

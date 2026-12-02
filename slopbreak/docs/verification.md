@@ -89,9 +89,9 @@ This is the only test that proves the claim:
    `.venv/bin/python autojb.py --once -v`
 3. Power the console **off**, wait for it to be fully off.
 4. Power it on with the button. Do not touch a controller.
-5. Watch. The last complete run was **35 s** including a restored folder; the
-   current right-only path has not yet been cold-boot verified, so expect
-   roughly 30–45 s on this console.
+5. Watch. The latest complete run was **31 s** with the right-only path, raw-PS
+   Welcome-screen fallback, and stale-pad cleanup. Expect roughly 28–35 s on
+   this console; the 30 s target is close but not consistently proven.
 
 Success looks like:
 
@@ -99,8 +99,8 @@ Success looks like:
 INFO    console 192.168.0.2: 200 / None
 INFO    picking the user and walking to the browser tile (NPXS20102)
 DEBUG   Login Successful
-INFO    home screen: right x2, X
-INFO    jailbreak is up (port 2121 open) in 35s
+INFO    home screen: right x1, X
+INFO    jailbreak is up (port 2121 open) in 31s
 INFO    leaving the browser (PS)
 ```
 
@@ -113,9 +113,10 @@ Observed numbers for both runs are in [../PROOF.md](../PROOF.md).
 
 - **Discriminating test:** power the console on with the service stopped. No
   jailbreak appears. Start the service 30 s later: it must still work from the
-  home screen (it will find a port closed, press PS/back, clamp, and go).
+  home screen (it will find a port closed, send a raw PS if needed, then take
+  the one-Right path).
 - **Input test:** during the walk, hold a direction on a real controller. The
-  fallback should still recover because its clamp is a clamp.
+  fallback should still recover on the right-only path.
 - **Wrong-path test:** set `nav_right = 0` and confirm X opens the previous
   tile, not the browser. That is what a wrong tile map looks like — and why the
   DB, not a screenshot, is the source of truth.
@@ -168,5 +169,6 @@ byte-for-byte afterwards. `--dry-run` prints the plan without writing.
 | 4 setup | the first jailbreak itself; that one still happens by hand |
 | 5 patch | the shell's runtime behaviour after the reboot — the DB order is checked, not the walk |
 
-The honest summary: level 3 was run twice on one 13.52 console. That is a proof
-of concept, not a compatibility matrix.
+The honest summary: level 3 was run multiple times on one 13.52 console, with
+the latest complete run at 31 s. That is a proof of concept on one unit, not a
+compatibility matrix.

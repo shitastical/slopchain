@@ -1,8 +1,11 @@
 import ftplib
 import io
 import os
+import socket
 import sqlite3
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -201,17 +204,43 @@ class NavigationTest(unittest.TestCase):
 
     def test_cached_page_does_not_trigger_fallback(self):
         keys = self._open(None)
-        self.assertEqual(keys[:3], ["back", "ps", "back"])
+        self.assertEqual(keys[0], "right")
+        self.assertNotIn("ps", keys)
+        self.assertNotIn("back", keys)
         self.assertEqual(keys.count("left"), 0)
-        self.assertEqual(keys.count("right"), 2)
+        self.assertEqual(keys.count("right"), 1)
         self.assertEqual(keys[-1], "enter")
 
     def test_wrong_foreground_app_triggers_fallback(self):
         keys = self._open("CUSA00001")
-        self.assertEqual(keys[:3], ["back", "ps", "back"])
+        self.assertGreaterEqual(keys.count("ps"), 1)
+        self.assertNotIn("back", keys)
         self.assertEqual(keys[-1], "enter")
-        self.assertEqual(keys.count("left"), 10)
-        self.assertEqual(keys.count("right"), 4)
+        self.assertEqual(keys.count("left"), 0)
+        self.assertEqual(keys.count("right"), 2)
+
+    def test_jail_hold_blocks_then_returns_on_close(self):
+        server = socket.socket()
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        port = server.getsockname()[1]
+
+        def serve():
+            conn, _ = server.accept()
+            conn.sendall(b"220 test\r\n")
+            time.sleep(0.05)
+            conn.close()
+            server.close()
+
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        console = self.FakeConsole(None)
+        console.host = "127.0.0.1"
+        orchestrator = autojb.Orchestrator(autojb.Config(), console, None)
+        started = time.monotonic()
+        orchestrator.hold_jail(port)
+        self.assertLess(time.monotonic() - started, 2.0)
+        thread.join(timeout=2.0)
 
 
 class PairingTest(unittest.TestCase):

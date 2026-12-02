@@ -3879,7 +3879,16 @@ let allDone = false,
       mark("PIN-RESTORE-THREW", (e4 && e4.message) || String(e4));
     }
     try {
-      if (allDone || jailbroken) notifySystem("slopbreak loaded");
+      if (allDone || jailbroken) {
+        // GoldHEN posts its own "Ready to use" toast as the payload starts.
+        // Wait it out, then post ours twice so the last toast on screen is
+        // slopbreak's.  The watcher keeps the page open for this window.
+        mark("NOTIFY-WAIT", "letting GoldHEN's toast land first");
+        await new Promise((r) => setTimeout(r, 1400));
+        notifySystem("slopbreak loaded");
+        await new Promise((r) => setTimeout(r, 800));
+        notifySystem("slopbreak loaded");
+      }
     } catch (eN) {
       mark("NOTIFY-THREW", (eN && eN.message) || String(eN));
     }
