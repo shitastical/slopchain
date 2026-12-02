@@ -88,10 +88,12 @@ firmware's offsets first; they are not portable.
    jailbroken; do nothing.
 4. Otherwise wait `boot_settle_seconds` (1 s), then drive the XMB:
    - select the user at the login screen (`select_user_key`, default Enter);
-   - press PS, close the quick menu with Circle;
-   - step Right once to `NPXS20102` and press X;
-   - if DDP reports a different foreground app, do one left clamp and two
-     rights as a recovery pass.
+   - press Circle to leave any restored folder, then press PS and close the
+     quick menu with Circle;
+   - clamp left, step Right twice to `NPXS20102`, and press X;
+   - if DDP reports a different foreground app, repeat the left clamp and two
+     rights as a recovery pass.  The clamp is required: a folder or a restored
+     focus can leave the browser at an unknown distance in the strip.
 5. Wait briefly for the browser to request the host page (`page_requested_at`).
    A restored page can come from AppCache without any HTTP request, so a
    missing request alone is not treated as a failed navigation; the jail probe
@@ -248,7 +250,7 @@ boot has it available before the exploit runs.
 - 9 pairing/tile tests: non-13.52 PIN prompt behavior, `--no-auto`, invalid
   PIN rejection before login, rename-in-place, move-to-slot-3, icon
   upload/database verification, browser start-page rewriting, and the
-  one-right/fallback navigation split.
+  folder-exit/clamp navigation split.
 
 Command:
 
@@ -303,12 +305,13 @@ detection to FTP:
 01:52:54 FTP open
 ```
 
-The timing was then trimmed again to a one-right fast path (`nav_left=0`,
-`nav_right=1`, fallback `left x10, right x2`) with `boot_settle_seconds=1`,
-`select_user_wait_seconds=1`, `key_delay_seconds=0.2`, `settle_seconds=2`, and
-`poll_seconds=1`. **That navigation has not been cold-boot verified yet.** The
-last complete cold-boot measurement is 38 s; the 30 s target is not proven.
-Do not present the fast path as measured until a fresh boot is recorded.
+The walk now exits any restored folder, clamps left, and steps right twice
+(`nav_left=10`, `nav_right=2`), with `boot_settle_seconds=1`,
+`select_user_wait_seconds=1`, `key_delay_seconds=0.2`, `settle_seconds=4`, and
+`poll_seconds=1`. It opened the local page from a home screen sitting inside
+the HOMEBREW GAMES folder, but **that path has not been cold-boot verified
+end-to-end.** The last complete cold-boot measurement is 38 s; the 30 s target
+is not proven. Do not present it as measured until a fresh boot is recorded.
 
 ### Pairing
 
@@ -359,7 +362,8 @@ Systemd unit: `systemd/slopvisor.service` (runs `slopvisor.py watch`).
 - **Afterglow/WebKitty routes** are upstream-supported but not tested on local
   hardware.
 - **Cold-boot target** is not yet proven under 30 s; the last complete run was
-  38 s, and the one-right navigation has not yet been cold-boot verified.
+  38 s, and the folder-exit/clamp navigation has not yet been cold-boot
+  verified end-to-end.
 - The PS4 browser can serve the restored page from AppCache without an HTTP
   GET. The GET wait is therefore an optimization, not a correctness
   dependency; `settle_seconds` remains a fallback. A missing GET alone does not

@@ -201,14 +201,18 @@ class NavigationTest(unittest.TestCase):
 
     def test_cached_page_does_not_trigger_fallback(self):
         keys = self._open(None)
-        self.assertEqual(keys, ["ps", "back", "right", "enter"])
+        self.assertEqual(keys[:3], ["back", "ps", "back"])
+        self.assertEqual(keys.count("left"), 10)
+        self.assertEqual(keys.count("right"), 2)
+        self.assertEqual(keys[-1], "enter")
 
     def test_wrong_foreground_app_triggers_fallback(self):
         keys = self._open("CUSA00001")
-        self.assertEqual(keys[:4], ["ps", "back", "right", "enter"])
+        self.assertEqual(keys[:3], ["back", "ps", "back"])
         self.assertIn("left", keys)
         self.assertEqual(keys[-1], "enter")
-        self.assertEqual(keys.count("left"), 10)
+        self.assertEqual(keys.count("left"), 20)
+        self.assertEqual(keys.count("right"), 4)
 
 
 class PairingTest(unittest.TestCase):

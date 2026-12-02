@@ -8,8 +8,8 @@ and how it fails.
 
 The last complete cold boot measured **38 s** from DDP detection to GoldHEN FTP
 (2026-12-02): detection at `01:52:16`, control port at `01:52:18`, FTP at
-`01:52:54`. That run still used the old left clamp. The current one-right fast
-path has not yet been cold-boot verified.
+`01:52:54`. That run used the old left clamp. The current folder-exit/clamp
+path has not yet been cold-boot verified end-to-end.
 
 The earlier full runs (58 s, 61 s, 49 s) are preserved in
 [../PROOF.md](../PROOF.md) and [../../TECHNICAL.md](../../TECHNICAL.md).
@@ -20,11 +20,11 @@ The earlier full runs (58 s, 61 s, 49 s) are preserved in
 |---|---|---|---|
 | `boot_settle_seconds` | 1 | the walk starts before the login screen paints and X does nothing | you have measured a faster boot — do not guess |
 | `select_user_wait_seconds` | 1 | PS is pressed before the home screen appears | the home screen is reliably up sooner |
-| `settle_seconds` | 2 | the page is still white when X arrives | the page is reliably interactive sooner |
+| `settle_seconds` | 4 | the page is still white when X arrives | the page is reliably interactive sooner |
 | `key_delay_seconds` | 0.2 | a right press or X is dropped | the shell keeps up with a shorter gap |
 | `nav_delay_seconds` | 0.05 | taps are dropped during the fallback clamp | — |
-| `nav_left` | 0 | the fast path needs a clamp on your console | — |
-| `nav_right` | 1 | the browser moved right in the strip | the browser moved left |
+| `nav_left` | 10 | your strip is longer than 10 tiles; clamp from leftmost | never; it is a clamp |
+| `nav_right` | 2 | a tile was added below the browser | a tile below the browser was removed |
 | `nav_fallback` | true | — | you want a miss to fail instead of sweeping |
 | `nav_fallback_left` | 10 | your strip is longer than 10 tiles | never; it is a clamp |
 | `nav_fallback_right` | 2 | a tile was added below the browser | a tile below the browser was removed |
@@ -42,7 +42,7 @@ Run once with `-v` and read the timestamps. Every phase logs its own line:
 INFO  console ...: 200 / None          <- t0
 INFO  picking the user ...             <- t0 + boot_settle
 DEBUG Login Successful
-INFO  home screen: right x1, X         <- after select_user_wait
+INFO  home screen: left x10, right x2, X  <- after select_user_wait
 INFO  jailbreak is up ... in 38s
 ```
 
@@ -52,10 +52,11 @@ small for this console.
 
 ## Navigation and the cached page
 
-The fast path is **one Right, then X**. It assumes the XMB focus is already one
-tile left of `NPXS20102`; this is the normal focus after the user is selected.
-If DDP reports a different foreground app after that X, `nav_fallback` does one
-left clamp and two Rights, which is the old reliable path.
+The normal path is **Circle (leave folder), PS + Circle (close the quick menu),
+then clamp left and Right twice**. The clamp is required because a restored
+folder or focus can put the browser at an unknown distance. If DDP reports a
+different foreground app after X, `nav_fallback` repeats the clamp and two
+Rights.
 
 A missing HTTP GET is **not** a navigation failure. The PS4 restores the local
 page from AppCache without contacting the host, so the service waits for the GET
@@ -77,4 +78,4 @@ console's own `app.db` with `--derive-index`; do not guess.
 The browser chain itself is roughly 20 s of the 38 s run. The remaining time is
 boot settle, user selection, XMB key latency and the host page. The 30 s target
 is not proven; the next measurement has to be a full cold boot with the
-one-right path and the local start page already primed.
+folder-exit/clamp path and the local start page already primed.

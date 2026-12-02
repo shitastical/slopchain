@@ -147,10 +147,11 @@ order.
 
 - The browser is at priority 10, and there are exactly **two** tiles below it
   (6 and 8).
-- The fast path assumes boot focus is on the second tile (the package
-  installer), so `nav_right = 1` and X lands on `NPXS20102`.
-- If focus is anywhere else, the fallback does one left clamp
-  (`nav_fallback_left = 10`) and `nav_fallback_right = 2`.
+- The walk presses Circle to leave a restored folder, then clamps to the
+  leftmost tile with `nav_left = 10` and presses Right twice
+  (`nav_right = 2`). X lands on `NPXS20102`.
+- A different foreground app after X triggers the explicit fallback
+  (`nav_fallback_left = 10`, `nav_fallback_right = 2`).
 
 `NPXS20102` is the system Internet Browser. Its `titleName` is `Enable GoldHEN`
 here because it was renamed on the console — the automation does not care about
@@ -162,9 +163,9 @@ If you install a homebrew app, add a folder, or change themes:
 
 1. Pull `app.db` again (it is rewritten when the home screen changes).
 2. Re-run the query.
-3. `nav_right` = 1 while the browser is third; `nav_fallback_right` = 2.
-4. Leave `nav_fallback_left` large enough to clamp the strip; 10 covers the
-   verified console, not every possible install.
+3. `nav_right` = 2 while the browser is third; `nav_fallback_right` = 2.
+4. Leave `nav_left`/`nav_fallback_left` large enough to clamp the strip; 10
+   covers the verified console, not every possible install.
 
 Or let the component do it: `python slopbreak/autojb.py --derive-index --host <console-ip>`
 reads `app.db` over FTP (the console must be jailbroken), counts the
@@ -190,9 +191,11 @@ shell loads the new order. `--dry-run` prints the plan without writing.
 
 ## Caveats
 
-- **Folders** collapse several tiles into one. If the browser ends up inside a
-  folder, position arithmetic no longer describes it and you must either remove
-  it from the folder or use a different entry point.
+- **Folders** are separate top-level tiles (for example `[HOMEBREW GAMES]`
+  at priority 23). Opening one hides the strip until Circle exits it, so the
+  automation presses Circle before navigating. The browser itself must stay
+  top-level; if it is moved inside a folder, position arithmetic no longer
+  describes it and you must remove it from the folder.
 - **Add-ons / `tbl_addon_*`** can inject entries into the strip on some
   firmwares. If the query and the screen disagree, dump the table and look for
   rows with a non-null position.
@@ -217,12 +220,12 @@ True for *any* title id other than `NPXS20102`, because homebrew ids
 (`QUAK03000`, `LAPY20009`, ...) do not use the `CUSA` prefix. Sending keys while
 an unknown app is foreground is how you launch a game by accident.
 
-## Why the fast path has a fallback
+## Why the clamp is the normal path
 
 Boot focus is not fully knowable. The console can come up on the user screen,
-the home screen, an activity card, or the last game's tile. The fast path is
-only one Right because the normal focus after user selection is the tile just
-left of the browser. If that assumption is wrong, a different foreground app is
-the one piece of evidence DDP can still report, and that triggers the one-time
-clamp. Keeping the clamp as a fallback avoids the 10-tap sweep on every normal
-boot while preserving the old reliable route.
+the home screen, inside a restored folder, an activity card, or the last game's
+tile. A one-Right path assumed the focus was exactly one tile left of the
+browser; in practice a restored folder or focus can put it anywhere, and X then
+opened a different system tile with no error. The clamp is therefore the normal
+path. The explicit fallback remains for the one signal DDP can still report: a
+different foreground app after X.

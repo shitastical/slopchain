@@ -59,9 +59,11 @@ power on
    ├─ open_browser(select_user=True)
    │     ├─ key enter               pick the user  (if select_user)
    │     ├─ sleep select_user_wait  wait for the home screen
+   │     ├─ key back               leave a restored folder (no-op at top level)
    │     ├─ key ps                 leave the user screen
-   │     ├─ key back               dismiss the activity card
-   │     ├─ key right × nav_right  fast path to NPXS20102
+   │     ├─ key back               dismiss the activity card / quick menu
+   │     ├─ key left × nav_left    clamp to the leftmost tile
+   │     ├─ key right × nav_right  step to NPXS20102
    │     ├─ key enter              open the browser
    │     └─ if a different app is foreground:
    │           key left × fallback_left, right × fallback_right, enter

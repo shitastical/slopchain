@@ -1,7 +1,7 @@
 CACHE MANIFEST
-# rev 20261202-slopchain-1352
+# rev 20261202-slopchain-1352-bigstatus
 index.html
-jb.js?v=19
+jb.js?v=20
 core.js?v=10
 mem.js
 int64.js

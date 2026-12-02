@@ -29,12 +29,14 @@ The log tells you how far it got. Walk it in order:
 1. `selecting the user at the login screen` then nothing → `select_user_wait_seconds`
    too short, or the account has a passcode. Enable automatic login on the
    console.
-2. `home screen: right x1, X` logged, then the TV shows the wrong app → the
-   fast-path focus assumption was wrong. The fallback only runs when DDP can
-   see the other app; re-derive the slot with `--derive-index` (or force slot 3
-   with `--patch-browser-slot`): [tile-map.md](tile-map.md).
-3. X lands on a game tile → same cause, and the worst outcome. Lower
-   `nav_right`, verify against `app.db`.
+2. `home screen: left x10, right x2, X` logged, then the TV shows the wrong
+   app → the clamp may have missed because the strip changed, or an open folder
+   did not close. The fallback only runs when DDP can see the other app;
+   re-derive the slot with `--derive-index` (or force slot 3 with
+   `--patch-browser-slot`): [tile-map.md](tile-map.md).
+3. X lands on a game tile → the worst outcome; stop and re-derive. Keep the
+   left clamp, verify `nav_right` against `app.db`, and do not guess a smaller
+   number. The console must not be left with a game tile under X.
 4. Browser opens but a blank page → the cached page is not the host. Run
    `slopvisor setup` again so it rewrites all three browser DBs and
    `endhistory.txt`, then leave the browser on `http://<host>:8000/`; do not

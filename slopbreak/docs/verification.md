@@ -89,8 +89,9 @@ This is the only test that proves the claim:
    `.venv/bin/python autojb.py --once -v`
 3. Power the console **off**, wait for it to be fully off.
 4. Power it on with the button. Do not touch a controller.
-5. Watch. The last complete run was **38 s**; the current one-right path has
-   not yet been cold-boot verified, so expect roughly 30–45 s on this console.
+5. Watch. The last complete run was **38 s**; the current folder-exit/clamp
+   path has not yet been cold-boot verified, so expect roughly 30–45 s on this
+   console.
 
 Success looks like:
 
@@ -98,7 +99,7 @@ Success looks like:
 INFO    console 192.168.0.2: 200 / None
 INFO    picking the user and walking to the browser tile (NPXS20102)
 DEBUG   Login Successful
-INFO    home screen: right x1, X
+INFO    home screen: left x10, right x2, X
 INFO    jailbreak is up (port 2121 open) in 38s
 INFO    leaving the browser (PS)
 ```

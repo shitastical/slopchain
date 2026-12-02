@@ -78,11 +78,12 @@ presses X. It does not modify the exploit chain itself; swap the page under
 
 The console refuses `start-title` for system titles (`NPXS20102`), which is why
 the service walks the home screen instead of launching the browser directly.
-The fast path assumes the XMB focus is one tile left of the browser: one Right,
-then X. If DDP reports a different foreground app, it does one left clamp and
-two Rights instead. The browser stays in slot 3; the first two slots were
-unreliable for loading GoldHEN. A cached page can open without an HTTP GET, so
-the GET is not used as the only success test.
+It first presses Circle to leave any restored folder, then clamps left and
+presses Right twice; a folder or a restored focus can put the browser at an
+unknown distance, and one Right was not reliable. If DDP reports a different
+foreground app, it repeats the clamp/right recovery pass. The browser stays in
+slot 3; the first two slots were unreliable for loading GoldHEN. A cached page
+can open without an HTTP GET, so the GET is not used as the only success test.
 
 ## Pairing
 
@@ -117,9 +118,9 @@ root = "host"
 [automation]
 boot_settle_seconds = 1
 select_user_wait_seconds = 1
-settle_seconds = 2
-nav_left = 0
-nav_right = 1
+settle_seconds = 4
+nav_left = 10
+nav_right = 2
 nav_fallback = true
 nav_fallback_left = 10
 nav_fallback_right = 2
@@ -135,13 +136,15 @@ project name. Timing rationale and failure modes are in
 
 - 25 tests cover routing, AppCache, the 13.52 kit gate, pairing prompts, the
   tile move/rename, icon upload, browser start-page rewriting, and the
-  one-right/fallback navigation split.
+  folder-exit/clamp navigation split.
 - The tile was visually confirmed at slot 3 as **Enable GoldHEN** with the
   custom icon.
 - The latest full cold boot measured **38 s** detection → FTP (2026-12-02),
-  before the one-right navigation change. That path has not yet been
-  cold-boot verified; the 30 s target is not proven. Raw older runs (61 s,
-  58 s, 49 s) are in [PROOF.md](PROOF.md) and [../TECHNICAL.md](../TECHNICAL.md).
+  before the folder-exit/clamp navigation change. That path has opened the
+  local page from an already-running home screen inside the HOMEBREW GAMES
+  folder, but has not yet been cold-boot verified; the 30 s target is not
+  proven. Raw older runs (61 s, 58 s, 49 s) are in [PROOF.md](PROOF.md) and
+  [../TECHNICAL.md](../TECHNICAL.md).
 - Full timing breakdown and limits: [../TECHNICAL.md](../TECHNICAL.md).
 
 ## Documentation
@@ -165,9 +168,9 @@ project name. Timing rationale and failure modes are in
   chains but are untested here.
 - The slopkit payload contains 13.52 offsets only.
 - Add Device automation assumes the English XMB; the typed PIN is the fallback.
-- The fast path assumes the usual boot focus (one tile left of the browser).
-  If a different app opens, the one-time left-clamp fallback recovers; a game
-  tile must never be launched, so verify `nav_right` after reordering.
+- Navigation exits a restored folder, clamps left, then steps right. A game
+  tile must never be launched, so verify `nav_right` against `app.db` after
+  reordering; the fallback only recovers when DDP can see the wrong app.
 - Nothing survives a kernel panic; a power cut ends the jail.
 - The credential is a bearer token for console control. It is gitignored; do
   not share verbose `TX:` logs.

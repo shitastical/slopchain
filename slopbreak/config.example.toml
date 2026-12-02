@@ -39,20 +39,23 @@ boot_settle_seconds = 1
 key_delay_seconds = 0.2
 # Smaller gap for the clamp sweep; the shell handles taps fine this close.
 nav_delay_seconds = 0.05
-# Fast path: assume the XMB focus is one tile left of NPXS20102 (titled
-# "Enable GoldHEN"), step right once, and press X.  The old left clamp is
-# not on the fast path; it is the recovery path below, used only if DDP
-# reports a different foreground app after that X.  A cached host page can
-# open without an HTTP request, so a missing request alone is not a failure.
-nav_left = 0
-nav_right = 1
+# Exit any restored folder, then clamp to the leftmost tile and step right
+# to NPXS20102 (titled "Enable GoldHEN").  Folders and restored focus make
+# the distance to the browser unknowable, so the clamp is required.  The
+# fallback below retries if DDP reports a different foreground app after X;
+# a cached host page can open without an HTTP request, so a missing request
+# alone is not a failure.
+nav_left = 10
+nav_right = 2
 nav_fallback = true
 nav_fallback_left = 10
 nav_fallback_right = 2
 # The local host page auto-runs on load; no keypress is needed.
 press_keys = []
-# How long to wait for the cached page to render before polling for the jail.
-settle_seconds = 2
+# How long to wait for the cached page's first request before polling.  The
+# browser can take ~3.5 s to emit it on a cold load; a real request returns
+# immediately, so this is only a ceiling for a fully cached page.
+settle_seconds = 4
 # How long to wait for the exploit to finish (WebKit + kernel can be slow).
 jail_timeout_seconds = 45
 # Attempts per boot before giving up until the next poll.

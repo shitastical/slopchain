@@ -116,12 +116,13 @@ reboot it:
 
 1. probes GoldHEN FTP (`2121`) and does nothing if the console is already
    jailbroken;
-2. waits `boot_settle_seconds`, selects the user if the login screen is up, and
-   steps right once to `NPXS20102`;
-3. presses X. It waits briefly for the browser's HTTP GET; if DDP then reports
-   a different foreground app, it falls back to the left clamp. A cached page
-   can open without a GET, so a missing request alone does not trigger the
-   sweep;
+2. waits `boot_settle_seconds`, selects the user if the login screen is up,
+   leaves any restored folder with Circle, and clamps to the leftmost tile;
+3. steps right twice to `NPXS20102` and presses X. The clamp is required
+   because a restored folder or focus can be anywhere in the strip. It waits
+   briefly for the browser's HTTP GET; if DDP then reports a different
+   foreground app, it retries with the explicit fallback. A cached page can
+   open without a GET, so a missing request alone does not trigger the retry;
 4. serves the firmware-specific page and polls FTP every 250 ms;
 5. on success, presses PS to leave the browser and returns to the home screen.
 
@@ -186,9 +187,10 @@ TECHNICAL.md                    complete shareable writeup
 - The browser tile was visually confirmed at the third slot as
   **Enable GoldHEN** with the custom icon.
 - The last full cold boot measured **38 s** from DDP detection to GoldHEN FTP
-  (2026-12-02), before the navigation change. The walk is now a one-right fast
-  path with a one-clamp fallback; that path has not yet been cold-boot verified.
-  The 30 s target is **not proven**; see `TECHNICAL.md` for the breakdown.
+  (2026-12-02), before the folder-exit/clamp navigation change. That path has
+  now opened the local page from an already-running home screen, but has not
+  yet been cold-boot verified. The 30 s target is **not proven**; see
+  `TECHNICAL.md` for the breakdown.
 
 ## Limits
 
@@ -198,9 +200,9 @@ TECHNICAL.md                    complete shareable writeup
 - Add Device automation assumes the English XMB and falls back to a typed PIN.
 - Afterglow/WebKitty routes are upstream-supported but untested locally.
 - The PS4 browser can restore a cached page without an HTTP GET; the GET wait
-  is an optimization, not a correctness dependency. The one-right path assumes
-  the usual XMB focus; the fallback does one left clamp if a different app
-  opens.
+  is an optimization, not a correctness dependency. Navigation exits a folder,
+  clamps left, then steps right; one right press is not enough once a folder or
+  a restored focus is in play.
 
 ## systemd
 

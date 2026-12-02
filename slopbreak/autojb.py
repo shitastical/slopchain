@@ -14,16 +14,16 @@ firmware ranges use their upstream browser chains.
 What a LAN device can still do is press the buttons.  This service:
   1. waits for the console to appear on the LAN (DDP, UDP 1987)
   2. serves the firmware-routed host tree from ./host (or redirects to a URL)
-  3. picks the user at the login screen and steps right once to the
-     "Enable GoldHEN" tile (NPXS20102)
+  3. picks the user at the login screen, leaves any restored folder, clamps
+     left and steps right to the "Enable GoldHEN" tile (NPXS20102)
   4. presses X to open the browser; the cached local page starts the chain
   5. watches for the jailbreak to come up, then leaves the browser
 
 The console refuses to boot system titles through the second-screen
 start-title command (0x25), so the browser is reached like a controller
-would reach it: home, step right, press X.  If that one-right path lands on
-the wrong tile, the service falls back to a full left clamp once; the normal
-boot never pays for the sweep.
+would reach it: leave any open folder, clamp to the leftmost tile, step
+right, press X.  The clamp is required because a restored folder or focus
+can put the browser at an unknown distance; one right press was not reliable.
 
 The browser restores its last page by default.  `slopvisor setup` rewrites
 that start page, including all three browser databases and endhistory.txt, so
@@ -121,11 +121,10 @@ class Config:
     boot_settle_seconds: float = 1.0
     key_delay_seconds: float = 0.2
     nav_delay_seconds: float = 0.05
-    nav_left: int = 0
-    nav_right: int = 1
-    # Only used when the one-right path lands on the wrong tile.  The normal
-    # boot never pays for this clamp; it is a recovery path, not a second try
-    # on every boot.
+    nav_left: int = 10
+    nav_right: int = 2
+    # Recovery path if the foreground app after X is not the browser.  The
+    # normal path already clamps left; this is a second, explicit retry.
     nav_fallback: bool = True
     nav_fallback_left: int = 10
     nav_fallback_right: int = 2
@@ -692,7 +691,9 @@ class HostServer:
                     "<title>ps4-autojb</title>"
                     "<body style='margin:0;height:100vh;display:grid;"
                     "place-items:center;background:#000;color:#6f6;"
-                    "font:14px/1.4 monospace'>JAILBROKEN</body>"
+                    "font:700 clamp(32px,8vw,96px)/1.1 system-ui,sans-serif;"
+                    "letter-spacing:.04em;text-align:center;padding:5vw;"
+                    "box-sizing:border-box'>JAILBROKEN</body>"
                 ).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -971,11 +972,12 @@ class Orchestrator:
         """Drive the XMB to the browser tile.
 
         The second-screen API refuses to boot system titles (0x25), so the
-        only path is the controller: select the user, go home, step right to
-        NPXS20102, press X.  The normal path is deliberately one right press.
-        A cached page can open without an HTTP request, so only a different
-        foreground app in DDP status triggers the one-time left-clamp fallback.
-        That covers a wrong initial focus without sweeping on every boot.
+        only path is the controller: select the user, leave any open folder,
+        go home, clamp left, then step right to NPXS20102 and press X.  The
+        left clamp is needed because folders and the restored focus make the
+        number of tiles to the browser unknowable; a cached page can open
+        without an HTTP request, so only a different foreground app in DDP
+        status triggers the explicit fallback retry.
         """
         cfg = self.cfg
         self.console.reconnect()
@@ -984,6 +986,12 @@ class Orchestrator:
             self.console.key(cfg.select_user_key)
             time.sleep(cfg.select_user_wait_seconds)
 
+        # The console can restore into an open folder (for example HOMEBREW
+        # GAMES).  Circle exits a folder; at the top level it is a no-op.  Do
+        # this before PS so the quick-menu close cannot strand us in a folder.
+        self.console.key("back")
+        time.sleep(0.4)
+
         self.console.key("ps")
         time.sleep(0.6)
         # If PS opened the home menu, Circle closes it. At the home screen
@@ -991,9 +999,8 @@ class Orchestrator:
         self.console.key("back")
         time.sleep(0.3)
 
-        LOG.info("home screen: %sright x%d, X",
-                 ("left x%d, " % cfg.nav_left) if cfg.nav_left else "",
-                 cfg.nav_right)
+        LOG.info("home screen: left x%d, right x%d, X",
+                 cfg.nav_left, cfg.nav_right)
         self._walk(cfg.nav_left, cfg.nav_right)
         if self._x_and_wait():
             return
@@ -1014,7 +1021,7 @@ class Orchestrator:
                      "browser page opened", cfg.settle_seconds)
             return
 
-        LOG.warning("one-right path opened %s instead of the browser; "
+        LOG.warning("navigation opened %s instead of the browser; "
                     "falling back to left x%d, right x%d", running,
                     cfg.nav_fallback_left, cfg.nav_fallback_right)
         # PS returns from a wrong app to the home screen; back closes the
@@ -1725,7 +1732,7 @@ def parse_args(argv=None):
     p.add_argument("--probe", action="store_true",
                    help="show discovery, status and jailbreak ports")
     p.add_argument("--derive-index", action="store_true",
-                   help="read app.db over FTP and write the one-right nav values "
+                   help="read app.db over FTP and write the clamped nav values "
                         "for this console (needs a jailbroken console)")
     p.add_argument("--patch-browser-slot", action="store_true",
                    help="rewrite app.db so the browser is the third visible "
@@ -1826,12 +1833,11 @@ def main(argv=None) -> int:
         except Exception as err:
             LOG.error("cannot derive the browser slot: %s", err)
             return 2
-        nav_left = 0
-        nav_right = 1
+        nav_left = max(10, total + 5)
+        nav_right = slot
         write_nav_config(config_path, nav_left, nav_right)
-        LOG.info("browser tile is visible slot %d of %d; wrote the one-right "
-                 "path (nav_left=%d, nav_right=%d) to %s; the fallback still "
-                 "covers a different initial focus", slot, total, nav_left,
+        LOG.info("browser tile is visible slot %d of %d; wrote the left-clamp "
+                 "path (nav_left=%d, nav_right=%d) to %s", slot, total, nav_left,
                  nav_right, config_path)
         for i, (prio, tid, name) in enumerate(before):
             print("  slot %d: %s (%s, priority %d)" % (i, name, tid, prio))
@@ -1848,7 +1854,7 @@ def main(argv=None) -> int:
         cfg.boot_settle_seconds = 0.05
         cfg.key_delay_seconds = 0.01
         cfg.nav_left = 3
-        cfg.nav_right = 1
+        cfg.nav_right = 2
         cfg.jail_timeout_seconds = 0.2
         cfg.retry_delay_seconds = 0.05
         cfg.console_wait_seconds = 5.0
