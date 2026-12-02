@@ -185,53 +185,75 @@ def capture(host: str, save_to: str | Path | None = None):
     return target, shot
 
 
-def _ocr_once(path: Path, psm: str) -> str:
+def _ocr_lines(path: Path, psm: str) -> list[tuple[str, int, int, int, int]]:
+    """Return (digits, left, top, width, height) for each OCR line."""
     result = subprocess.run(
         ["tesseract", str(path), "stdout", "--psm", psm,
-         "-c", "tessedit_char_whitelist=0123456789"],
+         "-c", "tessedit_char_whitelist=0123456789", "tsv"],
         capture_output=True, text=True,
     )
-    return result.stdout if result.returncode == 0 else ""
+    if result.returncode != 0:
+        return []
+    groups: dict[tuple[str, str, str], list[tuple[str, int, int, int, int]]] = {}
+    for row in result.stdout.splitlines()[1:]:
+        fields = row.split("\t")
+        if len(fields) < 12 or fields[0] != "5":
+            continue
+        text = "".join(ch for ch in fields[11] if ch.isdigit())
+        if not text:
+            continue
+        try:
+            left, top, width, height = map(int, fields[6:10])
+        except ValueError:
+            continue
+        key = (fields[2], fields[3], fields[4])
+        groups.setdefault(key, []).append((text, left, top, width, height))
+
+    lines: list[tuple[str, int, int, int, int]] = []
+    for words in groups.values():
+        words.sort(key=lambda word: word[1])
+        digits = "".join(word[0] for word in words)
+        left = min(word[1] for word in words)
+        top = min(word[2] for word in words)
+        right = max(word[1] + word[3] for word in words)
+        bottom = max(word[2] + word[4] for word in words)
+        lines.append((digits, left, top, right - left, bottom - top))
+    return lines
 
 
 def ocr_pin(image_path: str | Path) -> list[str]:
-    """Return candidate 8-digit PINs from a screenshot, best first."""
+    """Return exact 8-digit PIN lines that are large enough to be the TV code."""
     if not shutil.which("tesseract"):
         fail("tesseract is not installed (apt install tesseract-ocr)")
     source = Path(image_path)
     if not source.is_file():
         fail(f"no such screenshot: {source}")
 
-    # The PIN is large and centered. Crop the middle, upscale, and let tesseract
-    # see both a uniform block (psm 6) and sparse text (psm 11).
-    work = RUNS / (source.stem + "-ocr.png")
-    work.parent.mkdir(parents=True, exist_ok=True)
     try:
         from PIL import Image  # noqa: PLC0415
 
-        img = Image.open(source).convert("L")
-        w, h = img.size
-        img = img.crop((int(w * 0.04), int(h * 0.12), int(w * 0.96), int(h * 0.88)))
-        img = img.resize((img.width * 2, img.height * 2))
-        img.save(work)
+        with Image.open(source) as img:
+            image_width, image_height = img.size
     except Exception:
-        work = source
+        image_width = image_height = 1080
 
-    text = " ".join(_ocr_once(work, psm) for psm in ("6", "11"))
-    digits = re.sub(r"\D", "", text)
-    candidates: list[str] = []
-    for index in range(0, max(0, len(digits) - 7)):
-        candidate = digits[index:index + 8]
-        if candidate not in candidates:
-            candidates.append(candidate)
-    # Prefer a run that was already exactly eight digits on one line.
-    lines = [re.sub(r"\D", "", line) for line in text.splitlines()]
-    exact = [line for line in lines if len(line) == 8]
-    for value in exact:
-        if value in candidates:
-            candidates.remove(value)
-        candidates.insert(0, value)
-    return candidates[:8]
+    # The Add Device code is one big line, usually split as 1234 5678. Never
+    # slide an 8-digit window through unrelated UI text: a false candidate
+    # would make pair --auto try a junk PIN. Require an exact 8-digit line and
+    # a glyph height that ordinary browser/menu text cannot reach.
+    min_height = max(34, int(image_height * 0.045))
+    min_width = max(120, int(image_width * 0.08))
+    best: dict[str, int] = {}
+    for psm in ("11", "6"):
+        for digits, left, top, width, height in _ocr_lines(source, psm):
+            if len(digits) != 8 or height < min_height or width < min_width:
+                continue
+            center = left + width / 2
+            centered = abs(center - image_width / 2) <= image_width * 0.30
+            score = height + (200 if centered else 0)
+            if digits not in best or score > best[digits]:
+                best[digits] = score
+    return [digits for digits, _ in sorted(best.items(), key=lambda item: -item[1])]
 
 
 def pair(cfg, config_path: Path, host: str, *, pin: str = "",
