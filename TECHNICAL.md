@@ -311,7 +311,7 @@ python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
 cp slopbreak/config.example.toml slopbreak/config.toml
-# set console.host, or let discovery find it
+# leave console.host empty; discovery finds the console
 python3 slopvisor.py setup
 python3 slopvisor.py watch
 ```

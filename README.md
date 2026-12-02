@@ -15,10 +15,11 @@ digitally, lied about it, and called it an accident? Remember how a couple
 months after that they announced they are killing physical games? I remember.
 This is for the other people who remember.
 
-slopchain is a no-UI PS4 jailbreak package. Point it at a console on
-your LAN and it does the whole chain: finds the console, serves the correct
-browser exploit for its firmware, waits for GoldHEN, installs the console-side
-slopkit payload, and keeps the jail alive across reboots. A one-time setup also
+slopchain is a no-UI PS4 jailbreak package. Put it on the same LAN as the
+console and it finds the console itself, with no IP to enter: it serves the
+correct browser exploit for the firmware it discovers, waits for GoldHEN,
+installs the console-side slopkit payload, and keeps the jail alive across
+reboots. A one-time setup also
 renames the browser tile to **Enable GoldHEN**, gives it a custom icon, and
 registers the remote-play credential without the phone app.
 
@@ -52,9 +53,10 @@ pip install -r requirements.txt
 cp slopbreak/config.example.toml slopbreak/config.toml
 ```
 
-Set `console.host` in `slopbreak/config.toml`, or leave it empty and let DDP
-discovery find the console. `slopvisor` automatically re-execs itself into
-`.venv`, so plain `python3 slopvisor.py ...` works after the venv exists.
+Leave `console.host` empty for normal use; DDP discovery finds the console on
+the LAN without an IP. Set it only when the console is on another VLAN or
+discovery is blocked. `slopvisor` automatically re-execs itself into `.venv`,
+so plain `python3 slopvisor.py ...` works after the venv exists.
 
 ## Use
 
