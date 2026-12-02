@@ -46,9 +46,9 @@ nav_delay_seconds = 0.05
 # (on this console Homebrew Store=6, SSPI=8, browser=10).
 nav_left = 35
 nav_right = 2
-# Sent on the page once it renders. "enter" is the X button.
-press_keys = ["enter"]
-# How long to wait for the cached page to render before pressing keys.
+# The local host page auto-runs on load; no keypress is needed.
+press_keys = []
+# How long to wait for the cached page to render before polling for the jail.
 settle_seconds = 6
 # How long to wait for the exploit to finish (WebKit + kernel can be slow).
 jail_timeout_seconds = 45

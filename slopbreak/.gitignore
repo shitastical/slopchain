@@ -3,9 +3,7 @@ __pycache__/
 *.pyc
 config.toml
 credentials.json
-# third-party exploit bundles: keep the README, ignore the payloads
-host/*
-!host/README.md
+# host/ is the pinned, offline 13.52 bundle; track it with the source
 
 # local run logs
 *.log

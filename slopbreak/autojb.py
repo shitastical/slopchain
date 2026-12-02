@@ -437,12 +437,23 @@ class HostServer:
 
         class Handler(SimpleHTTPRequestHandler):
             server_version = "ps4-autojb"
+            extensions_map = {
+                **SimpleHTTPRequestHandler.extensions_map,
+                ".appcache": "text/cache-manifest",
+                ".bin": "application/octet-stream",
+            }
 
             def __init__(self, *args, **kwargs):
                 super().__init__(*args, directory=root, **kwargs)
 
             def log_message(self, fmt, *args):
                 LOG.debug("http %s - %s", self.address_string(), fmt % args)
+
+            def end_headers(self):
+                path = self.path.split("?", 1)[0]
+                if path in ("/", "/index.html") or path.endswith(".appcache"):
+                    self.send_header("Cache-Control", "no-cache")
+                super().end_headers()
 
             def _json(self, payload, code=200):
                 body = json.dumps(payload).encode()
@@ -478,6 +489,17 @@ class HostServer:
                         self._info_page()
                     return
                 super().do_GET()
+
+            def do_POST(self):  # noqa: N802 - stdlib naming
+                length = int(self.headers.get("Content-Length") or 0)
+                if length:
+                    self.rfile.read(length)
+                if self.path.split("?", 1)[0] == "/t":
+                    self.send_response(204)
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return
+                self.send_error(404)
 
             def _has_index(self):
                 return os.path.isfile(os.path.join(root, "index.html"))

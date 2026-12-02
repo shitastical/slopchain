@@ -1,22 +1,21 @@
 # host/
 
-This directory is served at `http://<this-machine>:8000/`.
+This directory is served at `http://<this-machine>:8000/` by `slopbreak`.
 
-Put the exploit host here so the console never needs the internet:
+`index.html` is a no-UI, auto-running 13.52 Slopkit/Relapse page:
 
-- **WebKitty** — copy the contents of the release so that `index.html`
-  lands directly in this folder (not in a nested subfolder).
-- **ps4aio / X-F1REBALL ps4jb** — same idea: the page you would normally
-  open is `host/index.html`.
-- **Your own page** — anything that runs the WebKit chain and then loads
-  `goldhen.bin`.
+- no WebKitty dashboard, log console, or payload picker
+- no Enter/X press needed after the page renders
+- `cache.appcache` keeps the JS, 13.52 kpatch, and GoldHEN payload local
+- `goldhen.bin` is the stock WebKitty 2.4b18.12 payload; it is byte-identical
+  to the payload the working RAW GAME 13.52 page uses
 
-Test it from another machine first:
+Keep the files together; `jb.js` loads `core.js`, `mem.js`, `int64.js`,
+`ps4_offsets.js`, and `rpc_worker.js`, then fetches `patches/1352.bin` and
+`goldhen.bin`.
 
-    python3 -m http.server 8000 --directory host
+Serve it through `slopchain once` or `slopchain watch`; `slopbreak` binds
+`0.0.0.0:8000` and sends `.appcache` as `text/cache-manifest`. Do not open
+it from `file://` on the console.
 
-then open `http://<this-machine>:8000/` in a desktop browser. You should
-see the host UI (the actual exploit will, of course, fail on a PC).
-
-If this folder has no `index.html`, the orchestrator redirects `/` to
-`host_page.exploit_url` when that is set.
+Provenance and licenses are in `NOTICE.md` and `LICENSE`.

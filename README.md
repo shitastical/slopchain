@@ -17,6 +17,7 @@ gitignored; do not publish them.
 ```
 slopchain.py              the unified CLI
 slopbreak/                jailbreak/boot automation (was ps4-autojb)
+slopbreak/host/           pinned 13.52 no-UI Slopkit/Relapse host
 slopkit/                  console kit + payload (was ps4-slopvisor)
 slopkit/payload/slopvisor.elf   full-profile payload b00055
 systemd/slopchain.service
@@ -32,9 +33,11 @@ pip install -r requirements.txt
 cp slopbreak/config.example.toml slopbreak/config.toml
 ```
 
-Put the exploit host in `slopbreak/host/` (WebKitty/ps4aio, `index.html` at the
-top level) or set `host_page.exploit_url`. That directory is gitignored because
-it is arbitrary code executed on the console.
+The 13.52 host is bundled at `slopbreak/host/`: a no-UI, auto-running
+Slopkit/Relapse page with its kpatch and GoldHEN 2.4b18.12 payload. It is
+tracked with provenance in `slopbreak/host/NOTICE.md`; see that file before
+replacing it. `host_page.root` and `host_page.exploit_url` are still available
+if you want to point the service at a different host.
 
 ## Use
 
@@ -43,6 +46,10 @@ python3 slopchain.py discover       # find the PS4; no IP needed
 python3 slopchain.py setup          # jail, load slopkit, pair if needed
 python3 slopchain.py watch          # keep it alive
 ```
+
+On the console, open `http://<this-machine>:8000/` in the PS4 browser once.
+The browser restores that page after a reboot, so this is a one-time step;
+`watch` then serves the cached no-UI page on every boot.
 
 `setup` is the one-shot path. `watch` is the service path; it re-jails when the
 console reboots and re-stages/reloads slopkit after each successful jail.
@@ -104,10 +111,10 @@ Change `WorkingDirectory` and `ExecStart` if the repo lives elsewhere.
 
 - `slopbreak/config.toml` — local paths, console address, tuning.
 - `slopbreak/credentials.json` — the console account credential (mode 600).
-- `slopbreak/host/` — the exploit page bundle.
 
-All three are gitignored. The same credential is a bearer token for the
-console's remote-control service; treat it like a password.
+The config and credential are gitignored. The host bundle is tracked with its
+AGPL/provenance notice. The credential is a bearer token for the console's
+remote-control service; treat it like a password.
 
 ## History
 
