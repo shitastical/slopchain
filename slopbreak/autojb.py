@@ -61,6 +61,8 @@ from dataclasses import dataclass, field
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from private_storage import write_private_json
+
 LOG = logging.getLogger("autojb")
 
 # NPXS20102 is the browser slot.  On this console it is titled
@@ -1395,13 +1397,12 @@ def do_pair(cfg: Config, config_path: Path, pin: str, credential: str,
         return 2
 
     side = config_path.parent / "credentials.json"
-    side.write_text(json.dumps(
-        {"host": host, "credential": credential,
-         "device_name": cfg.device_name}, indent=2) + "\n")
     try:
-        os.chmod(side, 0o600)
+        write_private_json(side, {"host": host, "credential": credential,
+                                  "device_name": cfg.device_name})
     except OSError as err:
-        LOG.debug("could not chmod %s: %s", side, err)
+        LOG.error("could not securely write credentials: %s", err)
+        return 2
     LOG.info("paired; credentials written to %s", side)
     return 0
 
