@@ -35,7 +35,9 @@ plaintext. `harvest_credential.py` reads it into memory, extracts the one
 64-hex field and drops the buffer. Do not `curl` that file to disk, do not
 include it in a bug report, and do not back it up.
 
-`--pair` writes the file with mode 600. It never prints the credential; `--probe`
+`--pair` applies mode 600 to the credential file. The service unit also uses
+`UMask=0077` to restrict newly created files by default. Neither measure repairs
+permissions on existing files. It never prints the credential; `--probe`
 prints `credential=set`, not the value. Do not paste it into an issue, a chat, or
 a screenshot.
 
@@ -55,10 +57,12 @@ off the box.
 
 1. Run at `INFO` in production. `slopbreak/autojb.py` defaults to `INFO`. The
    harvesting path does not log the credential at all.
-2. If you must capture a verbose log, redact `TX:` lines before sharing:
-   `grep -v 'TX:' run.log > run-redacted.log`
-3. If a verbose log has already left the machine, re-pair: remove the device on
-   the console and capture a new credential.
+2. Keep any verbose capture local and private. Removing `TX:` lines alone is
+   not a guarantee that the remaining log contains no credentials or personal data.
+   Prefer a short, manually reviewed diagnostic summary over sharing raw logs.
+3. If a verbose log has already left the machine, treat the credential as
+   exposed and remove the registered device. Re-pairing does not rotate the
+   account credential.
 
 The fix belongs in the library (redact the login frame), not in this
 orchestrator; the code here is kept byte-identical to what was verified, and
@@ -71,7 +75,7 @@ patching a dependency after the fact would invalidate the proof.
 | Someone on the same LAN | can press buttons if they have the credential | keep it off shared machines; segment IoT Wi-Fi |
 | Someone who can sniff LAN traffic | can capture the credential during login | wired or trusted Wi-Fi; do not pair on public Wi-Fi |
 | Someone with the console | can remove paired devices, change the PIN | physical access is game over anyway |
-| Internet attacker | nothing is exposed to the internet | do not port-forward 8000 |
+| Internet attacker | exposure depends on routing, forwarding and firewall rules | do not forward bridge or console services |
 | Malicious page in `host/` | the console runs it as the exploit | only serve pages you trust; keep `host/` out of git |
 
 The host page is the sharpest edge: it is arbitrary code executed on the
@@ -81,8 +85,15 @@ its version, review any vendor update, and do not let anything else write to it.
 
 ## Exposure
 
-Only TCP 8000 is inbound, and only for the console. It serves `host/` and a
-read-only `/status` JSON. It does not authenticate. On a hostile network:
+The host HTTP listener (TCP 8000 by default) serves `host/` and a read-only
+`/status` JSON without authentication. The console-side full-profile service
+also listens on TCP 9103 without authentication or TLS (see
+[service protocol](../../slopkit/docs/PROTOCOL.md)); the two listeners are
+separate trust boundaries. Other enabled console services need their own
+access controls. Restrict both host and console to a trusted, isolated network;
+do not expose them through port forwarding or public interfaces.
+
+For the host HTTP listener:
 
 - bind it to the LAN interface only (`host_page.bind = "192.168.0.7"`),
 - or turn serving off (`host_page.serve = false`) and point
@@ -90,6 +101,17 @@ read-only `/status` JSON. It does not authenticate. On a hostile network:
 
 `/status` exposes the console IP and whether it is jailbroken. That is minor,
 but it is still reconnaissance; do not expose the port to the internet.
+
+## Linux service isolation
+
+The supplied systemd unit denies privilege escalation through exec, makes
+kernel tunables, kernel modules and control groups unavailable for modification
+through the unit's sandbox, and sets a private creation mask (`0077`). These
+are defense-in-depth controls, not a substitute for a dedicated unprivileged
+service account or network isolation. The system unit still runs as root
+unless an administrator configures `User=`. Existing files and explicit mode
+changes are not covered by the creation mask. Review ownership and access to
+the installation directory and local run data before deployment.
 
 ## Console-side hygiene
 
