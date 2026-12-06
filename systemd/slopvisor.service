@@ -11,5 +11,15 @@ Environment=PYTHONUNBUFFERED=1
 Restart=always
 RestartSec=5
 
+# Host-side defense in depth. These do not change console-side behavior.
+UMask=0077
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+
 [Install]
 WantedBy=multi-user.target
