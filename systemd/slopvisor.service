@@ -10,6 +10,11 @@ ExecStart=/opt/slopchain/.venv/bin/python /opt/slopchain/slopvisor.py watch
 Environment=PYTHONUNBUFFERED=1
 Restart=always
 RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
 
 [Install]
 WantedBy=multi-user.target

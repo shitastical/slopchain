@@ -85,8 +85,10 @@ and in the automation, by the payload opening a port.
 This is the only test that proves the claim:
 
 1. Stop any running watcher.
-2. Start the service in the foreground with `-v`:
-   `.venv/bin/python autojb.py --once -v`
+2. Start the service in the foreground at its default INFO level:
+   `.venv/bin/python autojb.py --once`
+   Do not enable verbose logging for shared captures: the second-screen library
+   can expose account credentials (see [Security](security.md)).
 3. Power the console **off**, wait for it to be fully off.
 4. Power it on with the button. Do not touch a controller.
 5. Watch. The latest complete run was **31 s** with the right-only path,
