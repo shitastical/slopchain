@@ -1,0 +1,30 @@
+{
+ "header": {
+  "e_ident": "7f454c46020101000000000000000000",
+  "e_type": 2,
+  "e_machine": 62,
+  "e_version": 1,
+  "e_entry": 1058296,
+  "e_phoff": 64,
+  "e_shoff": 0,
+  "e_flags": 0,
+  "e_ehsize": 64,
+  "e_phentsize": 56,
+  "e_phnum": 1,
+  "e_shentsize": 0,
+  "e_shnum": 0,
+  "e_shstrndx": 0
+ },
+ "program_headers": [
+  {
+   "p_type": 1,
+   "p_flags": 7,
+   "p_offset": 4096,
+   "p_vaddr": 1048576,
+   "p_paddr": 1048576,
+   "p_filesz": 640536,
+   "p_memsz": 640536,
+   "p_align": 4096
+  }
+ ]
+}

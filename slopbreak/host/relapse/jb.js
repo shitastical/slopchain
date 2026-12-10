@@ -125,6 +125,9 @@ const SYS = {
   kill: 37,
   getppid: 39,
 };
+// GoldHEN replaces syscall 200 with goldhen_util_command_handler; command 4
+// posts through the kernel's own sceKernelSendNotificationRequest path.
+const GOLDHEN_UTIL_SYSCALL = 200;
 const JSVALUE_UNDEFINED = new int64(0x0a, 0xfffffff7);
 const keepAlive = [];
 let mainMf = null,
@@ -543,11 +546,47 @@ let allDone = false,
       const a = new int64(r.lo, r.hi);
       return a.hi === 0 && a.low === 0 ? -1 : p.read4(a) | 0;
     }
-    // Real PS4 system notification, same /dev/notification0 write the old
-    // WebKitty chain used.  Runs after the jailbreak so the sandbox is gone.
+    function notifyReport(what) {
+      try {
+        new Image().src =
+          "/notify-report?r=" +
+          encodeURIComponent(what) +
+          "&t=" +
+          Date.now();
+      } catch (e) {}
+    }
+    // Build a tiny syscall stub in RWX memory: mov eax, 200; syscall; ret.
+    // libkernel has no exported stub for GoldHEN's private syscall number.
+    function goldhenNotify(text) {
+      const mb = new ArrayBuffer(0x100);
+      keepAlive.push(mb);
+      new Uint8Array(mb).set(
+        new TextEncoder().encode(text).subarray(0, 255),
+      );
+      const msgAddr = bufAddr(mb);
+      const mm = sc(SYS.mmap, 0, 0x1000, 7, 0x1002, -1, 0);
+      if (mm.i32 === -1 || (mm.lo === 0 && mm.hi === 0))
+        throw new Error("mmap failed");
+      const stub = new int64(mm.lo, mm.hi);
+      const code = [0xb8, GOLDHEN_UTIL_SYSCALL, 0, 0, 0, 0x0f, 0x05, 0xc3];
+      for (let i = 0; i < code.length; ++i) p.write1(stub.add32(i), code[i]);
+      return callAddr(stub, [4, msgAddr]).i32;
+    }
+    // Real PS4 system notification.  Prefer GoldHEN's kernel notification
+    // command; keep the old /dev/notification0 write as a fallback.
     function notifySystem(text) {
+      try {
+        const grc = goldhenNotify(text);
+        notifyReport("goldhen rc=" + grc + " text=" + text);
+        if (grc >= 0) return;
+      } catch (e) {
+        notifyReport(
+          "goldhen threw " + (e && e.message ? e.message : String(e)),
+        );
+      }
       if (!stubAddr.has(SYS.open)) {
         mark("NOTIFY", "open stub missing; no popup");
+        notifyReport("device open stub missing");
         return;
       }
       try {
@@ -557,23 +596,29 @@ let allDone = false,
         const ndv = new DataView(nb);
         const nbytes = new Uint8Array(nb);
         const msg = new TextEncoder().encode(text);
+        const icon = new TextEncoder().encode("/user/data/profile.dat");
         ndv.setInt32(16, -1, true); // target_id: current user
-        nbytes[44] = 0; // use_icon_image_uri: system icon
+        nbytes[44] = 1; // use_icon_image_uri
         nbytes.set(msg.subarray(0, 1023), 45);
+        nbytes.set(icon.subarray(0, 1023), 1069);
         new Uint8Array(pb).set(new TextEncoder().encode("/dev/notification0\0"));
         const fd = sc(SYS.open, bufAddr(pb), 1, 0).i32;
         if (fd < 0) {
           mark("NOTIFY", "open failed err=" + errno());
+          notifyReport("device open failed err=" + errno());
           return;
         }
-        const wr = sc(SYS.write, fd, bufAddr(nb), 3117).i32;
+        const wr = sc(SYS.write, fd, bufAddr(nb), 3120).i32;
         sc(SYS.close, fd);
         mark(
           "NOTIFY",
           "fd=" + fd + " write=" + wr + " text=" + JSON.stringify(text),
         );
+        notifyReport("device fd=" + fd + " write=" + wr);
       } catch (e) {
-        mark("NOTIFY", "threw " + (e && e.message ? e.message : String(e)));
+        const why = e && e.message ? e.message : String(e);
+        mark("NOTIFY", "threw " + why);
+        notifyReport("device threw " + why);
       }
     }
     async function relaunchPayload() {
@@ -3884,9 +3929,9 @@ let allDone = false,
         // Wait it out, then post ours twice so the last toast on screen is
         // slopbreak's.  The watcher keeps the page open for this window.
         mark("NOTIFY-WAIT", "letting GoldHEN's toast land first");
-        await new Promise((r) => setTimeout(r, 1400));
+        await new Promise((r) => setTimeout(r, 1000));
         notifySystem("slopbreak loaded");
-        await new Promise((r) => setTimeout(r, 800));
+        await new Promise((r) => setTimeout(r, 500));
         notifySystem("slopbreak loaded");
       }
     } catch (eN) {

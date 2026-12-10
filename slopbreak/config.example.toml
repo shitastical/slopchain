@@ -70,8 +70,11 @@ wake_from_standby = false
 # Leave the browser (PS, home screen) as soon as GoldHEN answers.
 close_after_jail = true
 # Keep the page open after GoldHEN answers so slopbreak's delayed toast can
-# replace GoldHEN's own "Ready to use" toast.
-post_jail_notify_seconds = 0.0
+# replace GoldHEN's own "Ready to use" toast.  The page waits 1.0 s + 0.5 s
+# between its two posts.  This is a timeout: the watcher closes as soon as the
+# page reports the notification, and closes anyway after 8 s.  Set 0 to close
+# the browser the instant GoldHEN answers.
+post_jail_notify_seconds = 8.0
 # GoldHEN FTP is the jail signal.  Never probe 9090: an empty connection
 # can make BinLoader jump into an empty buffer and kill it.
 jail_ports = [2121]

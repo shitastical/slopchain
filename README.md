@@ -15,9 +15,9 @@ digitally, lied about it, and called it an accident? Remember how a couple
 months after that they announced they are killing physical games? I remember.
 This is for the other people who remember.
 
-slopchain is a no-UI PS4 jailbreak package. Put it on the same LAN as the
-console and it finds the console itself, with no IP to enter: it serves the
-correct browser exploit for the firmware it discovers, waits for GoldHEN,
+slopchain is a PS4 jailbreak package with no menu on the console. Put it on
+the same LAN as the console. It finds the console itself, so there is no IP
+to enter: it serves the correct browser exploit for the firmware it discovers, waits for GoldHEN,
 installs the console-side slopkit payload, and keeps the jail alive across
 reboots. A one-time setup also
 renames the browser tile to **Enable GoldHEN**, gives it a custom icon, and
@@ -45,10 +45,32 @@ inject a mismatched ELF. See
 [slopbreak/docs/firmware.md](slopbreak/docs/firmware.md) for the porting
 checklist.
 
+The real GoldHEN 2.4b18.14 kpayload can be repacked into its loader
+byte-exactly with `research/goldhen/custom/`; that is the supported way to
+ship a modified payload, and the original roundtrip is covered by tests. This
+is not a compilable source build: the shipped payload is stripped and the
+official source is private.
+
+`research/goldhen/reconstruction/` now holds a checked, editable
+reconstruction of the payload: 894 functions and 57,843 instructions as real
+mnemonic assembly in `source_asm/`, one file per function, with symbolic
+branch and data labels. `make` in that directory rebuilds the 640,536-byte
+kpayload image byte-for-byte (SHA-256 `15ea25d9…a50edd`), so it is a working
+base for a modified build; 112 instructions stay as `.byte` (91 `rep` string
+operations and 21 padding NOP encodings that gas spells differently), every
+other instruction is editable. Every name carries a proof grade (158 proven,
+83 supported, 653 hypothesis) and the verifier enforces the grading rule; all
+ten checks pass.
+
+See [research/goldhen/reconstruction/README.md](research/goldhen/reconstruction/README.md)
+for the reconstruction and what it does and does not prove, and
+[research/goldhen/custom/README.md](research/goldhen/custom/README.md) for the
+byte-perfect loader repack.
+
 ## Install
 
 ```bash
-sudo apt install tesseract-ocr          # screenshot PIN OCR
+sudo apt install tesseract-ocr lsof       # PIN OCR + watcher detection
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
@@ -62,10 +84,63 @@ so plain `python3 slopvisor.py ...` works after the venv exists.
 
 ## Use
 
+The recommended entry point is the terminal dashboard:
+
+```bash
+python3 slopvisor.py                 # open the dashboard
+python3 slopvisor.py tui             # same thing, explicitly
+```
+
+It shows the console state on the left and the selected operation on the
+right. It is a front end for the same commands below, not a second setup path:
+
+```text
+╭─ slopchain ──────────────────────────────────────────────────────────╮
+│  PS4 jailbreak bridge                                    ● JAILBROKEN │
+│  settings ready  ·  PIN reader ready  ·  payload ready  ·  computer paired │
+╰──────────────────────────────────────────────────────────────────────╯
+╭─ Console ────────────────╮ ╭─ Setup console ───────────────────────╮
+│ Host       192.168.0.2   │ │  SETUP CONSOLE                        │
+│ Firmware   13.52         │ │                                        │
+│ GoldHEN    running       │ │  Run this once on a new console. It is │
+│ Slopkit    running       │ │  safe to run again.                   │
+│ Computer   paired        │ │                                        │
+╰──────────────────────────╯ │  WHAT IT DOES                         │
+╭─ Actions ────────────────╮ │  • Find the PS4 on your network.      │
+│ ▸ Setup console          │ │  • Jailbreak it and load GoldHEN.     │
+│   Auto-jailbreak         │ │  • Rename the browser tile.           │
+│   Jail once              │ │  • Install slopkit and pair.          │
+│   Find console           │ │                                        │
+│   Install slopkit         │ │  ENTER TO RUN                         │
+│   Pair this computer     │ ╰────────────────────────────────────────╯
+│   Screenshot console     │
+│   Quit                   │      ↑↓ move   Enter run   r rescan   q quit
+╰──────────────────────────╯
+```
+
+- **Setup console** is the guided first run: jailbreak, browser tile, slopkit,
+  pairing. It is safe to repeat. When it finishes, the activity footer says
+  **NEXT - press Enter to run Auto-jailbreak**.
+- **Auto-jailbreak** keeps the jail alive across reboots; leave it running.
+- **Jail once** performs a single attempt for testing.
+- The remaining actions expose discovery, slopkit install, pairing and
+  screenshots without remembering subcommands.
+- Output streams into an activity pane. If the PS4 asks for an Add Device code,
+  a PIN box opens over the dashboard and sends it to the child process.
+- `Esc` backs out, `x` stops a running job, `q` quits, and `r` rescans.
+
+The dashboard automatically creates `slopbreak/config.toml` from the example on
+first launch. It needs an interactive terminal; scripts should name a
+subcommand explicitly. If a watcher is already running on port 8000, Setup asks
+before stopping it, then starts the selected action. Auto-jailbreak reports that
+the watcher is already running instead of opening a second one.
+
+For scripting and services:
+
 ```bash
 python3 slopvisor.py discover       # find the PS4; no IP needed
 python3 slopvisor.py setup          # jail, patch the tile, load slopkit, pair
-python3 slopvisor.py watch          # keep the jail alive across reboots
+python3 slopvisor.py watch          # auto-jailbreak after every reboot
 ```
 
 `setup` writes this machine's LAN URL (for example `http://192.168.0.7:8000/`)
@@ -129,8 +204,11 @@ reboot it:
    repeats one Right. A cached page can open without a GET, so a missing
    request alone does not trigger the retry;
 4. serves the firmware-specific page and polls FTP every 250 ms;
-5. on success, presses PS immediately to leave the browser and returns to the
-   home screen. There is no notification hold.
+5. on success, waits up to `post_jail_notify_seconds` (8 s by default) for
+   the page's `/notify-report`, then presses PS to leave the browser and
+   returns to the home screen. The page posts **`slopbreak loaded`** after
+   GoldHEN's own toast; a report closes the browser sooner. Set it to `0` to
+   close the browser the instant GoldHEN answers.
 
 For 13.52 the page auto-runs `jb.js` on load, so there is no second button
 press. The host is not a normal static server: every AppCache manifest is
@@ -160,6 +238,7 @@ AppCache; the exploit itself still needs the host while it runs.
 | Piece | Path | Role |
 |---|---|---|
 | **slopvisor** | `slopvisor.py` | The bridge CLI: discovery, setup, watch, pairing, OCR, service control. |
+| **dashboard** | `slopvisor_tui.py` | The curses front end used by `slopvisor` with no subcommand. |
 | **slopbreak** | `slopbreak/` | Firmware routing, HTTP host, XMB automation, tile patch, GoldHEN probes. |
 | **slopkit** | `slopkit/` | On-console payload and Python client: pad, screenshots, FTP, installs, MCP. |
 
@@ -170,6 +249,7 @@ project.
 
 ```text
 slopvisor.py                    bridge CLI
+slopvisor_tui.py                curses dashboard / guided setup
 slopbreak/                      jailbreak/boot automation
 slopbreak/host/                 firmware-routed no-UI exploit hosts
 slopbreak/host/relapse/         proven 13.52 host
@@ -184,12 +264,14 @@ TECHNICAL.md                    complete shareable writeup
 
 ## Verification
 
-- **26 automated tests pass**: firmware parsing/routing, unsupported ranges,
+- **39 automated tests pass**: firmware parsing/routing, unsupported ranges,
   restored-tab rerouting, AppCache hashing/no-304, MIME types, status JSON, the
   13.52-only kit gate, pairing prompts, browser rename/move, icon upload,
-  browser start-page rewriting, and the right-only navigation/fallback.
-- `slopvisor setup --no-auto` completed in **5.00 s** on 13.52 with the tile
-  already patched and slopkit already live.
+  browser start-page rewriting, the right-only navigation/fallback, and the
+  dashboard's status parsing, command construction, config bootstrap, setup
+  and existing-watcher handling.
+- `slopvisor setup --no-auto` completed in **6 s** on 13.52 with the tile
+  already in place and slopkit already running.
 - The browser tile was visually confirmed at the third slot as
   **Enable GoldHEN** with the custom icon.
 - The latest full run measured **31 s** from DDP detection to GoldHEN FTP

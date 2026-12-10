@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """slopvisor - the bridge CLI for the slopchain project.
 
+    slopvisor                   interactive dashboard (same as `tui`)
+    slopvisor tui               full-screen setup and console dashboard
     slopvisor discover          find the console on the LAN
     slopvisor setup             jail, install slopkit, pair if needed
     slopvisor watch             keep the jail alive and slopkit loaded
@@ -197,7 +199,7 @@ def ensure_kit(host: str, *, upload: bool = True, wait: float = 30.0,
     ping = kit_ping(host)
     if ping:
         if not quiet:
-            say(f"slopkit already live: {ping.get('build')} (pid {ping.get('pid')})")
+            say("slopkit is already running")
         return ping
 
     firmware = console_firmware(cfg, host) if cfg is not None else None
@@ -418,8 +420,7 @@ def pair(cfg, config_path: Path, host: str, *, pin: str = "",
     if pin:
         return autojb.do_pair(cfg, config_path, pin, "", 2121, False)
 
-    say(f"firmware: {firmware or 'unknown'}; trying the harvested credential "
-        "without a PIN")
+    say("pairing: using the saved login (no PIN needed)")
     rc = autojb.do_pair(cfg, config_path, "", "", 2121, False)
     if rc == 0:
         return 0
@@ -603,17 +604,14 @@ def prime_browser(host: str, cfg, autojb) -> bool:
     if not profiles:
         say(f"browser start page: no webbrowser profile found; open {url} once")
         return False
-    summary = ", ".join(
-        "%s:%s" % (profile, "+".join(changed) if changed else "already set")
-        for profile, changed in profiles)
-    say(f"browser start page: {url} ({summary})")
+    say(f"start page: set to {url}")
     return True
 
 
 def cmd_setup(args) -> int:
     cfg, config_path, autojb = load_config(args.config)
     host = resolve_host(cfg)
-    say(f"console: {host}")
+    say(f"console found: {host}")
 
     if not ensure_jail(cfg, config_path, host, autojb):
         say("jailbreak failed")
@@ -622,11 +620,13 @@ def cmd_setup(args) -> int:
     browser_ready = False
     try:
         report, icons, db_changed, _ = autojb.patch_browser_slot(host)
-        for table, old, target, shift, total, wrote, renamed in report:
-            slot = old + 1 if old is not None else "?"
-            say(f"browser {table}: slot {slot}/{total}" +
-                (" renamed" if renamed else "") +
-                (f" shifted={shift}" if shift else ""))
+        if report:
+            first = report[0]
+            slot = first[1] + 1 if first[1] is not None else "?"
+            renamed = any(row[6] for row in report)
+            state = "moved to position" if db_changed else "already at position"
+            say(f"browser tile: {state} {slot} of {first[4]}" +
+                (" (renamed)" if renamed else ""))
         installed = [name for name, _, changed, _, wanted in icons
                      if wanted is not None and changed]
         missing = [name for name, _, _, _, wanted in icons
@@ -636,9 +636,7 @@ def cmd_setup(args) -> int:
         elif missing:
             say("browser icon assets missing: " + ", ".join(missing))
         else:
-            say("browser icons already up to date")
-        say("browser tile: " + ("database updated" if db_changed else
-                                "already patched"))
+            say("browser icons ready")
         browser_ready = True
     except Exception as err:
         say(f"browser tile: {err} (continuing; pairing does not need it)")
@@ -647,9 +645,9 @@ def cmd_setup(args) -> int:
     kit_ready = False
     if firmware == KIT_FIRMWARE:
         try:
-            ping = ensure_kit(host, cfg=cfg)
+            ensure_kit(host, cfg=cfg, quiet=True)
             kit_ready = True
-            say(f"slopkit {ping.get('build')} is ready")
+            say("slopkit ready")
         except Exception as err:
             # Pairing only needs GoldHEN.  Do not turn a missing slopkit
             # payload into a failed setup; the browser jailbreak is separate.
@@ -674,13 +672,13 @@ def cmd_setup(args) -> int:
     if rc == 0:
         extras = ["GoldHEN"]
         if browser_ready:
-            extras.append("browser tile")
+            extras.append("tile")
         if kit_ready:
             extras.append("slopkit")
         if browser_home:
-            extras.append("browser start page")
-        extras.append("pairing")
-        say("setup complete: " + " + ".join(extras))
+            extras.append("start page")
+        extras.append("paired")
+        say("setup complete: ready (" + ", ".join(extras) + ")")
     else:
         say("setup reached the pairing step but it did not complete")
     return rc
@@ -714,6 +712,13 @@ def cmd_mcp(args) -> int:
     return main()
 
 
+def cmd_tui(args) -> int:
+    """Open the interactive dashboard; this is the no-argument entry point."""
+    from slopvisor_tui import run_tui  # noqa: PLC0415
+
+    return run_tui(config=args.config, host=args.host)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="slopvisor",
@@ -722,8 +727,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", default=str(DEFAULT_CONFIG),
                         help="slopbreak TOML (default: slopbreak/config.toml)")
     parser.add_argument("--host", help="console IP (overrides discovery/config)")
-    sub = parser.add_subparsers(dest="command", required=True)
+    # No subcommand opens the dashboard. Scripts should continue to name a
+    # subcommand explicitly; argparse help is unchanged.
+    sub = parser.add_subparsers(dest="command", required=False)
 
+    sub.add_parser("tui", help="open the interactive dashboard").set_defaults(func=cmd_tui)
     sub.add_parser("discover", help="find the console on the LAN").set_defaults(func=cmd_discover)
     sub.add_parser("status", help="show host, ports and payload state").set_defaults(func=cmd_status)
 
@@ -772,6 +780,13 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.host:
         os.environ["PS4_HOST"] = args.host
+    if not getattr(args, "func", None):
+        if sys.stdout.isatty() and sys.stdin.isatty():
+            return cmd_tui(args)
+        parser.print_help()
+        say("\nslopvisor: the dashboard needs an interactive terminal; "
+            "name a subcommand when scripting.")
+        return 2
     try:
         return int(args.func(args) or 0)
     except KeyboardInterrupt:

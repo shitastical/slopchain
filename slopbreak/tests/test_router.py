@@ -184,6 +184,20 @@ class HostServerTest(unittest.TestCase):
         self.assertEqual(response.status, 200)
         self.assertIn("jailbroken", json.loads(body))
 
+    def test_notify_report_marks_page_result(self):
+        autojb.set_state(notify_reported_at=None)
+        response, body = self.request(
+            "/notify-report?r=goldhen%20rc%3D0%20text%3Dslopbreak%20loaded")
+        self.assertEqual(response.status, 200)
+        self.assertTrue(json.loads(body)["ok"])
+        self.assertIsNotNone(autojb.STATE["notify_reported_at"])
+
+    def test_waiting_report_does_not_end_the_hold(self):
+        autojb.set_state(notify_reported_at=None)
+        response, _ = self.request("/notify-report?r=waiting%20for%20goldhen")
+        self.assertEqual(response.status, 200)
+        self.assertIsNone(autojb.STATE["notify_reported_at"])
+
 
 if __name__ == "__main__":
     unittest.main()

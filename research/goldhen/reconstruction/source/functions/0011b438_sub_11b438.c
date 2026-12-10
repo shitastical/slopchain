@@ -1,0 +1,28 @@
+/*
+ * GoldHEN 2.4b18.14 reconstruction -- sub_11b438
+ * address:    0x11b438
+ * size:       59 bytes, 18 instructions, 1 blocks
+ * confidence: low (none)
+ * name grade: hypothesis -- address only: no behavioral evidence in the artifact
+ * evidence:   none
+ *
+ * Decompiler output with inferred names applied.  This is analysis
+ * output, not original source; behavior has not been differentially
+ * verified for this function unless stated in VERIFICATION.md.
+ */
+
+// sub_11b438 @ 0011b438
+// undefined sub_11b438()
+
+
+void sub_11b438(int param_1)
+
+{
+  long local_20 [2];
+  
+  (*(code *)s__text__ZN4Mono12Set_PropertyIN5L_0018a612._62_8_)(local_20,0,8);
+  local_20[0] = (long)param_1;
+  sub_11b214(10,local_20);
+  return;
+}
+

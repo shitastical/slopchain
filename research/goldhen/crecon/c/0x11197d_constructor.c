@@ -1,0 +1,62 @@
+/* GoldHEN 2.4b18.14 kpayload @ 0x11197d, 917 bytes, constructor.
+ * Recompiles byte-identically with GCC 11 at the recovered flags. */
+#include <string.h>
+extern void copy(void*,char*,unsigned long);extern char s0[];extern char s1[];
+void *f(void*out){unsigned char b[0x1c8];
+*(unsigned long long*)(b+0xe0)=22095987540389192ULL;
+*(unsigned long long*)(b+0xe8)=28398117609563520ULL;
+*(unsigned long long*)(b+0xf0)=10048776075273248ULL;
+*(unsigned long long*)(b+0x108)=2428747825ULL;
+*(unsigned long long*)(b+0x110)=10046113191276755ULL;
+*(unsigned long long*)(b+0x118)=2264491444384003ULL;
+*(unsigned long long*)(b+0x120)=2459263914523792ULL;
+*(unsigned long long*)(b+0x128)=10998925915226113ULL;
+*(unsigned long long*)(b+0x130)=10997873649324931ULL;
+*(unsigned long long*)(b+0x138)=11004062697198222ULL;
+*(unsigned long long*)(b+0x8)=28191813150189308ULL;
+*(unsigned long long*)(b+0x10)=28214331663724518ULL;
+*(unsigned long long*)(b+0x18)=28164162150728429ULL;
+*(unsigned long long*)(b+0x20)=27558215279585749ULL;
+*(unsigned long long*)(b+0x28)=28373988483055664ULL;
+*(unsigned long long*)(b+0x30)=30435486886272697ULL;
+*(unsigned long long*)(b+0x150)=33317332625782820ULL;
+*(unsigned long long*)(b+0x158)=16493799698644000ULL;
+*(unsigned long long*)(b+0x160)=1626358086485793ULL;
+*(unsigned long long*)(b+0x168)=27990632580892467ULL;
+*(unsigned long long*)(b+0x170)=27669141400023403ULL;
+*(unsigned long long*)(b+0xf8)=19691ULL;
+*(unsigned int*)(b+0x100)=2234384U;
+*(unsigned int*)(b+0x140)=2562095U;
+*(unsigned long long*)(b+0x180)=2448096ULL;
+*(unsigned long long*)(b+0x148)=4765696ULL;
+*(unsigned int*)(b+0x178)=6441936U;
+*(unsigned int*)(b+0x64)=33664U;
+*(unsigned long long*)(b+0x40)=1608720ULL;
+*(unsigned long long*)(b+0x48)=15619665ULL;
+b[0x60]=5;
+copy(b+0x50,s0,5);
+*(unsigned long long*)(b+0x68)=4507679847351195ULL;
+*(unsigned long long*)(b+0x70)=37796004264079380ULL;
+*(unsigned long long*)(b+0x78)=45777427897197106ULL;
+*(unsigned long long*)(b+0x80)=10314428387356738ULL;
+*(unsigned long long*)(b+0x88)=45777625465374578ULL;
+*(unsigned long long*)(b+0x90)=17346372184448811ULL;
+b[0xa8]=8;
+copy(b+0x98,s1,8);
+*(unsigned int*)(b+0xac)=16604113U;
+*(unsigned long long*)(b+0xb0)=27486059833143553ULL;
+*(unsigned long long*)(b+0xb8)=3687031862745097ULL;
+*(unsigned long long*)(b+0xc0)=17033290554487264ULL;
+*(unsigned long long*)(b+0xc8)=36368752274352816ULL;
+*(unsigned long long*)(b+0xd0)=5509721493546032ULL;
+*(unsigned long long*)(b+0xd8)=17033732923036672ULL;
+*(unsigned long long*)(b+0x188)=2502694623831088ULL;
+*(unsigned long long*)(b+0x190)=341260922054704ULL;
+*(unsigned long long*)(b+0x198)=353561707841520ULL;
+*(unsigned long long*)(b+0x1a0)=463444151187072ULL;
+*(unsigned long long*)(b+0x1a8)=345933845971376ULL;
+*(unsigned long long*)(b+0x1b0)=358234632357056ULL;
+*(unsigned long long*)(b+0x1b8)=490450905545536ULL;
+*(unsigned int*)(b+0x1c0)=83568U;
+memcpy(out,b,0x1c8);return out;}
+

@@ -1,8 +1,8 @@
 # Verification
 
 > The supported entry point is `python3 slopvisor.py` from the repository root
-> (`status`, `once`, `setup`, `watch`). The `autojb.py` commands below are
-> component-level debugging paths; `--simulate` and `--patch-browser-slot` have
+> (dashboard, `status`, `once`, `setup`, `watch`). The `autojb.py` commands below
+> are component-level debugging paths; `--simulate` and `--patch-browser-slot` have
 > no `slopvisor` equivalent and still run against the component directly.
 
 Three levels, cheapest first. None of them can prove the browser opened — the
@@ -106,8 +106,11 @@ INFO    leaving the browser (PS)
 INFO    key ps
 ```
 
-There is no notification hold between the jail line and PS. A cached page can
-omit the GET line entirely; that is expected.
+The watcher waits up to 8 s between the jail line and PS for the page's
+`/notify-report`, then adds 0.8 s for the toast; a report closes the browser
+sooner. With `post_jail_notify_seconds = 0`, PS is immediate and that toast is
+best-effort.
+A cached page can omit the GET line entirely; that is expected.
 
 A cached page can log `no host request` and still be running; the FTP probe is
 the success signal.

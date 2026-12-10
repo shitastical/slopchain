@@ -1,0 +1,14 @@
+// FUN_00112fc0 @ 00112fc0
+// undefined FUN_00112fc0()
+
+
+undefined4 * FUN_00112fc0(undefined4 *param_1)
+
+{
+  *param_1 = 0x205557;
+  *(undefined2 *)(param_1 + 1) = 0x3beb;
+  *(undefined8 *)(param_1 + 2) = 0x188aa400188a9c;
+  param_1[4] = 0x201ccd;
+  return param_1;
+}
+

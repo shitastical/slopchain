@@ -1,0 +1,2108 @@
+{
+  "compiler": "gcc:11 (Docker)",
+  "flags": "-Os -march=btver2 -mtune=btver2 -fno-stack-protector -fno-asynchronous-unwind-tables -fno-unwind-tables -fpie -ffunction-sections (+ -fcf-protection=full|none per function)",
+  "matched": 420,
+  "total": 420,
+  "functions": [
+    {
+      "address": "0x1001dd",
+      "kind": "cr0_slot_patch",
+      "status": "ok"
+    },
+    {
+      "address": "0x100384",
+      "kind": "list_find",
+      "status": "ok"
+    },
+    {
+      "address": "0x100b26",
+      "kind": "is_fself",
+      "status": "ok"
+    },
+    {
+      "address": "0x101a7a",
+      "kind": "tail_pair_args",
+      "status": "ok"
+    },
+    {
+      "address": "0x101a8a",
+      "kind": "protect_process_memory_handler",
+      "status": "ok"
+    },
+    {
+      "address": "0x101d3e",
+      "kind": "tail_pair_args",
+      "status": "ok"
+    },
+    {
+      "address": "0x101d4e",
+      "kind": "tail_pair_args",
+      "status": "ok"
+    },
+    {
+      "address": "0x102023",
+      "kind": "call_wrapper",
+      "status": "ok"
+    },
+    {
+      "address": "0x102033",
+      "kind": "call_wrapper",
+      "status": "ok"
+    },
+    {
+      "address": "0x10217b",
+      "kind": "fill_app_info",
+      "status": "ok"
+    },
+    {
+      "address": "0x1022b5",
+      "kind": "guard_forward6",
+      "status": "ok"
+    },
+    {
+      "address": "0x1022d8",
+      "kind": "load_prx",
+      "status": "ok"
+    },
+    {
+      "address": "0x10232f",
+      "kind": "guard_map3",
+      "status": "ok"
+    },
+    {
+      "address": "0x102410",
+      "kind": "array_slot_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10244e",
+      "kind": "install_custom_syscalls",
+      "status": "ok"
+    },
+    {
+      "address": "0x1025f8",
+      "kind": "goldhen_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x1031af",
+      "kind": "lookup_string_pair_shift",
+      "status": "ok"
+    },
+    {
+      "address": "0x10325a",
+      "kind": "lookup_global_shift4d",
+      "status": "ok"
+    },
+    {
+      "address": "0x10328f",
+      "kind": "lookup_global_shift9b",
+      "status": "ok"
+    },
+    {
+      "address": "0x1032c4",
+      "kind": "lookup_global_zero_pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x1032f2",
+      "kind": "unprototyped_pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x103306",
+      "kind": "init_calls_then_process_exec",
+      "status": "ok"
+    },
+    {
+      "address": "0x1033f2",
+      "kind": "read_pkg_entry_to_buffer",
+      "status": "ok"
+    },
+    {
+      "address": "0x1039d0",
+      "kind": "node_list_find_key",
+      "status": "ok"
+    },
+    {
+      "address": "0x103d2a",
+      "kind": "tail_zero6",
+      "status": "ok"
+    },
+    {
+      "address": "0x103d36",
+      "kind": "tail_one6",
+      "status": "ok"
+    },
+    {
+      "address": "0x103e16",
+      "kind": "locked_map3",
+      "status": "ok"
+    },
+    {
+      "address": "0x103e75",
+      "kind": "locked_map_retry",
+      "status": "ok"
+    },
+    {
+      "address": "0x104a23",
+      "kind": "payload_classify",
+      "status": "ok"
+    },
+    {
+      "address": "0x104fc3",
+      "kind": "tail_zero5",
+      "status": "ok"
+    },
+    {
+      "address": "0x1052d3",
+      "kind": "tail_void",
+      "status": "ok"
+    },
+    {
+      "address": "0x10586a",
+      "kind": "syscall_wrapper_tls",
+      "status": "ok"
+    },
+    {
+      "address": "0x1058c6",
+      "kind": "syscall_wrapper_tls",
+      "status": "ok"
+    },
+    {
+      "address": "0x105922",
+      "kind": "syscall_wrapper_tls",
+      "status": "ok"
+    },
+    {
+      "address": "0x105cc6",
+      "kind": "copy_global_fields",
+      "status": "ok"
+    },
+    {
+      "address": "0x105d7a",
+      "kind": "init_packed",
+      "status": "ok"
+    },
+    {
+      "address": "0x105ed7",
+      "kind": "strrchr_loop",
+      "status": "ok"
+    },
+    {
+      "address": "0x105f0c",
+      "kind": "basename_after_last_slash",
+      "status": "ok"
+    },
+    {
+      "address": "0x105f2a",
+      "kind": "parse_fixed_decimal",
+      "status": "ok"
+    },
+    {
+      "address": "0x105fe7",
+      "kind": "memcpy_loop",
+      "status": "ok"
+    },
+    {
+      "address": "0x1069ab",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x106c12",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x106c2b",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x106f9d",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x106fc6",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10722d",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x107246",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x1075b8",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x1075e1",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x107848",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x107861",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x107bea",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x107c13",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x107e7a",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x107e93",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10821c",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x108245",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x1084ac",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x1084c5",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x108854",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10887d",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x108ae4",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x108afd",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x108e8c",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x108eb5",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10911c",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x109135",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x1094c4",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x1094ed",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x109754",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10976d",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x109afc",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x109b25",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x109d8c",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x109da5",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10a134",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10a15d",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10a3c4",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10a3dd",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10a76c",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10a795",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10a9fc",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10aa15",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10ada4",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10adcd",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10b034",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10b04d",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10b3dc",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10b405",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10b66c",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10b685",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10ba14",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10ba3d",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10bca4",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10bcbd",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10c04c",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10c075",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10c2dc",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10c2f5",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10c684",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10c6ad",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10c914",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10c92d",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10cc84",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10ccad",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10cf14",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10cf2d",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10d2a4",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10d2cd",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10d534",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10d54d",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10d8c4",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10d8ed",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10db54",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10db6d",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10deeb",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10df14",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10e17b",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10e194",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10e52f",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10e558",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10e7bf",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10e7d8",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10eb73",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10eb9c",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10ee03",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10ee1c",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10f19a",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10f1c3",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10f42a",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10f443",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10f7bb",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10f7e4",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x10fa4b",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x10fa64",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x10fdf9",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x10fe22",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x110089",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x1100a2",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x110437",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x110460",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x1106c7",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x1106e0",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x110a75",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x110a9e",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x110d05",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x110d1e",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x1110b3",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x1110dc",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x111343",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x11135c",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x1116d4",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x1116fd",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x111964",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x11197d",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x111d12",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x111d3b",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x111fa2",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x111fbb",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x112350",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x112379",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x1125e0",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x1125f9",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x112988",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x1129b1",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x112c18",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x112c31",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x112fc0",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x112fe9",
+      "kind": "const_table",
+      "status": "ok"
+    },
+    {
+      "address": "0x113250",
+      "kind": "pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x113269",
+      "kind": "constructor",
+      "status": "ok"
+    },
+    {
+      "address": "0x1135db",
+      "kind": "struct_init",
+      "status": "ok"
+    },
+    {
+      "address": "0x113604",
+      "kind": "rdmsr_lstar",
+      "status": "ok"
+    },
+    {
+      "address": "0x113c33",
+      "kind": "clear_word_then_forward",
+      "status": "ok"
+    },
+    {
+      "address": "0x113ce1",
+      "kind": "jailbreak_process",
+      "status": "ok"
+    },
+    {
+      "address": "0x113dbd",
+      "kind": "tail_field",
+      "status": "ok"
+    },
+    {
+      "address": "0x113e77",
+      "kind": "page_round_global_tail",
+      "status": "ok"
+    },
+    {
+      "address": "0x113e99",
+      "kind": "tail_arg_zext_global",
+      "status": "ok"
+    },
+    {
+      "address": "0x113eb1",
+      "kind": "tail_arg_global",
+      "status": "ok"
+    },
+    {
+      "address": "0x1140a4",
+      "kind": "thread_start_guard",
+      "status": "ok"
+    },
+    {
+      "address": "0x11410c",
+      "kind": "tail_two_ptrs",
+      "status": "ok"
+    },
+    {
+      "address": "0x114866",
+      "kind": "format_cheat_path_with_saved_dir",
+      "status": "ok"
+    },
+    {
+      "address": "0x114d8a",
+      "kind": "rd_flag_global",
+      "status": "ok"
+    },
+    {
+      "address": "0x114dca",
+      "kind": "read_byte_or_zero",
+      "status": "ok"
+    },
+    {
+      "address": "0x114e0a",
+      "kind": "byte_append_forwarder",
+      "status": "ok"
+    },
+    {
+      "address": "0x115356",
+      "kind": "strcmp_clear_ptr",
+      "status": "ok"
+    },
+    {
+      "address": "0x115388",
+      "kind": "memset_then_init_fields",
+      "status": "ok"
+    },
+    {
+      "address": "0x1157c4",
+      "kind": "stack_buffer_init_and_fini",
+      "status": "ok"
+    },
+    {
+      "address": "0x1173bc",
+      "kind": "init_big_then_use_by_value",
+      "status": "ok"
+    },
+    {
+      "address": "0x1179d0",
+      "kind": "vector_push24",
+      "status": "ok"
+    },
+    {
+      "address": "0x117aa0",
+      "kind": "linear_array_search_with_predicate",
+      "status": "ok"
+    },
+    {
+      "address": "0x117ae8",
+      "kind": "vector_push16",
+      "status": "ok"
+    },
+    {
+      "address": "0x117b89",
+      "kind": "alloc_header_body_clone",
+      "status": "ok"
+    },
+    {
+      "address": "0x117bb9",
+      "kind": "nested_list_free",
+      "status": "ok"
+    },
+    {
+      "address": "0x11810b",
+      "kind": "lookup2_field",
+      "status": "ok"
+    },
+    {
+      "address": "0x118137",
+      "kind": "lookup_call_store_bool",
+      "status": "ok"
+    },
+    {
+      "address": "0x118af8",
+      "kind": "store_then_indirect_pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x118b32",
+      "kind": "store_expression_then_indirect_pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x118dd0",
+      "kind": "switch_state2",
+      "status": "ok"
+    },
+    {
+      "address": "0x118f40",
+      "kind": "init_then_hook16",
+      "status": "ok"
+    },
+    {
+      "address": "0x118f5c",
+      "kind": "global_from_indirect4",
+      "status": "ok"
+    },
+    {
+      "address": "0x118f82",
+      "kind": "nonnegative_global_indirect",
+      "status": "ok"
+    },
+    {
+      "address": "0x11908c",
+      "kind": "conditional_pthread_create_for_monitor",
+      "status": "ok"
+    },
+    {
+      "address": "0x1190ee",
+      "kind": "store_then_tail",
+      "status": "ok"
+    },
+    {
+      "address": "0x1190fe",
+      "kind": "global_cond",
+      "status": "ok"
+    },
+    {
+      "address": "0x119118",
+      "kind": "float_counter",
+      "status": "ok"
+    },
+    {
+      "address": "0x1192d2",
+      "kind": "tail_global_arg",
+      "status": "ok"
+    },
+    {
+      "address": "0x11958c",
+      "kind": "call_chain_same_stack_slot",
+      "status": "ok"
+    },
+    {
+      "address": "0x119832",
+      "kind": "get_check_flag_convert_finish",
+      "status": "ok"
+    },
+    {
+      "address": "0x119a2a",
+      "kind": "nested_two_string_call",
+      "status": "ok"
+    },
+    {
+      "address": "0x11a2d2",
+      "kind": "scanline_opacity",
+      "status": "ok"
+    },
+    {
+      "address": "0x11a796",
+      "kind": "flag_select_then_finish",
+      "status": "ok"
+    },
+    {
+      "address": "0x11a7b6",
+      "kind": "five_arg_string_tail",
+      "status": "ok"
+    },
+    {
+      "address": "0x11a93a",
+      "kind": "bool_from_indirect3",
+      "status": "ok"
+    },
+    {
+      "address": "0x11b1a2",
+      "kind": "read_fd_c5",
+      "status": "ok"
+    },
+    {
+      "address": "0x11b1bb",
+      "kind": "read_fd_c6_5args",
+      "status": "ok"
+    },
+    {
+      "address": "0x11b1df",
+      "kind": "read_fd_c7_3args",
+      "status": "ok"
+    },
+    {
+      "address": "0x11b1fb",
+      "kind": "read_fd_c8",
+      "status": "ok"
+    },
+    {
+      "address": "0x11b214",
+      "kind": "read_fd_c9",
+      "status": "ok"
+    },
+    {
+      "address": "0x11b22d",
+      "kind": "read_fd_c8_pair",
+      "status": "ok"
+    },
+    {
+      "address": "0x11b257",
+      "kind": "set_prop_wrap",
+      "status": "ok"
+    },
+    {
+      "address": "0x11b292",
+      "kind": "set_prop_wrap",
+      "status": "ok"
+    },
+    {
+      "address": "0x11b2cd",
+      "kind": "tail_const2",
+      "status": "ok"
+    },
+    {
+      "address": "0x11b2dd",
+      "kind": "zero_buffer_store_pointer_send",
+      "status": "ok"
+    },
+    {
+      "address": "0x11b387",
+      "kind": "set_prop_wrap",
+      "status": "ok"
+    },
+    {
+      "address": "0x11b3c2",
+      "kind": "set_prop_wrap",
+      "status": "ok"
+    },
+    {
+      "address": "0x11b3fd",
+      "kind": "set_prop_wrap",
+      "status": "ok"
+    },
+    {
+      "address": "0x11b438",
+      "kind": "set_prop_wrap",
+      "status": "ok"
+    },
+    {
+      "address": "0x11bbdf",
+      "kind": "crc_table_update",
+      "status": "ok"
+    },
+    {
+      "address": "0x11bc08",
+      "kind": "djb2_hash_signed",
+      "status": "ok"
+    },
+    {
+      "address": "0x11bf8b",
+      "kind": "hook_field_then_self",
+      "status": "ok"
+    },
+    {
+      "address": "0x11c004",
+      "kind": "read_fd_24f_int",
+      "status": "ok"
+    },
+    {
+      "address": "0x11c01f",
+      "kind": "read_fd_252_zeros",
+      "status": "ok"
+    },
+    {
+      "address": "0x11c054",
+      "kind": "read_fd_bc",
+      "status": "ok"
+    },
+    {
+      "address": "0x11c06d",
+      "kind": "read_fd_f_int",
+      "status": "ok"
+    },
+    {
+      "address": "0x11c085",
+      "kind": "indirect_tail_call",
+      "status": "ok"
+    },
+    {
+      "address": "0x11c095",
+      "kind": "null_guard_tail_void",
+      "status": "ok"
+    },
+    {
+      "address": "0x11d276",
+      "kind": "indirect_then_field_tail",
+      "status": "ok"
+    },
+    {
+      "address": "0x11d374",
+      "kind": "tail_global_fields",
+      "status": "ok"
+    },
+    {
+      "address": "0x11d7fd",
+      "kind": "notify_then_call",
+      "status": "ok"
+    },
+    {
+      "address": "0x11d8a6",
+      "kind": "setting_sync_tail",
+      "status": "ok"
+    },
+    {
+      "address": "0x11d8f7",
+      "kind": "setting_sync_tail",
+      "status": "ok"
+    },
+    {
+      "address": "0x11d948",
+      "kind": "setting_sync_tail",
+      "status": "ok"
+    },
+    {
+      "address": "0x11dad0",
+      "kind": "notify_then_call",
+      "status": "ok"
+    },
+    {
+      "address": "0x11db07",
+      "kind": "alloc_register",
+      "status": "ok"
+    },
+    {
+      "address": "0x11db62",
+      "kind": "alloc_register",
+      "status": "ok"
+    },
+    {
+      "address": "0x11dbbd",
+      "kind": "alloc_register",
+      "status": "ok"
+    },
+    {
+      "address": "0x11dc18",
+      "kind": "alloc_init_forward",
+      "status": "ok"
+    },
+    {
+      "address": "0x11e314",
+      "kind": "void",
+      "status": "ok"
+    },
+    {
+      "address": "0x11e562",
+      "kind": "indirect_tail_call",
+      "status": "ok"
+    },
+    {
+      "address": "0x11e56c",
+      "kind": "null_then_tail_ptr",
+      "status": "ok"
+    },
+    {
+      "address": "0x11e7a6",
+      "kind": "tail_global_arg_int",
+      "status": "ok"
+    },
+    {
+      "address": "0x11e84e",
+      "kind": "two_stage_convert_then_dispatch",
+      "status": "ok"
+    },
+    {
+      "address": "0x11e90e",
+      "kind": "lookup_retry_sleep",
+      "status": "ok"
+    },
+    {
+      "address": "0x11eba0",
+      "kind": "null_guard_tail_ptr",
+      "status": "ok"
+    },
+    {
+      "address": "0x11f08d",
+      "kind": "lazy_thread_create_with_byte_argument",
+      "status": "ok"
+    },
+    {
+      "address": "0x11f260",
+      "kind": "thread_start_guard",
+      "status": "ok"
+    },
+    {
+      "address": "0x11f2c8",
+      "kind": "tail_two_ptrs",
+      "status": "ok"
+    },
+    {
+      "address": "0x11f5bc",
+      "kind": "field_guard_two_calls",
+      "status": "ok"
+    },
+    {
+      "address": "0x11f5f0",
+      "kind": "void",
+      "status": "ok"
+    },
+    {
+      "address": "0x11f5f6",
+      "kind": "init_then_hook16b",
+      "status": "ok"
+    },
+    {
+      "address": "0x11f612",
+      "kind": "zero",
+      "status": "ok"
+    },
+    {
+      "address": "0x11ffaa",
+      "kind": "setup_by_strings_then_finish",
+      "status": "ok"
+    },
+    {
+      "address": "0x1205ba",
+      "kind": "null_guard2",
+      "status": "ok"
+    },
+    {
+      "address": "0x1206a6",
+      "kind": "null_guard_byte",
+      "status": "ok"
+    },
+    {
+      "address": "0x120fc8",
+      "kind": "format_then_consume",
+      "status": "ok"
+    },
+    {
+      "address": "0x121094",
+      "kind": "lazy_thread_create_with_name",
+      "status": "ok"
+    },
+    {
+      "address": "0x1210e4",
+      "kind": "tail_zero2",
+      "status": "ok"
+    },
+    {
+      "address": "0x12110a",
+      "kind": "tail_two_ptrs",
+      "status": "ok"
+    },
+    {
+      "address": "0x1214fc",
+      "kind": "ftp_toggle_setting",
+      "status": "ok"
+    },
+    {
+      "address": "0x121578",
+      "kind": "ftp_toggle_setting",
+      "status": "ok"
+    },
+    {
+      "address": "0x1216a8",
+      "kind": "void",
+      "status": "ok"
+    },
+    {
+      "address": "0x122ca8",
+      "kind": "tail_void",
+      "status": "ok"
+    },
+    {
+      "address": "0x122ec2",
+      "kind": "dispatch2",
+      "status": "ok"
+    },
+    {
+      "address": "0x122f14",
+      "kind": "dispatch3",
+      "status": "ok"
+    },
+    {
+      "address": "0x12565a",
+      "kind": "syscall_stub",
+      "status": "ok"
+    },
+    {
+      "address": "0x125b10",
+      "kind": "pthread_create_with_stack_size",
+      "status": "ok"
+    },
+    {
+      "address": "0x125b58",
+      "kind": "tail_const14_string",
+      "status": "ok"
+    },
+    {
+      "address": "0x125b7e",
+      "kind": "register_atexit_after_flag_check",
+      "status": "ok"
+    },
+    {
+      "address": "0x125bb0",
+      "kind": "conditional_two_calls",
+      "status": "ok"
+    },
+    {
+      "address": "0x125bc8",
+      "kind": "set_global8",
+      "status": "ok"
+    },
+    {
+      "address": "0x12637e",
+      "kind": "cleanup_three_globals",
+      "status": "ok"
+    },
+    {
+      "address": "0x127130",
+      "kind": "alloc_and_dispatch",
+      "status": "ok"
+    },
+    {
+      "address": "0x1272e0",
+      "kind": "vsh_menu_notify",
+      "status": "ok"
+    },
+    {
+      "address": "0x127352",
+      "kind": "vsh_menu_notify",
+      "status": "ok"
+    },
+    {
+      "address": "0x1273c4",
+      "kind": "vsh_menu_add_item",
+      "status": "ok"
+    },
+    {
+      "address": "0x127450",
+      "kind": "tail_string_a",
+      "status": "ok"
+    },
+    {
+      "address": "0x127460",
+      "kind": "vsh_menu_add_item",
+      "status": "ok"
+    },
+    {
+      "address": "0x1274ec",
+      "kind": "tail_string_b",
+      "status": "ok"
+    },
+    {
+      "address": "0x12779d",
+      "kind": "indirect_out_int_size4",
+      "status": "ok"
+    },
+    {
+      "address": "0x1277d3",
+      "kind": "indirect_out_int_size4b",
+      "status": "ok"
+    },
+    {
+      "address": "0x127b12",
+      "kind": "open_close_probe",
+      "status": "ok"
+    },
+    {
+      "address": "0x127da2",
+      "kind": "remove_char_in_place",
+      "status": "ok"
+    },
+    {
+      "address": "0x127fdc",
+      "kind": "two_string_calls",
+      "status": "ok"
+    },
+    {
+      "address": "0x1280d4",
+      "kind": "ror8",
+      "status": "ok"
+    },
+    {
+      "address": "0x1280f2",
+      "kind": "rol8",
+      "status": "ok"
+    },
+    {
+      "address": "0x128357",
+      "kind": "lookup_bool_or_null",
+      "status": "ok"
+    },
+    {
+      "address": "0x1288ac",
+      "kind": "init_two_calls",
+      "status": "ok"
+    },
+    {
+      "address": "0x12893e",
+      "kind": "void",
+      "status": "ok"
+    },
+    {
+      "address": "0x128b78",
+      "kind": "byte_mix",
+      "status": "ok"
+    },
+    {
+      "address": "0x128f2f",
+      "kind": "init_then_offset_tail",
+      "status": "ok"
+    },
+    {
+      "address": "0x1291d2",
+      "kind": "memchr_bool",
+      "status": "ok"
+    },
+    {
+      "address": "0x1291e4",
+      "kind": "find_first_rejected_char",
+      "status": "ok"
+    },
+    {
+      "address": "0x129229",
+      "kind": "find_first_char_outside_set",
+      "status": "ok"
+    },
+    {
+      "address": "0x1292ba",
+      "kind": "find_node_matching_predicate",
+      "status": "ok"
+    },
+    {
+      "address": "0x1292f3",
+      "kind": "get_value_if_type_2",
+      "status": "ok"
+    },
+    {
+      "address": "0x129312",
+      "kind": "get_value_if_type_gt_1",
+      "status": "ok"
+    },
+    {
+      "address": "0x129788",
+      "kind": "null_guard_tail_no_cet",
+      "status": "ok"
+    },
+    {
+      "address": "0x129794",
+      "kind": "scan_string_skipping_predicate",
+      "status": "ok"
+    },
+    {
+      "address": "0x1297d5",
+      "kind": "buffer_account",
+      "status": "ok"
+    },
+    {
+      "address": "0x1297ee",
+      "kind": "advance_while_predicate_below_len",
+      "status": "ok"
+    },
+    {
+      "address": "0x1298cf",
+      "kind": "destroy_fields_then_free",
+      "status": "ok"
+    },
+    {
+      "address": "0x129a18",
+      "kind": "destroy_optional_member_then_free",
+      "status": "ok"
+    },
+    {
+      "address": "0x129a47",
+      "kind": "get64",
+      "status": "ok"
+    },
+    {
+      "address": "0x129a50",
+      "kind": "get64",
+      "status": "ok"
+    },
+    {
+      "address": "0x129a61",
+      "kind": "count_ptrs_18",
+      "status": "ok"
+    },
+    {
+      "address": "0x129a78",
+      "kind": "bounded_array_get",
+      "status": "ok"
+    },
+    {
+      "address": "0x129a94",
+      "kind": "count_ptrs_10",
+      "status": "ok"
+    },
+    {
+      "address": "0x129aab",
+      "kind": "bounded_array_get_indirect",
+      "status": "ok"
+    },
+    {
+      "address": "0x129aca",
+      "kind": "bounded_array_get_member",
+      "status": "ok"
+    },
+    {
+      "address": "0x129be9",
+      "kind": "bounded_memcpy",
+      "status": "ok"
+    },
+    {
+      "address": "0x129c0d",
+      "kind": "duplicate_string_with_helper",
+      "status": "ok"
+    },
+    {
+      "address": "0x12a2e6",
+      "kind": "duplicate_string_fields",
+      "status": "ok"
+    },
+    {
+      "address": "0x12a48c",
+      "kind": "lookup_field_then_call",
+      "status": "ok"
+    },
+    {
+      "address": "0x12a4ae",
+      "kind": "tail_product",
+      "status": "ok"
+    },
+    {
+      "address": "0x12bdb6",
+      "kind": "pack_optional_qwords",
+      "status": "ok"
+    },
+    {
+      "address": "0x12be06",
+      "kind": "align_mask",
+      "status": "ok"
+    },
+    {
+      "address": "0x12bf13",
+      "kind": "copy_string_bounded_no_terminator",
+      "status": "ok"
+    },
+    {
+      "address": "0x12d54a",
+      "kind": "conditional_two_stage_with_got_targets",
+      "status": "ok"
+    },
+    {
+      "address": "0x12d740",
+      "kind": "teardown_cb",
+      "status": "ok"
+    },
+    {
+      "address": "0x12d892",
+      "kind": "tail_const2b",
+      "status": "ok"
+    },
+    {
+      "address": "0x12e454",
+      "kind": "stack_long_forward",
+      "status": "ok"
+    },
+    {
+      "address": "0x12e94d",
+      "kind": "tail_const4",
+      "status": "ok"
+    },
+    {
+      "address": "0x1309e2",
+      "kind": "zero_guard_tail70",
+      "status": "ok"
+    },
+    {
+      "address": "0x1309f9",
+      "kind": "tail_one2",
+      "status": "ok"
+    },
+    {
+      "address": "0x130c52",
+      "kind": "tail_zero5b",
+      "status": "ok"
+    },
+    {
+      "address": "0x1315c9",
+      "kind": "status_out5",
+      "status": "ok"
+    },
+    {
+      "address": "0x131aff",
+      "kind": "tail_zero4",
+      "status": "ok"
+    },
+    {
+      "address": "0x13263a",
+      "kind": "dispatch_with_five_default_args",
+      "status": "ok"
+    },
+    {
+      "address": "0x132ffc",
+      "kind": "dispatch_with_callback_and_shifted_args",
+      "status": "ok"
+    },
+    {
+      "address": "0x133f6c",
+      "kind": "tail_one2b",
+      "status": "ok"
+    },
+    {
+      "address": "0x134093",
+      "kind": "tail_zero4b",
+      "status": "ok"
+    },
+    {
+      "address": "0x134971",
+      "kind": "eight_arg_forward",
+      "status": "ok"
+    },
+    {
+      "address": "0x135123",
+      "kind": "state_guard",
+      "status": "ok"
+    },
+    {
+      "address": "0x1366bb",
+      "kind": "zeroed_context_call_then_check",
+      "status": "ok"
+    },
+    {
+      "address": "0x137eda",
+      "kind": "linked_list_add",
+      "status": "ok"
+    },
+    {
+      "address": "0x138095",
+      "kind": "guard_chain_dispatch",
+      "status": "ok"
+    },
+    {
+      "address": "0x1380ed",
+      "kind": "guard_chain_dispatch",
+      "status": "ok"
+    },
+    {
+      "address": "0x1381a0",
+      "kind": "lookup_dispatch_two_args",
+      "status": "ok"
+    },
+    {
+      "address": "0x1381ec",
+      "kind": "void_guard_chain_ptr",
+      "status": "ok"
+    },
+    {
+      "address": "0x138251",
+      "kind": "guard_chain_dispatch",
+      "status": "ok"
+    },
+    {
+      "address": "0x1382a9",
+      "kind": "guard_chain_dispatch_f",
+      "status": "ok"
+    },
+    {
+      "address": "0x13835e",
+      "kind": "lookup_dispatch_return_arg",
+      "status": "ok"
+    },
+    {
+      "address": "0x13839c",
+      "kind": "lookup_dispatch_return_arg",
+      "status": "ok"
+    },
+    {
+      "address": "0x1383dc",
+      "kind": "guard_chain_dispatch",
+      "status": "ok"
+    },
+    {
+      "address": "0x138434",
+      "kind": "lookup_dispatch_return_null",
+      "status": "ok"
+    },
+    {
+      "address": "0x13850a",
+      "kind": "list_second_node",
+      "status": "ok"
+    },
+    {
+      "address": "0x138534",
+      "kind": "guard_deref4",
+      "status": "ok"
+    },
+    {
+      "address": "0x1385c9",
+      "kind": "guard_deref3",
+      "status": "ok"
+    },
+    {
+      "address": "0x1385f1",
+      "kind": "void_guard_chain_ptr",
+      "status": "ok"
+    },
+    {
+      "address": "0x138656",
+      "kind": "guard_deref4",
+      "status": "ok"
+    },
+    {
+      "address": "0x1386e0",
+      "kind": "guard_deref4b",
+      "status": "ok"
+    },
+    {
+      "address": "0x13870b",
+      "kind": "void_guard_chain",
+      "status": "ok"
+    },
+    {
+      "address": "0x13876d",
+      "kind": "list_second_node_arg",
+      "status": "ok"
+    },
+    {
+      "address": "0x138797",
+      "kind": "void_guard_chain",
+      "status": "ok"
+    },
+    {
+      "address": "0x138934",
+      "kind": "overlay_stat_update",
+      "status": "ok"
+    },
+    {
+      "address": "0x1389a4",
+      "kind": "overlay_stat_update",
+      "status": "ok"
+    },
+    {
+      "address": "0x138a14",
+      "kind": "overlay_stat_update",
+      "status": "ok"
+    },
+    {
+      "address": "0x138cbb",
+      "kind": "lookup_dispatch_return_null",
+      "status": "ok"
+    },
+    {
+      "address": "0x138d61",
+      "kind": "lookup_then_float_context_or_default",
+      "status": "ok"
+    },
+    {
+      "address": "0x138d8c",
+      "kind": "void_guard_chain",
+      "status": "ok"
+    },
+    {
+      "address": "0x138f0a",
+      "kind": "linked_list_add",
+      "status": "ok"
+    },
+    {
+      "address": "0x138f8a",
+      "kind": "lookup_then_context_or_default_ptr",
+      "status": "ok"
+    },
+    {
+      "address": "0x138fb3",
+      "kind": "lookup_dispatch_two_args",
+      "status": "ok"
+    },
+    {
+      "address": "0x139098",
+      "kind": "lookup_then_context_or_default",
+      "status": "ok"
+    },
+    {
+      "address": "0x1390bf",
+      "kind": "lookup_dispatch_return_arg",
+      "status": "ok"
+    },
+    {
+      "address": "0x1390ff",
+      "kind": "void_guard_chain",
+      "status": "ok"
+    },
+    {
+      "address": "0x18c824",
+      "kind": "tail_call_immediate_0x3",
+      "status": "ok"
+    },
+    {
+      "address": "0x18c830",
+      "kind": "tail_call_immediate_0x4",
+      "status": "ok"
+    },
+    {
+      "address": "0x18c83c",
+      "kind": "tail_call_immediate_0x5",
+      "status": "ok"
+    },
+    {
+      "address": "0x18c848",
+      "kind": "tail_call_immediate_0x6",
+      "status": "ok"
+    },
+    {
+      "address": "0x18c854",
+      "kind": "tail_call_immediate_0xa",
+      "status": "ok"
+    },
+    {
+      "address": "0x18c86c",
+      "kind": "tail_call_immediate_0x3a",
+      "status": "ok"
+    },
+    {
+      "address": "0x18c884",
+      "kind": "tail_call_immediate_0x15",
+      "status": "ok"
+    },
+    {
+      "address": "0x18c890",
+      "kind": "tail_call_immediate_0x17a",
+      "status": "ok"
+    },
+    {
+      "address": "0x18c89c",
+      "kind": "tail_call_immediate_0x80",
+      "status": "ok"
+    },
+    {
+      "address": "0x18c8a8",
+      "kind": "tail_call_immediate_0x88",
+      "status": "ok"
+    },
+    {
+      "address": "0x18c8b4",
+      "kind": "tail_call_immediate_0x89",
+      "status": "ok"
+    },
+    {
+      "address": "0x18c8c0",
+      "kind": "tail_call_immediate_0xbc",
+      "status": "ok"
+    },
+    {
+      "address": "0x18c8cc",
+      "kind": "tail_call_immediate_0xbd",
+      "status": "ok"
+    },
+    {
+      "address": "0x18c8f0",
+      "kind": "tail_call_immediate_0x1de",
+      "status": "ok"
+    },
+    {
+      "address": "0x191fd4",
+      "kind": "get_global32",
+      "status": "ok"
+    },
+    {
+      "address": "0x191fe4",
+      "kind": "rd_c8_o2",
+      "status": "ok"
+    },
+    {
+      "address": "0x1921c4",
+      "kind": "tail_const2c",
+      "status": "ok"
+    },
+    {
+      "address": "0x1921d4",
+      "kind": "rd_24f_o2",
+      "status": "ok"
+    },
+    {
+      "address": "0x1921fc",
+      "kind": "rd_252_o2",
+      "status": "ok"
+    },
+    {
+      "address": "0x192df3",
+      "kind": "tail_call_immediate_0x1dd",
+      "status": "ok"
+    },
+    {
+      "address": "0x192dff",
+      "kind": "tail_call_immediate_0x49",
+      "status": "ok"
+    },
+    {
+      "address": "0x194a37",
+      "kind": "syscall_stub",
+      "status": "ok"
+    },
+    {
+      "address": "0x1950f9",
+      "kind": "read2_fd_c8",
+      "status": "ok"
+    },
+    {
+      "address": "0x195112",
+      "kind": "read2_fd_1f4",
+      "status": "ok"
+    },
+    {
+      "address": "0x19512b",
+      "kind": "tail_rev2",
+      "status": "ok"
+    },
+    {
+      "address": "0x19513c",
+      "kind": "vector_push24_clone",
+      "status": "ok"
+    },
+    {
+      "address": "0x1951c7",
+      "kind": "vector_push16_clone",
+      "status": "ok"
+    },
+    {
+      "address": "0x195268",
+      "kind": "alloc_header_body",
+      "status": "ok"
+    },
+    {
+      "address": "0x195298",
+      "kind": "nested_list_free",
+      "status": "ok"
+    },
+    {
+      "address": "0x195318",
+      "kind": "flag_sentinel",
+      "status": "ok"
+    },
+    {
+      "address": "0x1955f8",
+      "kind": "read2_fd_24f_int",
+      "status": "ok"
+    },
+    {
+      "address": "0x195613",
+      "kind": "read2_fd_252_zeros",
+      "status": "ok"
+    },
+    {
+      "address": "0x19609c",
+      "kind": "syscall_stub",
+      "status": "ok"
+    },
+    {
+      "address": "0x197fe4",
+      "kind": "rd_c5_o2",
+      "status": "ok"
+    },
+    {
+      "address": "0x198004",
+      "kind": "rd_c7_o2",
+      "status": "ok"
+    },
+    {
+      "address": "0x198034",
+      "kind": "rd_c8_o2b",
+      "status": "ok"
+    },
+    {
+      "address": "0x1986c4",
+      "kind": "tail_vararg3",
+      "status": "ok"
+    },
+    {
+      "address": "0x1986e4",
+      "kind": "tail_vararg4",
+      "status": "ok"
+    },
+    {
+      "address": "0x198704",
+      "kind": "rd_5_int2_o2",
+      "status": "ok"
+    },
+    {
+      "address": "0x198724",
+      "kind": "rd_6_int_o2",
+      "status": "ok"
+    },
+    {
+      "address": "0x198744",
+      "kind": "rd_a_ptr_o2",
+      "status": "ok"
+    },
+    {
+      "address": "0x198884",
+      "kind": "syscall_stub",
+      "status": "ok"
+    },
+    {
+      "address": "0x19a00e",
+      "kind": "syscall_stub",
+      "status": "ok"
+    }
+  ]
+}

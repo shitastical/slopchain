@@ -1,0 +1,41 @@
+/*
+ * GoldHEN 2.4b18.14 reconstruction -- sub_10597e
+ * address:    0x10597e
+ * size:       79 bytes, 21 instructions, 6 blocks
+ * confidence: low (none)
+ * name grade: hypothesis -- address only: no behavioral evidence in the artifact
+ * evidence:   none
+ *
+ * Decompiler output with inferred names applied.  This is analysis
+ * output, not original source; behavior has not been differentially
+ * verified for this function unless stated in VERIFICATION.md.
+ */
+
+// sub_10597e @ 0010597e
+// undefined sub_10597e()
+
+
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+int sub_10597e(int param_1,long param_2)
+
+{
+  int iVar1;
+  long *in_GS_OFFSET;
+  long local_10;
+  
+  local_10 = (long)param_1;
+  if (param_2 == 0) {
+    param_2 = *in_GS_OFFSET;
+  }
+  *(undefined8 *)(param_2 + 0x398) = 0;
+  iVar1 = (*_DAT_0019c6d0)(param_2,&local_10);
+  if (iVar1 == 0) {
+    iVar1 = *(int *)(param_2 + 0x398);
+  }
+  else {
+    iVar1 = -iVar1;
+  }
+  return iVar1;
+}
+

@@ -1,0 +1,28 @@
+// FUN_00118ea8 @ 00118ea8
+// undefined FUN_00118ea8()
+
+
+void FUN_00118ea8(undefined4 *param_1)
+
+{
+  long lVar1;
+  undefined1 *puVar2;
+  undefined4 *puVar3;
+  
+  *(undefined8 *)(param_1 + 2) = 0;
+  *(undefined8 *)(param_1 + 4) = 0;
+  *(undefined8 *)(param_1 + 6) = 0;
+  *(undefined8 *)(param_1 + 8) = 0;
+  puVar2 = &DAT_00139168;
+  puVar3 = param_1 + 10;
+  for (lVar1 = 0xe; lVar1 != 0; lVar1 = lVar1 + -1) {
+    *(undefined1 *)puVar3 = *puVar2;
+    puVar2 = puVar2 + 1;
+    puVar3 = (undefined4 *)((long)puVar3 + 1);
+  }
+  *(undefined4 *)((long)param_1 + 0x36) = 0xe9;
+  *(undefined1 *)((long)param_1 + 0x3a) = 0;
+  *param_1 = 0;
+  return;
+}
+

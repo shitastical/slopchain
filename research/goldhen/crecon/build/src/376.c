@@ -1,0 +1,12 @@
+extern void *(*fn1)(void*,void*);
+extern void *(*fn2)(void*);
+extern void *(*fn3)(void*,void*);
+extern void *g;
+void f(void*a,void*b,void*c,int d){
+ if(!a)return;
+ void*x=fn1(a,c); if(!x)return;
+ void*y=fn2(x); if(!y)return;
+ void*z=fn3(g,y); if(!z)return;
+ if(b){((void(*)(void*,int))z)(b,d);return;}
+ ((void(*)(int))z)(d);
+}

@@ -13,11 +13,12 @@ verified end to end; everything else is upstream-supported but untested here.
 The latest complete boot reached GoldHEN in **31 s**; the sub-30 target is not
 yet consistently proven. Do not treat this as a general-release tool.
 
-The project is split into three pieces:
+The project is split into four pieces:
 
 | Piece | Path | Role |
 |---|---|---|
 | **slopvisor** | `slopvisor.py` | The bridge CLI. Discovery, setup, watch loop, pairing, OCR, service control. |
+| **dashboard** | `slopvisor_tui.py` | Curses front end. Runs the same CLI as a child process and streams its output. |
 | **slopbreak** | `slopbreak/` | Firmware routing, HTTP host, XMB automation, browser-tile patch, GoldHEN detection. |
 | **slopkit** | `slopkit/` | The on-console payload and Python client: pad, screenshots, FTP, installs, MCP. |
 
@@ -134,21 +135,33 @@ cached entry.
 
 ### System notification
 
-After a successful chain, `relapse/jb.js` writes a real PS4 notification to
-`/dev/notification0`, the same interface the old WebKitty chain used:
+After a successful chain, `relapse/jb.js` posts a real PS4 notification
+through GoldHEN's own kernel path, then falls back to `/dev/notification0` if
+that syscall fails:
 
-- `open("/dev/notification0", O_WRONLY, 0)` through the libkernel syscall
-  table (`open` is syscall 5; it is optional and never fails the jailbreak);
-- a zeroed 3,117-byte notification request, with `target_id = -1`, the system
-  icon, and `slopbreak loaded` at the message offset;
-- one `write`, then `close`.
+- GoldHEN replaces syscall 200 with `goldhen_util_command_handler`; command 4
+  (`notify(param_2[1], 0)`) calls `sceKernelSendNotificationRequest` in the
+  kernel. `jb.js` builds a tiny `mov eax, 200; syscall; ret` stub in an RWX
+  `mmap`, places `slopbreak loaded` in a normal ArrayBuffer, and calls
+  `syscall(200, 4, message_pointer)`;
+- the fallback is the old `/dev/notification0` request: `open` it with
+  `O_WRONLY`, write a zeroed 3,120-byte request (`target_id = -1`,
+  `use_icon_image_uri = 1`, `/user/data/profile.dat` (GoldHEN's icon),
+  message at offset 45), then `close`;
+- the page reports the syscall return value and the device `open`/`write`
+  result to `GET /notify-report?r=...`, which the watcher logs as
+  `page notify: ...` even after the browser closes.
 
 The result is a top-left system notification, not a browser banner, when it
 lands before the browser closes. GoldHEN sends its own notification first; its
 message is baked into the private payload, so the project adds ours rather than
-editing theirs. Since PS is sent immediately when GoldHEN answers, the second
-toast is best-effort: there is no notification hold. The page title and the
-terminal page are `slopbreak`, not `ps4-autojb`.
+editing theirs. The watcher holds the page open long enough for the syscall to
+run; `/notify-report` exists only to diagnose a console that still shows no
+toast. The watcher waits up to `post_jail_notify_seconds` (8 s by default)
+for the page's `/notify-report`; a report adds 0.8 s for the service to draw
+the toast, then PS closes the browser. Setting `post_jail_notify_seconds = 0`
+closes the browser immediately and makes the toast best-effort. The page title and the terminal page are `slopbreak`, not
+`ps4-autojb`.
 
 ### Browser start page and the raw13g restore
 
@@ -234,6 +247,12 @@ The production CLI re-execs itself into `slopchain/.venv/bin/python` before
 importing any project module, so a plain `python3 slopvisor.py ...` still has
 `pyps4_2ndscreen`, Pillow and Tesseract available.
 
+With no subcommand, `slopvisor.py` starts `slopvisor_tui.py` instead. The
+dashboard does not import the bridge; it runs the selected subcommand in a
+child process, streams its output, and answers the Add Device prompt over the
+child's stdin. This keeps every dashboard action on the tested CLI path and
+keeps discovery/status work off the UI thread.
+
 The Add Device walker is intentionally a separate, best-effort step. It uses
 the same virtual pad and assumes the English XMB layout; if it cannot find the
 code, the command falls back to the typed PIN prompt. It is not allowed to
@@ -264,12 +283,15 @@ boot has it available before the exploit runs.
 
 ### Automated tests
 
-`slopchain/slopbreak/tests/` currently has 26 tests:
+`slopchain/slopbreak/tests/` currently has 39 tests:
 
 - 14 router/host tests: firmware parsing, every route range, unsupported
   ranges, restored-tab re-routing, MIME types, AppCache hashing and no-304
   behavior, status JSON, and the 13.52-only kit gate;
 - 2 kit-gate tests;
+- 13 dashboard tests: status parsing, isolated status probing, command
+  construction, config bootstrap, PIN-prompt detection, the child PIN
+  exchange, and stopping/reusing an existing watcher;
 - 10 pairing/tile tests: non-13.52 PIN prompt behavior, `--no-auto`, invalid
   PIN rejection before login, rename-in-place, move-to-slot-3, icon
   upload/database verification, browser start-page rewriting, and the
@@ -282,21 +304,29 @@ cd slopchain/slopbreak
 ../.venv/bin/python -m unittest discover -s tests -v
 ```
 
-Latest result: **26 tests, OK**. `python3 slopvisor.py status` also passes
-after the venv re-exec change.
+Latest result: **39 tests, OK**. `python3 slopvisor.py status` also passes
+after the venv re-exec change. The dashboard was exercised in 80x24 and
+100x30 PTYs: status refresh, action navigation, streamed output, setup,
+auto-jailbreak, and stopping an existing watcher before setup.
 
 ### Setup
 
-`.venv/bin/python slopvisor.py setup --no-auto` completed in **5.00 s** on
+`.venv/bin/python slopvisor.py setup --no-auto` completed in **6 s** on
 13.52 with:
 
 ```text
-browser icons already up to date
-browser tile: already patched
-slopkit already live: slopvisor-b00054 (pid 46)
-firmware: 13.52
-setup complete: GoldHEN + browser tile + slopkit + pairing
+console found: 192.168.0.2
+browser icons ready
+browser tile: already at position 3 of 32
+slopkit ready
+start page: set to http://192.168.0.7:8000/
+pairing: using the saved login (no PIN needed)
+setup complete: ready (GoldHEN, tile, slopkit, start page, paired)
 ```
+
+When setup finishes in the dashboard, the activity footer shows
+**NEXT - Press Enter to run Auto-jailbreak**; pressing Enter starts the
+watcher without returning to the menu. `Esc` goes back instead.
 
 The same command under the system Python previously failed on a missing
 `pyps4_2ndscreen`; the CLI now re-execs the project venv automatically.
@@ -338,7 +368,7 @@ A later full cold boot on 2026-12-02, including a restored folder, measured
 ```
 
 The latest full run on 2026-12-02 measured **31 s** with the current right-only
-path, login-refusal raw-PS fallback, and no notification hold:
+path, login-refusal raw-PS fallback, and the notification hold at `0`:
 
 ```text
 04:27:23 console 192.168.0.2: 200 / None
@@ -352,11 +382,13 @@ path, login-refusal raw-PS fallback, and no notification hold:
 The page was served from AppCache, so there was no HTTP GET line. The 31 s
 breakdown is roughly 0.3 s boot settle, 0.3 s profile wait, 0.9 s navigation
 settle, a few seconds of DDP key/login latency, and about 23 s for the browser
-chain. PS is sent the instant GoldHEN answers; the pad cleanup happens after
+chain. The current default waits up to 8 s after GoldHEN answers for the
+page's `/notify-report`, then holds 0.8 s so the toast lands; a report closes
+sooner. With `post_jail_notify_seconds = 0` PS is immediate. The pad cleanup happens after
 PS and cannot delay it. The fallback has no left movement
 (`nav_fallback_left=0`, `nav_fallback_right=1`). The sub-30 target is close but
-**not consistently proven**: this run was 1 s over. Do not claim sub-30 until
-it is measured repeatedly on a cold boot.
+**not consistently proven**, and the notification hold makes it harder. Do not
+claim sub-30 until it is measured repeatedly on a cold boot.
 
 ### Pairing
 
@@ -376,12 +408,13 @@ it is measured repeatedly on a cold boot.
 ```bash
 git clone https://github.com/shitastical/slopchain.git
 cd slopchain
-sudo apt install tesseract-ocr
+sudo apt install tesseract-ocr lsof
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
 cp slopbreak/config.example.toml slopbreak/config.toml
 # leave console.host empty; discovery finds the console
+python3 slopvisor.py            # dashboard; choose Setup console
 python3 slopvisor.py setup
 python3 slopvisor.py watch
 ```
@@ -413,8 +446,9 @@ Systemd unit: `systemd/slopvisor.service` (runs `slopvisor.py watch`).
   balance; the next step is repeated cold boots, not another blind trim.
 - **GoldHEN's own notification** cannot be disabled or renamed through a
   documented config key; it is inside the private payload. `slopbreak` asks the
-  page for its own notification, but PS is sent immediately when GoldHEN
-  answers, so that second toast is best-effort and may be cut off.
+  page for its own notification and waits for `/notify-report` (8 s timeout)
+  before PS, so that toast is visible by default; with
+  `post_jail_notify_seconds = 0` it is best-effort.
 - The PS4 browser can serve the restored page from AppCache without an HTTP
   GET. The GET wait is therefore an optimization, not a correctness
   dependency; `settle_seconds` remains a fallback. A missing GET alone does not

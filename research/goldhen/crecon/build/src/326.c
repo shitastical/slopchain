@@ -1,0 +1,1 @@
+unsigned f(void *p) { unsigned long long b = *(unsigned long long *)((char *)p + 0x20); unsigned a = *(unsigned *)p; if (!b) return 0; unsigned n = (unsigned)(b - 1); return n & (unsigned)(b - (a & n)); }

@@ -1,0 +1,40 @@
+// FUN_0012e969 @ 0012e969
+// undefined FUN_0012e969()
+
+
+int FUN_0012e969(undefined8 param_1,ulong *param_2,undefined8 param_3,ulong param_4,
+                undefined4 param_5)
+
+{
+  int iVar1;
+  undefined8 local_a8;
+  undefined4 local_a0;
+  undefined8 local_90;
+  undefined4 local_88;
+  ulong local_80;
+  
+  (*(code *)s__text__ZN4Mono12Set_PropertyIN5L_0018a612._62_8_)(&local_a8,0,0x70);
+  iVar1 = -10000;
+  if ((*param_2 | param_4) < 0x100000000) {
+    local_a0 = (undefined4)param_4;
+    local_88 = (undefined4)*param_2;
+    local_a8 = param_3;
+    local_90 = param_1;
+    iVar1 = FUN_0012e94d(&local_a8,param_5);
+    if (iVar1 == 0) {
+      iVar1 = FUN_0012e31c(&local_a8,4);
+      if (iVar1 == 1) {
+        *param_2 = local_80;
+        iVar1 = FUN_0012d740(&local_a8);
+      }
+      else {
+        FUN_0012d740(&local_a8);
+        if (iVar1 == 0) {
+          iVar1 = -5;
+        }
+      }
+    }
+  }
+  return iVar1;
+}
+

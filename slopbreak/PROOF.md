@@ -2,8 +2,10 @@
 
 > **Current result (2026-12-02):** a complete automatic boot reached GoldHEN in
 > **31 s** with the one-Right path, login-refusal raw-PS fallback, and stale
-> virtual-pad cleanup. PS was sent immediately, with no notification hold. The
-> sub-30 target is close but not yet consistently proven. The authoritative timing breakdown and limits are in
+> virtual-pad cleanup. That measurement used a 0 s notification hold. The default
+> now waits for the page's `/notify-report` (up to 8 s) so `slopbreak loaded`
+> can land after GoldHEN's toast, so a run with the hold depends on page timing. The sub-30 target needs
+> more work. The authoritative timing breakdown and limits are in
 > [../TECHNICAL.md](../TECHNICAL.md). The older sections below are preserved
 > raw evidence from the original `autojb.py` runs; they are historical, not the
 > current boot path.
@@ -29,8 +31,10 @@ kept below as the historical baseline.
 04:27:53 key ps
 ```
 
-The page came from AppCache, so this run has no host-GET line. The final PS is
-sent the instant GoldHEN answers; there is no notification hold. The virtual
+The page came from AppCache, so this run has no host-GET line. That run used a
+0 s notification hold, so the final PS was sent the instant GoldHEN answered.
+The default now waits for the page's `/notify-report` (up to 8 s); set
+`post_jail_notify_seconds = 0` to restore the timing above. The virtual
 DualShock left by an earlier capture is removed after PS, so the cleanup cannot
 delay the browser close and the console does not stay on the
 controller-assignment prompt.

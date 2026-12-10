@@ -60,6 +60,7 @@ import time
 from dataclasses import dataclass, field
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 
 LOG = logging.getLogger("autojb")
 
@@ -88,6 +89,7 @@ STATE = {
     # Set by the host server when the PS4 browser fetches a page.  The
     # orchestrator waits for this instead of sleeping a fixed settle time.
     "page_requested_at": None,
+    "notify_reported_at": None,
 }
 
 
@@ -134,9 +136,11 @@ class Config:
     press_keys: list = field(default_factory=lambda: ["enter"])
     settle_seconds: float = 2.0
     close_after_jail: bool = True
-    # Reserved hold; 0 closes the browser the instant GoldHEN answers, which
-    # makes the page's second toast best-effort.
-    post_jail_notify_seconds: float = 0.0
+    # Wait after GoldHEN answers for the page's /notify-report, then hold a
+    # moment so the toast reaches the screen before PS.  This is a timeout,
+    # not a fixed sleep: a report closes the browser sooner.  The page waits
+    # 1.0 s + 0.5 s between its two posts.  Set 0 to close instantly.
+    post_jail_notify_seconds: float = 8.0
     jail_timeout_seconds: float = 45.0
     attempts: int = 3
     retry_delay_seconds: float = 2.0
@@ -797,6 +801,14 @@ class HostServer:
                 if path.endswith(".appcache"):
                     self._serve_manifest()
                     return
+                if path == "/notify-report":
+                    raw = self.path.split("r=", 1)[1] if "r=" in self.path else ""
+                    report = unquote(raw.split("&", 1)[0])
+                    LOG.info("page notify: %s", report)
+                    if report.startswith(("goldhen", "device")):
+                        set_state(notify_reported_at=time.monotonic())
+                    self._json({"ok": True})
+                    return
                 if path == "/status":
                     with STATE_LOCK:
                         self._json(dict(STATE))
@@ -1034,7 +1046,7 @@ class Orchestrator:
     def _x_and_wait(self) -> bool:
         """Press X and wait for the browser's own HTTP request."""
         cfg = self.cfg
-        set_state(page_requested_at=None)
+        set_state(page_requested_at=None, notify_reported_at=None)
         self.console.key("enter")
         started = time.monotonic()
         deadline = started + max(0.2, cfg.settle_seconds)
@@ -1237,9 +1249,26 @@ class Orchestrator:
                 LOG.info("jailbreak is up (port %s open) in %.0fs",
                          port, time.monotonic() - t0)
                 if cfg.close_after_jail:
-                    # No hold: GoldHEN answering is the signal to leave the
-                    # browser.  The pad cleanup happens after PS so it cannot
-                    # delay the close.
+                    # The page posts its toast after GoldHEN's; keep the
+                    # browser alive long enough for that write, then leave.
+                    if cfg.post_jail_notify_seconds > 0:
+                        LOG.info("waiting up to %.1fs for the slopbreak "
+                                 "notification",
+                                 cfg.post_jail_notify_seconds)
+                        deadline = (time.monotonic()
+                                    + cfg.post_jail_notify_seconds)
+                        while time.monotonic() < deadline:
+                            with STATE_LOCK:
+                                reported = STATE.get("notify_reported_at")
+                            if reported is not None and reported >= t0:
+                                # Give the notification service a moment to
+                                # put the toast on screen before PS.
+                                time.sleep(0.8)
+                                break
+                            time.sleep(0.05)
+                        else:
+                            LOG.warning("no page notification report; "
+                                        "closing anyway")
                     LOG.info("leaving the browser (PS)")
                     self.console.key("ps")
                 self._drop_stale_virtual_pad()

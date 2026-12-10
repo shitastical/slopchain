@@ -74,7 +74,7 @@ power on
    ├─ for attempt in 1..attempts:
    │     ├─ key enter (press_keys)  start the chain
    │     ├─ wait_for_jail(timeout)  poll 2121
-   │     ├─ on success: key ps immediately, then drop the stale pad
+   │     ├─ on success: wait for /notify-report (post_jail_notify_seconds timeout), key ps, drop the stale pad
    │     └─ on failure: re-open the browser and retry
    │
    └─ idle until the next poll

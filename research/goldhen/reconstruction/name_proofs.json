@@ -1,0 +1,4480 @@
+{
+  "function_count": 894,
+  "counts": {
+    "proven": 158,
+    "hypothesis": 653,
+    "supported": 83
+  },
+  "proofs": {
+    "00100005": {
+      "name": "plugin_sce_sysmodule_preload_libkernel_load",
+      "grade": "proven",
+      "proof": "unique string attribution ('sceSysmodulePreloadModuleForLibkernel' is referenced only from this function)"
+    },
+    "001001dd": {
+      "name": "sub_1001dd",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010021f": {
+      "name": "sub_10021f",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001002eb": {
+      "name": "sub_1002eb",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00100384": {
+      "name": "sub_100384",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001007f0": {
+      "name": "sub_1007f0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00100863": {
+      "name": "sub_100863",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00100945": {
+      "name": "install_fake_pkg",
+      "grade": "proven",
+      "proof": "unique string attribution ('[GoldHEN] FakePKG hooks installed!\\n' is referenced only from this function)"
+    },
+    "00100b26": {
+      "name": "sub_100b26",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00100b63": {
+      "name": "sub_100b63",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00100c54": {
+      "name": "sub_100c54",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00100cac": {
+      "name": "sub_100cac",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00100e48": {
+      "name": "sub_100e48",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00100f92": {
+      "name": "install_fake_self",
+      "grade": "proven",
+      "proof": "unique string attribution ('[GoldHEN] FakeSelf hooks installed!\\n' is referenced only from this function)"
+    },
+    "0010114b": {
+      "name": "ods_dwc_dfnk",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00101765": {
+      "name": "sub_101765",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00101873": {
+      "name": "sub_101873",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001019fc": {
+      "name": "sub_1019fc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00101a7a": {
+      "name": "sub_101a7a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00101a8a": {
+      "name": "sub_101a8a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00101a9d": {
+      "name": "sub_101a9d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00101ba1": {
+      "name": "sub_101ba1",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00101c36": {
+      "name": "sub_101c36",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00101d3e": {
+      "name": "sub_101d3e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00101d4e": {
+      "name": "sub_101d4e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00101d67": {
+      "name": "sub_101d67",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00101e4b": {
+      "name": "sub_101e4b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00102023": {
+      "name": "sub_102023",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00102033": {
+      "name": "sub_102033",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010207b": {
+      "name": "sub_10207b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001020ce": {
+      "name": "sub_1020ce",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010217b": {
+      "name": "sub_10217b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001022b5": {
+      "name": "sub_1022b5",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001022d8": {
+      "name": "sub_1022d8",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010232f": {
+      "name": "sub_10232f",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00102410": {
+      "name": "sub_102410",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010244e": {
+      "name": "sub_10244e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00102534": {
+      "name": "sub_102534",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001025f8": {
+      "name": "goldhen_entry",
+      "grade": "proven",
+      "proof": "verified by native analysis of the extracted table"
+    },
+    "00102695": {
+      "name": "install_testkit_fake_activation_patches",
+      "grade": "proven",
+      "proof": "unique string attribution ('[GoldHEN] Testkit fake activation installed!\\n' is referenced only from this function)"
+    },
+    "00102a4d": {
+      "name": "shellcore_sce_shell_core_patches",
+      "grade": "proven",
+      "proof": "unique string attribution ('SceShellCore' is referenced only from this function)"
+    },
+    "00102eee": {
+      "name": "shellui_sce_shell_exe_sprx",
+      "grade": "proven",
+      "proof": "unique string attribution ('app.exe.sprx' is referenced only from this function)"
+    },
+    "00103078": {
+      "name": "remoteplay_sce_remote_play_patches",
+      "grade": "proven",
+      "proof": "unique string attribution ('SceRemotePlay' is referenced only from this function)"
+    },
+    "001031af": {
+      "name": "shellui_sce_shell",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0010325a": {
+      "name": "sce_cloud_client_daemo",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0010328f": {
+      "name": "sce_cloud_client_daemo_10328f",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001032c4": {
+      "name": "sce_cloud_client_daemo_1032c4",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001032f2": {
+      "name": "sub_1032f2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00103306": {
+      "name": "exec_end",
+      "grade": "proven",
+      "proof": "unique string attribution ('process_exec_end' is referenced only from this function)"
+    },
+    "0010333b": {
+      "name": "sub_10333b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001033f2": {
+      "name": "sub_1033f2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00103460": {
+      "name": "title_content_category_ver",
+      "grade": "proven",
+      "proof": "unique string attribution ('TITLE_ID' is referenced only from this function)"
+    },
+    "00103604": {
+      "name": "sce_party_daemon_png",
+      "grade": "proven",
+      "proof": "unique string attribution ('%s/%s.png' is referenced only from this function)"
+    },
+    "001038a4": {
+      "name": "sub_1038a4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00103965": {
+      "name": "shellui_sub_103965",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "001039d0": {
+      "name": "sub_1039d0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001039ef": {
+      "name": "sub_1039ef",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00103b13": {
+      "name": "sub_103b13",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00103c33": {
+      "name": "sub_103c33",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00103d2a": {
+      "name": "sub_103d2a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00103d36": {
+      "name": "sub_103d36",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00103d45": {
+      "name": "sub_103d45",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00103e16": {
+      "name": "sub_103e16",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00103e75": {
+      "name": "sub_103e75",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00103ee0": {
+      "name": "libkernel_sprx_web",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0010434a": {
+      "name": "sub_10434a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00104425": {
+      "name": "libkernel_sprx_web_104425",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001046d5": {
+      "name": "libkernel_sprx_web_1046d5",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0010497c": {
+      "name": "sub_10497c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00104a23": {
+      "name": "sub_104a23",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00104a69": {
+      "name": "libkernel_sprx_web_104a69",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00104d4b": {
+      "name": "sub_104d4b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00104e46": {
+      "name": "sub_104e46",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00104f11": {
+      "name": "sub_104f11",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00104fc3": {
+      "name": "sub_104fc3",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00104fd1": {
+      "name": "lib",
+      "grade": "proven",
+      "proof": "unique string attribution ('/system/common/lib/' is referenced only from this function)"
+    },
+    "001050a9": {
+      "name": "lib_sce_service_sprx",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00105178": {
+      "name": "sce_conf",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001052d3": {
+      "name": "sub_1052d3",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001052dc": {
+      "name": "sub_1052dc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00105363": {
+      "name": "param_sfo_ver",
+      "grade": "proven",
+      "proof": "unique string attribution ('%s/%s/param.sfo' is referenced only from this function)"
+    },
+    "00105512": {
+      "name": "sce_party_daemon_priv",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00105567": {
+      "name": "sub_105567",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00105755": {
+      "name": "sce_party_daemon_priv_105755",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0010586a": {
+      "name": "sub_10586a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001058c6": {
+      "name": "sub_1058c6",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00105922": {
+      "name": "sub_105922",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010597e": {
+      "name": "sub_10597e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00105c09": {
+      "name": "sub_105c09",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00105c68": {
+      "name": "sub_105c68",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00105cc6": {
+      "name": "sub_105cc6",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00105d7a": {
+      "name": "install_sub_105d7a",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00105d9a": {
+      "name": "sub_105d9a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00105e89": {
+      "name": "sub_105e89",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00105ed7": {
+      "name": "sub_105ed7",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00105f0c": {
+      "name": "sub_105f0c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00105f2a": {
+      "name": "sub_105f2a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00105fe7": {
+      "name": "sub_105fe7",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00105ffe": {
+      "name": "goldhen_offsets_dispatch",
+      "grade": "proven",
+      "proof": "verified by native analysis of the extracted table"
+    },
+    "00106524": {
+      "name": "ksdk_offsets_dispatch",
+      "grade": "proven",
+      "proof": "verified by native analysis of the extracted table"
+    },
+    "001067b7": {
+      "name": "proc_offsets_dispatch",
+      "grade": "proven",
+      "proof": "verified by native analysis of the extracted table"
+    },
+    "001069ab": {
+      "name": "sub_1069ab",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00106c12": {
+      "name": "sub_106c12",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00106c2b": {
+      "name": "sub_106c2b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00106f9d": {
+      "name": "sub_106f9d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00106fc6": {
+      "name": "sub_106fc6",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010722d": {
+      "name": "sub_10722d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00107246": {
+      "name": "sub_107246",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001075b8": {
+      "name": "sub_1075b8",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001075e1": {
+      "name": "sub_1075e1",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00107848": {
+      "name": "sub_107848",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00107861": {
+      "name": "sub_107861",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00107bea": {
+      "name": "sub_107bea",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00107c13": {
+      "name": "sub_107c13",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00107e7a": {
+      "name": "sub_107e7a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00107e93": {
+      "name": "sub_107e93",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010821c": {
+      "name": "sub_10821c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00108245": {
+      "name": "sub_108245",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001084ac": {
+      "name": "sub_1084ac",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001084c5": {
+      "name": "sub_1084c5",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00108854": {
+      "name": "sub_108854",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010887d": {
+      "name": "sub_10887d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00108ae4": {
+      "name": "sub_108ae4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00108afd": {
+      "name": "sub_108afd",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00108e8c": {
+      "name": "sub_108e8c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00108eb5": {
+      "name": "sub_108eb5",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010911c": {
+      "name": "sub_10911c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00109135": {
+      "name": "sub_109135",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001094c4": {
+      "name": "sub_1094c4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001094ed": {
+      "name": "sub_1094ed",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00109754": {
+      "name": "sub_109754",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010976d": {
+      "name": "sub_10976d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00109afc": {
+      "name": "sub_109afc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00109b25": {
+      "name": "sub_109b25",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00109d8c": {
+      "name": "sub_109d8c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00109da5": {
+      "name": "sub_109da5",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010a134": {
+      "name": "sub_10a134",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010a15d": {
+      "name": "sub_10a15d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010a3c4": {
+      "name": "sub_10a3c4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010a3dd": {
+      "name": "sub_10a3dd",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010a76c": {
+      "name": "sub_10a76c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010a795": {
+      "name": "sub_10a795",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010a9fc": {
+      "name": "sub_10a9fc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010aa15": {
+      "name": "sub_10aa15",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010ada4": {
+      "name": "sub_10ada4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010adcd": {
+      "name": "sub_10adcd",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010b034": {
+      "name": "sub_10b034",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010b04d": {
+      "name": "sub_10b04d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010b3dc": {
+      "name": "sub_10b3dc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010b405": {
+      "name": "sub_10b405",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010b66c": {
+      "name": "sub_10b66c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010b685": {
+      "name": "sub_10b685",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010ba14": {
+      "name": "sub_10ba14",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010ba3d": {
+      "name": "sub_10ba3d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010bca4": {
+      "name": "sub_10bca4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010bcbd": {
+      "name": "sub_10bcbd",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010c04c": {
+      "name": "sub_10c04c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010c075": {
+      "name": "sub_10c075",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010c2dc": {
+      "name": "sub_10c2dc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010c2f5": {
+      "name": "sub_10c2f5",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010c684": {
+      "name": "sub_10c684",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010c6ad": {
+      "name": "sub_10c6ad",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010c914": {
+      "name": "sub_10c914",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010c92d": {
+      "name": "sub_10c92d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010cc84": {
+      "name": "sub_10cc84",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010ccad": {
+      "name": "sub_10ccad",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010cf14": {
+      "name": "sub_10cf14",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010cf2d": {
+      "name": "sub_10cf2d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010d2a4": {
+      "name": "sub_10d2a4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010d2cd": {
+      "name": "sub_10d2cd",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010d534": {
+      "name": "sub_10d534",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010d54d": {
+      "name": "sub_10d54d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010d8c4": {
+      "name": "sub_10d8c4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010d8ed": {
+      "name": "sub_10d8ed",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010db54": {
+      "name": "sub_10db54",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010db6d": {
+      "name": "sub_10db6d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010deeb": {
+      "name": "sub_10deeb",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010df14": {
+      "name": "sub_10df14",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010e17b": {
+      "name": "sub_10e17b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010e194": {
+      "name": "sub_10e194",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010e52f": {
+      "name": "sub_10e52f",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010e558": {
+      "name": "sub_10e558",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010e7bf": {
+      "name": "sub_10e7bf",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010e7d8": {
+      "name": "sub_10e7d8",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010eb73": {
+      "name": "sub_10eb73",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010eb9c": {
+      "name": "sub_10eb9c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010ee03": {
+      "name": "sub_10ee03",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010ee1c": {
+      "name": "sub_10ee1c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010f19a": {
+      "name": "sub_10f19a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010f1c3": {
+      "name": "sub_10f1c3",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010f42a": {
+      "name": "sub_10f42a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010f443": {
+      "name": "sub_10f443",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010f7bb": {
+      "name": "sub_10f7bb",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010f7e4": {
+      "name": "sub_10f7e4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010fa4b": {
+      "name": "sub_10fa4b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010fa64": {
+      "name": "sub_10fa64",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010fdf9": {
+      "name": "sub_10fdf9",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0010fe22": {
+      "name": "sub_10fe22",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00110089": {
+      "name": "sub_110089",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001100a2": {
+      "name": "sub_1100a2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00110437": {
+      "name": "sub_110437",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00110460": {
+      "name": "sub_110460",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001106c7": {
+      "name": "sub_1106c7",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001106e0": {
+      "name": "sub_1106e0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00110a75": {
+      "name": "sub_110a75",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00110a9e": {
+      "name": "sub_110a9e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00110d05": {
+      "name": "sub_110d05",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00110d1e": {
+      "name": "sub_110d1e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001110b3": {
+      "name": "sub_1110b3",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001110dc": {
+      "name": "sub_1110dc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00111343": {
+      "name": "sub_111343",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011135c": {
+      "name": "sub_11135c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001116d4": {
+      "name": "sub_1116d4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001116fd": {
+      "name": "sub_1116fd",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00111964": {
+      "name": "sub_111964",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011197d": {
+      "name": "sub_11197d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00111d12": {
+      "name": "sub_111d12",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00111d3b": {
+      "name": "sub_111d3b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00111fa2": {
+      "name": "sub_111fa2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00111fbb": {
+      "name": "sub_111fbb",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00112350": {
+      "name": "sub_112350",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00112379": {
+      "name": "sub_112379",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001125e0": {
+      "name": "sub_1125e0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001125f9": {
+      "name": "sub_1125f9",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00112988": {
+      "name": "sub_112988",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001129b1": {
+      "name": "sub_1129b1",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00112c18": {
+      "name": "sub_112c18",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00112c31": {
+      "name": "sub_112c31",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00112fc0": {
+      "name": "sub_112fc0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00112fe9": {
+      "name": "sub_112fe9",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00113250": {
+      "name": "sub_113250",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00113269": {
+      "name": "sub_113269",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001135db": {
+      "name": "sub_1135db",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00113604": {
+      "name": "install_sub_113604",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00113620": {
+      "name": "install_sub_113620",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "001136ca": {
+      "name": "sub_1136ca",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00113720": {
+      "name": "sub_113720",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00113c33": {
+      "name": "sub_113c33",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00113c51": {
+      "name": "sub_113c51",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00113ce1": {
+      "name": "sub_113ce1",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00113dbd": {
+      "name": "sub_113dbd",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00113e55": {
+      "name": "sub_113e55",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00113e77": {
+      "name": "sub_113e77",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00113e99": {
+      "name": "sub_113e99",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00113eb1": {
+      "name": "sub_113eb1",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011400e": {
+      "name": "sub_11400e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001140a4": {
+      "name": "sub_1140a4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011410c": {
+      "name": "cheat_gold_hen_git_cheats",
+      "grade": "proven",
+      "proof": "unique string attribution ('/user/data/GoldHEN/git//cheats.sha' is referenced only from this function)"
+    },
+    "00114124": {
+      "name": "mount_gold_hen_cheats_update",
+      "grade": "proven",
+      "proof": "unique string attribution ('/user/data/GoldHEN/tmp/cheats.zip' is referenced only from this function)"
+    },
+    "001142f6": {
+      "name": "cheat_gold_hen_update_cheats",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00114452": {
+      "name": "ps2_emu_compiler_self",
+      "grade": "proven",
+      "proof": "unique string attribution ('ps2-emu-compiler.self' is referenced only from this function)"
+    },
+    "00114504": {
+      "name": "sub_114504",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00114598": {
+      "name": "sce_core_elf",
+      "grade": "proven",
+      "proof": "unique string attribution ('SceSysCore.elf' is referenced only from this function)"
+    },
+    "0011468c": {
+      "name": "sub_11468c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001147fa": {
+      "name": "eboot_bin",
+      "grade": "proven",
+      "proof": "unique string attribution ('eboot.bin' is referenced only from this function)"
+    },
+    "00114866": {
+      "name": "cheat_gold_hen_cheats_saved",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001148b4": {
+      "name": "sub_1148b4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00114b9e": {
+      "name": "sub_114b9e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00114c06": {
+      "name": "sub_114c06",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00114cda": {
+      "name": "sub_114cda",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00114d8a": {
+      "name": "sub_114d8a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00114dca": {
+      "name": "sub_114dca",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00114e0a": {
+      "name": "sub_114e0a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00114e4e": {
+      "name": "sub_114e4e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00114e9c": {
+      "name": "sub_114e9c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00114f1a": {
+      "name": "sub_114f1a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00114fe6": {
+      "name": "sub_114fe6",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00115052": {
+      "name": "cheat_gold_hen_legacy",
+      "grade": "proven",
+      "proof": "unique string attribution ('GoldHEN_Cheat' is referenced only from this function)"
+    },
+    "00115356": {
+      "name": "cheat_what_how_when",
+      "grade": "proven",
+      "proof": "unique string attribution ('What/how/when is this Cheat: Change me!' is referenced only from this function)"
+    },
+    "00115388": {
+      "name": "sub_115388",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001153be": {
+      "name": "cheat_gold_hen_auto",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001154e0": {
+      "name": "cheat_gold_hen_auto_apply",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00115594": {
+      "name": "off",
+      "grade": "proven",
+      "proof": "unique string attribution ('[OFF]' is referenced only from this function)"
+    },
+    "001157c4": {
+      "name": "sub_1157c4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001157ee": {
+      "name": "sub_1157ee",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00115842": {
+      "name": "sub_115842",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001158c2": {
+      "name": "sub_1158c2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00115920": {
+      "name": "sub_115920",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00115998": {
+      "name": "overlay_sub_115998",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "001159f2": {
+      "name": "cheat_gold_hen_cheats_json_parse",
+      "grade": "proven",
+      "proof": "unique string attribution ('credits' is referenced only from this function)"
+    },
+    "0011604e": {
+      "name": "cheat_gold_hen_cheats_shn",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001165e4": {
+      "name": "cheat_gold_hen_cheats_mc4",
+      "grade": "proven",
+      "proof": "unique string attribution ('</Cheat>' is referenced only from this function)"
+    },
+    "00116ec2": {
+      "name": "config_json_gold_hen_cheats_parse",
+      "grade": "proven",
+      "proof": "unique string attribution ('.json' is referenced only from this function)"
+    },
+    "001171a0": {
+      "name": "sub_1171a0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001173bc": {
+      "name": "sub_1173bc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001174cc": {
+      "name": "overlay_frame_scene_prev_cheat",
+      "grade": "proven",
+      "proof": "unique string attribution ('Prev Cheat' is referenced only from this function)"
+    },
+    "001175aa": {
+      "name": "cheat_top_label_goldhen",
+      "grade": "proven",
+      "proof": "unique string attribution ('%s - %s v%s [%s] [ %d / %d ]' is referenced only from this function)"
+    },
+    "001179d0": {
+      "name": "sub_1179d0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00117a5b": {
+      "name": "sub_117a5b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00117aa0": {
+      "name": "sub_117aa0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00117ae8": {
+      "name": "sub_117ae8",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00117b89": {
+      "name": "sub_117b89",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00117bb9": {
+      "name": "sub_117bb9",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00117c39": {
+      "name": "zn4_mono6_invoke_ip10",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00117f4c": {
+      "name": "zn4_mono6_invoke_ip10_117f4c",
+      "grade": "proven",
+      "proof": "unique string attribution ('[%s]\\n' is referenced only from this function)"
+    },
+    "00118046": {
+      "name": "sysinfo_sub_118046",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0011810b": {
+      "name": "sub_11810b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00118137": {
+      "name": "sub_118137",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011815a": {
+      "name": "sub_11815a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001181e2": {
+      "name": "active_items_read_only",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001183b4": {
+      "name": "overlay_area_manager_sce_vsh",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00118452": {
+      "name": "overlay_icon_image_box_decorator",
+      "grade": "proven",
+      "proof": "unique string attribution ('BackgroundColor' is referenced only from this function)"
+    },
+    "00118924": {
+      "name": "active_items_read_only_118924",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001189c8": {
+      "name": "overlay_area_manager_sce_vsh_1189c8",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00118a60": {
+      "name": "content_decorator_base_sce",
+      "grade": "proven",
+      "proof": "unique string attribution ('ContentDecoratorBase' is referenced only from this function)"
+    },
+    "00118af8": {
+      "name": "sub_118af8",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00118b32": {
+      "name": "sub_118b32",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00118b70": {
+      "name": "rel",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00118c68": {
+      "name": "rel_118c68",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00118dd0": {
+      "name": "sub_118dd0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00118dec": {
+      "name": "overlay_sub_118dec",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00118e3c": {
+      "name": "sub_118e3c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00118ea8": {
+      "name": "overlay_sub_118ea8",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00118ef4": {
+      "name": "sub_118ef4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00118f40": {
+      "name": "sub_118f40",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00118f5c": {
+      "name": "sub_118f5c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00118f82": {
+      "name": "sub_118f82",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011908c": {
+      "name": "fps_gold_hen_monitor_thread",
+      "grade": "proven",
+      "proof": "unique string attribution ('GoldHEN FPS Monitor Thread' is referenced only from this function)"
+    },
+    "001190ee": {
+      "name": "sub_1190ee",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001190fe": {
+      "name": "sub_1190fe",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00119118": {
+      "name": "sysinfo_sub_119118",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00119140": {
+      "name": "sub_119140",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00119206": {
+      "name": "overlay_append_child",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001192d2": {
+      "name": "sub_1192d2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001192e6": {
+      "name": "sysinfo_vram_usage_cpu_avg",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00119392": {
+      "name": "overlay_find_widget_name_color",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011958c": {
+      "name": "sysinfo_sub_11958c",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "001195ee": {
+      "name": "sub_1195ee",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00119646": {
+      "name": "sysinfo_layer_manager_sce_vsh",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00119832": {
+      "name": "sub_119832",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011985e": {
+      "name": "sub_11985e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00119990": {
+      "name": "sub_119990",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00119a2a": {
+      "name": "goldhen_patch_game_patches",
+      "grade": "proven",
+      "proof": "unique string attribution ('id_goldhen_patch_game_not_found' is referenced only from this function)"
+    },
+    "00119a4c": {
+      "name": "cheat_top_label_gold",
+      "grade": "proven",
+      "proof": "unique string attribution ('/user/data/GoldHEN/patches/xml/%s.xml' is referenced only from this function)"
+    },
+    "00119f32": {
+      "name": "config_gold_hen_patches_settings",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00119fc0": {
+      "name": "config_gold_hen_patches_settings_119fc0",
+      "grade": "proven",
+      "proof": "unique string attribution ('/user/data/GoldHEN/patches/settings/' is referenced only from this function)"
+    },
+    "0011a2d2": {
+      "name": "sub_11a2d2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011a38c": {
+      "name": "sysinfo_gold_hen_scanline_find",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011a3fa": {
+      "name": "overlay_layer_manager_sce_vsh",
+      "grade": "proven",
+      "proof": "unique string attribution ('Focusable' is referenced only from this function)"
+    },
+    "0011a718": {
+      "name": "sysinfo_gold_hen_scanline_find_11a718",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011a796": {
+      "name": "sysinfo_sub_11a796",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0011a7b6": {
+      "name": "config_ini",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011a7dc": {
+      "name": "gold_hen_game_stats",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011a870": {
+      "name": "gold_hen_game_stats_11a870",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011a93a": {
+      "name": "sub_11a93a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011a958": {
+      "name": "sub_11a958",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011a9d4": {
+      "name": "sub_11a9d4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011ab06": {
+      "name": "sub_11ab06",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011ab5e": {
+      "name": "recording_monitor_sce_vsh_handler",
+      "grade": "proven",
+      "proof": "unique string attribution ('RecordingMonitor' is referenced only from this function)"
+    },
+    "0011acc6": {
+      "name": "info_list_panel_content",
+      "grade": "proven",
+      "proof": "unique string attribution ('m_infoListPanel' is referenced only from this function)"
+    },
+    "0011aed8": {
+      "name": "sub_11aed8",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011af54": {
+      "name": "sub_11af54",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011afdc": {
+      "name": "sub_11afdc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b064": {
+      "name": "sub_11b064",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b0f6": {
+      "name": "sub_11b0f6",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b1a2": {
+      "name": "sub_11b1a2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b1bb": {
+      "name": "sub_11b1bb",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b1df": {
+      "name": "sub_11b1df",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b1fb": {
+      "name": "sub_11b1fb",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b214": {
+      "name": "sub_11b214",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b22d": {
+      "name": "sub_11b22d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b257": {
+      "name": "sub_11b257",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b292": {
+      "name": "sub_11b292",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b2cd": {
+      "name": "sub_11b2cd",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b2dd": {
+      "name": "sub_11b2dd",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b318": {
+      "name": "sub_11b318",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b387": {
+      "name": "sub_11b387",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b3c2": {
+      "name": "sub_11b3c2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b3fd": {
+      "name": "sub_11b3fd",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b438": {
+      "name": "sub_11b438",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b473": {
+      "name": "sub_11b473",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b522": {
+      "name": "sub_11b522",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011b5c9": {
+      "name": "ods_dwc_dfnk_11b5c9",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011bbdf": {
+      "name": "sub_11bbdf",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011bc08": {
+      "name": "sub_11bc08",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011bc2a": {
+      "name": "sub_11bc2a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011bca6": {
+      "name": "sub_11bca6",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011bd1f": {
+      "name": "binloader_sub_11bd1f",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0011bdaf": {
+      "name": "sub_11bdaf",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011be38": {
+      "name": "sub_11be38",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011bf08": {
+      "name": "sub_11bf08",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011bf8b": {
+      "name": "sub_11bf8b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011bfa7": {
+      "name": "sysinfo_sub_11bfa7",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0011c004": {
+      "name": "sub_11c004",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011c01f": {
+      "name": "sub_11c01f",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011c054": {
+      "name": "sub_11c054",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011c06d": {
+      "name": "sub_11c06d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011c085": {
+      "name": "sub_11c085",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011c095": {
+      "name": "sub_11c095",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011c0b7": {
+      "name": "thread_libkernel_sprx_sysctlbyname_sce",
+      "grade": "proven",
+      "proof": "unique string attribution ('sceKernelMprotect' is referenced only from this function)"
+    },
+    "0011d276": {
+      "name": "sub_11d276",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011d29c": {
+      "name": "overlay_color",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011d2f6": {
+      "name": "config_shadow_settings",
+      "grade": "proven",
+      "proof": "unique string attribution ('TextShadowSettings' is referenced only from this function)"
+    },
+    "0011d374": {
+      "name": "get_width",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011d3b0": {
+      "name": "sub_11d3b0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011d434": {
+      "name": "vertical_alignment_horizontal",
+      "grade": "proven",
+      "proof": "unique string attribution ('VerticalAlignment' is referenced only from this function)"
+    },
+    "0011d518": {
+      "name": "fit_width_height_shadow",
+      "grade": "proven",
+      "proof": "unique string attribution ('FitWidthToText' is referenced only from this function)"
+    },
+    "0011d7fd": {
+      "name": "sysinfo_goldhen_game_overlay_scanlines",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011d8a6": {
+      "name": "plugin_goldhen_aio_fix",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011d8f7": {
+      "name": "plugin_goldhen_game_patch_patches",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011d948": {
+      "name": "plugin_goldhen_settings_enabled",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011d999": {
+      "name": "sysinfo_goldhen_game_overlay_sysinfos",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011da24": {
+      "name": "fps_goldhen_game_overlay",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011da81": {
+      "name": "cheat_goldhen_menu_combo",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011dad0": {
+      "name": "goldhen_toggle_bdapp_autoeject",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011db07": {
+      "name": "sub_11db07",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011db62": {
+      "name": "sub_11db62",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011dbbd": {
+      "name": "sub_11dbbd",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011dc18": {
+      "name": "sub_11dc18",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011dc64": {
+      "name": "sysinfo_goldhen_cracktro_support_toggle_patches",
+      "grade": "proven",
+      "proof": "unique string attribution ('id_goldhen_cracktro' is referenced only from this function)"
+    },
+    "0011e314": {
+      "name": "sub_11e314",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011e31a": {
+      "name": "sce_vsh_orbis_metadata",
+      "grade": "proven",
+      "proof": "unique string attribution ('Sce.Vsh.Orbis.MetadataReaderWriter' is referenced only from this function)"
+    },
+    "0011e478": {
+      "name": "sub_11e478",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011e562": {
+      "name": "overlay_sub_11e562",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0011e56c": {
+      "name": "shellui_sub_11e56c",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0011e588": {
+      "name": "sub_11e588",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011e5a2": {
+      "name": "overlay_sub_11e5a2",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0011e67e": {
+      "name": "sub_11e67e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011e7a6": {
+      "name": "sub_11e7a6",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011e7be": {
+      "name": "overlay_sub_11e7be",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0011e806": {
+      "name": "sub_11e806",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011e84e": {
+      "name": "overlay_sub_11e84e",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0011e8a0": {
+      "name": "boot_helper_sce_vsh",
+      "grade": "proven",
+      "proof": "unique string attribution ('BootAndAdd' is referenced only from this function)"
+    },
+    "0011e90e": {
+      "name": "overlay_sub_11e90e",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0011e94c": {
+      "name": "overlay_sce_vsh_shell_top",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011e9a0": {
+      "name": "lib_sce_play_station",
+      "grade": "proven",
+      "proof": "unique string attribution ('/%s/common/lib/Sce.PlayStation.PUI.dll' is referenced only from this function)"
+    },
+    "0011eba0": {
+      "name": "sub_11eba0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011ebe8": {
+      "name": "monitor_util_info_sce",
+      "grade": "proven",
+      "proof": "unique string attribution ('ApplicationMonitor/Util/AppInfo' is referenced only from this function)"
+    },
+    "0011ed0b": {
+      "name": "sub_11ed0b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011ed6a": {
+      "name": "resolver",
+      "grade": "proven",
+      "proof": "unique string attribution ('resolver' is referenced only from this function)"
+    },
+    "0011ee34": {
+      "name": "sub_11ee34",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011f08d": {
+      "name": "gold_hen_update_date",
+      "grade": "proven",
+      "proof": "unique string attribution ('GoldHEN Update Date and Time' is referenced only from this function)"
+    },
+    "0011f0da": {
+      "name": "sub_11f0da",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011f170": {
+      "name": "update_accept_vnd_github_json_parse",
+      "grade": "proven",
+      "proof": "unique string attribution ('Accept: application/vnd.github.v3+json' is referenced only from this function)"
+    },
+    "0011f260": {
+      "name": "thread_gold_hen_update_patches",
+      "grade": "proven",
+      "proof": "unique string attribution ('GoldHEN Update Patches Thread' is referenced only from this function)"
+    },
+    "0011f2c8": {
+      "name": "update_gold_hen_git_patches",
+      "grade": "proven",
+      "proof": "unique string attribution ('/user/data/GoldHEN/git//patches.sha' is referenced only from this function)"
+    },
+    "0011f2e0": {
+      "name": "mount_gold_hen_patches_update",
+      "grade": "proven",
+      "proof": "unique string attribution ('/user/data/GoldHEN/patches' is referenced only from this function)"
+    },
+    "0011f4d8": {
+      "name": "rel_11f4d8",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011f562": {
+      "name": "sub_11f562",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011f5bc": {
+      "name": "sub_11f5bc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011f5f0": {
+      "name": "sub_11f5f0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011f5f6": {
+      "name": "sub_11f5f6",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011f612": {
+      "name": "sub_11f612",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011f61a": {
+      "name": "sub_11f61a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0011f67e": {
+      "name": "config_gold_hen_payloads_ini_load",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011f7c8": {
+      "name": "config_payload_removed_auto_run_load",
+      "grade": "proven",
+      "proof": "unique string attribution ('Payload removed from AutoRun queue' is referenced only from this function)"
+    },
+    "0011f8ba": {
+      "name": "config_pressed_payloads_autorun_gold_load",
+      "grade": "proven",
+      "proof": "unique string attribution ('L1 pressed, skipping payloads autorun' is referenced only from this function)"
+    },
+    "0011fb0c": {
+      "name": "config_gold_hen_payloads_ini_load_11fb0c",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0011fc0a": {
+      "name": "config_payload_added_auto_run_load",
+      "grade": "proven",
+      "proof": "unique string attribution ('Payload added to AutoRun queue' is referenced only from this function)"
+    },
+    "0011fda4": {
+      "name": "overlay_frame_scene_square_remove",
+      "grade": "proven",
+      "proof": "unique string attribution ('Remove' is referenced only from this function)"
+    },
+    "0011ffaa": {
+      "name": "config_payloads_auto_run_queue_load",
+      "grade": "proven",
+      "proof": "unique string attribution ('No payloads in AutoRun queue' is referenced only from this function)"
+    },
+    "0011ffd8": {
+      "name": "binloader_pay_loader_auto_run_load",
+      "grade": "proven",
+      "proof": "unique string attribution ('PayLoader AutoRun Queue' is referenced only from this function)"
+    },
+    "0012014e": {
+      "name": "overlay_sce_vsh_shell_settings",
+      "grade": "proven",
+      "proof": "unique string attribution ('InitialFocusTo' is referenced only from this function)"
+    },
+    "001204ae": {
+      "name": "sub_1204ae",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001205ba": {
+      "name": "sub_1205ba",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001205d4": {
+      "name": "sce_party_daemon_conf_load",
+      "grade": "proven",
+      "proof": "unique string attribution ('SecureWebProcess.self' is referenced only from this function)"
+    },
+    "001206a6": {
+      "name": "sub_1206a6",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00120752": {
+      "name": "profile_dat",
+      "grade": "proven",
+      "proof": "unique string attribution ('file://%s.%s' is referenced only from this function)"
+    },
+    "0012081e": {
+      "name": "overlay_frame_scene_square_add",
+      "grade": "proven",
+      "proof": "unique string attribution ('Add to AutoRun queue' is referenced only from this function)"
+    },
+    "00120930": {
+      "name": "binloader_pay_loader_launch_pad_load",
+      "grade": "proven",
+      "proof": "unique string attribution ('PayLoader LaunchPad' is referenced only from this function)"
+    },
+    "00120d42": {
+      "name": "install_package_added_queue",
+      "grade": "proven",
+      "proof": "unique string attribution ('Package not found.' is referenced only from this function)"
+    },
+    "00120eac": {
+      "name": "sub_120eac",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00120fc8": {
+      "name": "install_gold_hen_pkg_thread",
+      "grade": "proven",
+      "proof": "unique string attribution ('GoldHEN_Pkg_Install_Thread' is referenced only from this function)"
+    },
+    "00120ffe": {
+      "name": "sub_120ffe",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00121094": {
+      "name": "plugin_gold_hen_update_plugins_thread",
+      "grade": "proven",
+      "proof": "unique string attribution ('GoldHEN Update Plugins Thread' is referenced only from this function)"
+    },
+    "001210e4": {
+      "name": "sub_1210e4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012110a": {
+      "name": "plugin_gold_hen_git_plugins",
+      "grade": "proven",
+      "proof": "unique string attribution ('/user/data/GoldHEN/git//plugins.sha' is referenced only from this function)"
+    },
+    "00121122": {
+      "name": "sub_121122",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012125e": {
+      "name": "mount_gold_hen_plugins_zip",
+      "grade": "proven",
+      "proof": "unique string attribution ('/user/data/GoldHEN/tmp/plugins.zip' is referenced only from this function)"
+    },
+    "00121498": {
+      "name": "gold_hen_cache0001_plugins",
+      "grade": "proven",
+      "proof": "unique string attribution ('/user/data/cache0001' is referenced only from this function)"
+    },
+    "001214fc": {
+      "name": "ftp_gold_hen_kef",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00121578": {
+      "name": "binloader_gold_hen_bin_loader_load",
+      "grade": "proven",
+      "proof": "unique string attribution ('GoldHEN_BinLoader_KEF' is referenced only from this function)"
+    },
+    "00121624": {
+      "name": "gold_hen_kef",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001216a8": {
+      "name": "sub_1216a8",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001216c0": {
+      "name": "sysinfo_gold_hen_config_ini_patches",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00121efc": {
+      "name": "sub_121efc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00121f44": {
+      "name": "sysinfo_gold_hen_config_ini_patches_121f44",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00122ca8": {
+      "name": "sub_122ca8",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00122cf4": {
+      "name": "sub_122cf4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00122dc2": {
+      "name": "plusdestination_pssettings_play_settings",
+      "grade": "proven",
+      "proof": "unique string attribution ('plusdestination:' is referenced only from this function)"
+    },
+    "00122ec2": {
+      "name": "sub_122ec2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00122f14": {
+      "name": "sub_122f14",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00123136": {
+      "name": "sub_123136",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00123222": {
+      "name": "cheat_pssettings_play_settings_goldhen",
+      "grade": "proven",
+      "proof": "unique string attribution ('pssettings:play?mode=settings&function=goldhen_cheat_menu' is referenced only from this function)"
+    },
+    "00123304": {
+      "name": "disc",
+      "grade": "proven",
+      "proof": "unique string attribution ('/disc' is referenced only from this function)"
+    },
+    "00123510": {
+      "name": "console_info_page_sce",
+      "grade": "proven",
+      "proof": "unique string attribution ('ConsoleInfoPage' is referenced only from this function)"
+    },
+    "001241a4": {
+      "name": "zn4_mono6_invoke_jeeet",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0012483c": {
+      "name": "option_menu_factory_sce_ctor",
+      "grade": "proven",
+      "proof": "unique string attribution ('IsAppRunning' is referenced only from this function)"
+    },
+    "001249fe": {
+      "name": "config_settings_sce_vsh_shell",
+      "grade": "proven",
+      "proof": "unique string attribution ('function' is referenced only from this function)"
+    },
+    "00124df8": {
+      "name": "config_key_event_goldhen_cheat_load",
+      "grade": "proven",
+      "proof": "unique string attribution ('KeyType' is referenced only from this function)"
+    },
+    "001250cc": {
+      "name": "sysinfo_goldhen_cheat_menu_combo_patches",
+      "grade": "proven",
+      "proof": "unique string attribution ('/user/data/GoldHEN/plugins/game_patch.prx' is referenced only from this function)"
+    },
+    "0012556a": {
+      "name": "title_third",
+      "grade": "proven",
+      "proof": "unique string attribution ('ThirdTitle' is referenced only from this function)"
+    },
+    "0012565a": {
+      "name": "sub_12565a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00125668": {
+      "name": "sub_125668",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001256d6": {
+      "name": "sub_1256d6",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00125866": {
+      "name": "zn4_mono12_set_property",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00125b10": {
+      "name": "thread_gold_hen_monitor",
+      "grade": "proven",
+      "proof": "unique string attribution ('GoldHEN System Monitor Thread' is referenced only from this function)"
+    },
+    "00125b58": {
+      "name": "sub_125b58",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00125b7e": {
+      "name": "zn4_mono6_invoke_ip10_125b7e",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00125bb0": {
+      "name": "sub_125bb0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00125bc8": {
+      "name": "sub_125bc8",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00125ca2": {
+      "name": "sub_125ca2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00125d52": {
+      "name": "overlay_top_menu_plugin_sce",
+      "grade": "proven",
+      "proof": "unique string attribution ('file://%s' is referenced only from this function)"
+    },
+    "00125e10": {
+      "name": "overlay_sce_vsh_shell_top_125e10",
+      "grade": "proven",
+      "proof": "unique string attribution ('m_systemAreaPanel' is referenced only from this function)"
+    },
+    "00125f50": {
+      "name": "overlay_sce_vsh_shell_top_init",
+      "grade": "proven",
+      "proof": "unique string attribution ('SystemAreaIconPSPlus' is referenced only from this function)"
+    },
+    "00126286": {
+      "name": "trophy_storage_native_call",
+      "grade": "proven",
+      "proof": "unique string attribution ('TrophyStorageNativeCall' is referenced only from this function)"
+    },
+    "0012637e": {
+      "name": "sub_12637e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001263da": {
+      "name": "uifont_ctor",
+      "grade": "proven",
+      "proof": "unique string attribution ('UIFont' is referenced only from this function)"
+    },
+    "001264a2": {
+      "name": "uicolor_ctor",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00126546": {
+      "name": "uicolor_ctor_126546",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001265e0": {
+      "name": "memory_stream_ctor",
+      "grade": "proven",
+      "proof": "unique string attribution ('MemoryStream' is referenced only from this function)"
+    },
+    "00126694": {
+      "name": "overlay_uimanager_sce_vsh_shell",
+      "grade": "proven",
+      "proof": "unique string attribution ('GetElement' is referenced only from this function)"
+    },
+    "00126794": {
+      "name": "monitor_sce_vsh_shell",
+      "grade": "proven",
+      "proof": "unique string attribution ('GetBigAppId' is referenced only from this function)"
+    },
+    "0012683e": {
+      "name": "shellui_sce_vsh_shell_monitor",
+      "grade": "proven",
+      "proof": "unique string attribution ('GetAppId' is referenced only from this function)"
+    },
+    "0012690e": {
+      "name": "overlay_uimanager_sce_vsh_shell_12690e",
+      "grade": "proven",
+      "proof": "unique string attribution ('CurrentScene' is referenced only from this function)"
+    },
+    "00126a8e": {
+      "name": "belize_aeolia_unknown_baikal",
+      "grade": "proven",
+      "proof": "unique string attribution ('Belize B0' is referenced only from this function)"
+    },
+    "00126b72": {
+      "name": "software_info_sce_vsh",
+      "grade": "proven",
+      "proof": "unique string attribution ('SystemSoftwareVersionInfo' is referenced only from this function)"
+    },
+    "00126bd0": {
+      "name": "hen_spoof",
+      "grade": "proven",
+      "proof": "unique string attribution ('HEN %x.%02x' is referenced only from this function)"
+    },
+    "00126c58": {
+      "name": "shellui_sce_vsh_shell_settings",
+      "grade": "proven",
+      "proof": "unique string attribution ('ButtonElementData' is referenced only from this function)"
+    },
+    "00126d3a": {
+      "name": "shellui_sce_vsh_shell_settings_126d3a",
+      "grade": "proven",
+      "proof": "unique string attribution ('LinkElementData' is referenced only from this function)"
+    },
+    "00126e42": {
+      "name": "shellui_sce_vsh_shell_settings_126e42",
+      "grade": "proven",
+      "proof": "unique string attribution ('BottomLabelElementData' is referenced only from this function)"
+    },
+    "00126eec": {
+      "name": "shellui_sce_vsh_shell_settings_126eec",
+      "grade": "proven",
+      "proof": "unique string attribution ('ToggleSwitchElementData' is referenced only from this function)"
+    },
+    "00126ffe": {
+      "name": "message_element_sce_vsh",
+      "grade": "proven",
+      "proof": "unique string attribution ('MessageElementData' is referenced only from this function)"
+    },
+    "001270de": {
+      "name": "overlay_uimanager_sce_vsh_shell_1270de",
+      "grade": "proven",
+      "proof": "unique string attribution ('ResetAllPages' is referenced only from this function)"
+    },
+    "00127130": {
+      "name": "utility_sce_vsh_shell",
+      "grade": "proven",
+      "proof": "unique string attribution ('EjectDisc' is referenced only from this function)"
+    },
+    "00127172": {
+      "name": "overlay_sce_vsh_shell_top_127172",
+      "grade": "proven",
+      "proof": "unique string attribution ('ContentsList' is referenced only from this function)"
+    },
+    "001272e0": {
+      "name": "overlay_uimanager_sce_vsh_shell_1272e0",
+      "grade": "proven",
+      "proof": "unique string attribution ('ResetMenuItem' is referenced only from this function)"
+    },
+    "00127352": {
+      "name": "overlay_uimanager_sce_vsh_shell_127352",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001273c4": {
+      "name": "overlay_uimanager_sce_vsh_shell_1273c4",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00127450": {
+      "name": "sub_127450",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00127460": {
+      "name": "overlay_uimanager_sce_vsh_shell_127460",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001274ec": {
+      "name": "sub_1274ec",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001274fc": {
+      "name": "shellui_sce_vsh_shell_settings_1274fc",
+      "grade": "proven",
+      "proof": "unique string attribution ('Style' is referenced only from this function)"
+    },
+    "00127646": {
+      "name": "custom_element_sce_vsh",
+      "grade": "proven",
+      "proof": "unique string attribution ('UserCustomElementData' is referenced only from this function)"
+    },
+    "001276ce": {
+      "name": "shellui_sce_vsh_shell_settings_1276ce",
+      "grade": "proven",
+      "proof": "unique string attribution ('TopLabelElementData' is referenced only from this function)"
+    },
+    "0012779d": {
+      "name": "machdep_upd",
+      "grade": "proven",
+      "proof": "unique string attribution ('machdep.upd_version' is referenced only from this function)"
+    },
+    "001277d3": {
+      "name": "kern_sdk",
+      "grade": "proven",
+      "proof": "unique string attribution ('kern.sdk_version' is referenced only from this function)"
+    },
+    "00127894": {
+      "name": "cheat_sub_127894",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00127937": {
+      "name": "bbb_bbbabbb",
+      "grade": "proven",
+      "proof": "unique string attribution ('BBBBBBBBBB@BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB>BBB?456789:;<=BBBABBB' is referenced only from this function)"
+    },
+    "00127a03": {
+      "name": "mount_sub_127a03",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00127b12": {
+      "name": "config_sub_127b12",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00127b39": {
+      "name": "cheat_sub_127b39",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00127bea": {
+      "name": "sub_127bea",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00127c32": {
+      "name": "mount_sub_127c32",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00127da2": {
+      "name": "cheat_sub_127da2",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00127ddc": {
+      "name": "sub_127ddc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00127e37": {
+      "name": "sub_127e37",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00127ef8": {
+      "name": "cheat_sub_127ef8",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00127fdc": {
+      "name": "sub_127fdc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00128018": {
+      "name": "sub_128018",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012807e": {
+      "name": "sub_12807e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001280d4": {
+      "name": "sub_1280d4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001280f2": {
+      "name": "sub_1280f2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00128110": {
+      "name": "sub_128110",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001281db": {
+      "name": "web_client_ssl_bypass_init",
+      "grade": "proven",
+      "proof": "unique string attribution ('######## [WebClient] SSL Bypass already initialized.\\n' is referenced only from this function)"
+    },
+    "00128357": {
+      "name": "certificate_verify",
+      "grade": "proven",
+      "proof": "unique string attribution ('CERTIFICATE_VERIFY_FAILED' is referenced only from this function)"
+    },
+    "00128378": {
+      "name": "net_web_client_get",
+      "grade": "proven",
+      "proof": "unique string attribution ('get_Headers' is referenced only from this function)"
+    },
+    "0012864f": {
+      "name": "update_accept_vnd_github_sha",
+      "grade": "proven",
+      "proof": "unique string attribution ('Accept: application/vnd.github.VERSION.sha' is referenced only from this function)"
+    },
+    "00128777": {
+      "name": "web_client_net_download",
+      "grade": "proven",
+      "proof": "unique string attribution ('DownloadFile' is referenced only from this function)"
+    },
+    "001288ac": {
+      "name": "sub_1288ac",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001288de": {
+      "name": "overlay_sub_1288de",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0012893e": {
+      "name": "sub_12893e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00128944": {
+      "name": "overlay_find_widget_name",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001289d4": {
+      "name": "overlay_find_widget_name_remove",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00128a8e": {
+      "name": "sub_128a8e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00128b41": {
+      "name": "sub_128b41",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00128b78": {
+      "name": "sub_128b78",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00128b87": {
+      "name": "sub_128b87",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00128cf8": {
+      "name": "sub_128cf8",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00128f2f": {
+      "name": "sub_128f2f",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00128ff3": {
+      "name": "sub_128ff3",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129079": {
+      "name": "sub_129079",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129112": {
+      "name": "sub_129112",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001291d2": {
+      "name": "sub_1291d2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001291e4": {
+      "name": "sub_1291e4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012920b": {
+      "name": "sub_12920b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129229": {
+      "name": "sub_129229",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129254": {
+      "name": "sub_129254",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001292ba": {
+      "name": "sub_1292ba",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001292f3": {
+      "name": "sub_1292f3",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129312": {
+      "name": "sub_129312",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129331": {
+      "name": "sub_129331",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001296b5": {
+      "name": "sub_1296b5",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012972c": {
+      "name": "sub_12972c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129788": {
+      "name": "sub_129788",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129794": {
+      "name": "sub_129794",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001297d5": {
+      "name": "sub_1297d5",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001297ee": {
+      "name": "sub_1297ee",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012981c": {
+      "name": "sub_12981c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001298cf": {
+      "name": "sub_1298cf",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001298ee": {
+      "name": "sub_1298ee",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012999e": {
+      "name": "sub_12999e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129a18": {
+      "name": "cheat_sub_129a18",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00129a47": {
+      "name": "cheat_sub_129a47",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00129a50": {
+      "name": "cheat_sub_129a50",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00129a61": {
+      "name": "cheat_sub_129a61",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00129a78": {
+      "name": "cheat_sub_129a78",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00129a94": {
+      "name": "sub_129a94",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129aab": {
+      "name": "sub_129aab",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129aca": {
+      "name": "sub_129aca",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129aea": {
+      "name": "sub_129aea",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129be9": {
+      "name": "sub_129be9",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129c0d": {
+      "name": "sub_129c0d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00129c76": {
+      "name": "sub_129c76",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012a19c": {
+      "name": "cheat_sub_12a19c",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0012a245": {
+      "name": "sub_12a245",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012a2e6": {
+      "name": "sub_12a2e6",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012a323": {
+      "name": "cheat_sub_12a323",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0012a48c": {
+      "name": "cheat_sub_12a48c",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0012a4ae": {
+      "name": "sub_12a4ae",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012a4e0": {
+      "name": "sub_12a4e0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012a946": {
+      "name": "sub_12a946",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012aec7": {
+      "name": "sub_12aec7",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012b21c": {
+      "name": "sub_12b21c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012b7b3": {
+      "name": "sub_12b7b3",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012b847": {
+      "name": "sub_12b847",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012b8c7": {
+      "name": "sub_12b8c7",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012b92b": {
+      "name": "sub_12b92b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012ba68": {
+      "name": "sub_12ba68",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012bbc5": {
+      "name": "sub_12bbc5",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012bcfb": {
+      "name": "sub_12bcfb",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012bdb6": {
+      "name": "sub_12bdb6",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012be06": {
+      "name": "sub_12be06",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012be1d": {
+      "name": "sub_12be1d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012bea8": {
+      "name": "sub_12bea8",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012bf13": {
+      "name": "sub_12bf13",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012bf4b": {
+      "name": "sub_12bf4b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012c031": {
+      "name": "sub_12c031",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012c0a8": {
+      "name": "sub_12c0a8",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012c172": {
+      "name": "sub_12c172",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012c58a": {
+      "name": "sub_12c58a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012ce37": {
+      "name": "sub_12ce37",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012ce8f": {
+      "name": "sub_12ce8f",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012d402": {
+      "name": "sub_12d402",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012d54a": {
+      "name": "zn4_mono6_invoke_ip10_12d54a",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0012d58e": {
+      "name": "sub_12d58e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012d66b": {
+      "name": "sub_12d66b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012d740": {
+      "name": "sub_12d740",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012d7b6": {
+      "name": "sub_12d7b6",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012d892": {
+      "name": "sub_12d892",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012d93f": {
+      "name": "sub_12d93f",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012e31c": {
+      "name": "sub_12e31c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012e454": {
+      "name": "sub_12e454",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012e478": {
+      "name": "sub_12e478",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012e654": {
+      "name": "sub_12e654",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012e6f4": {
+      "name": "sub_12e6f4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012e772": {
+      "name": "sub_12e772",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012e7eb": {
+      "name": "sub_12e7eb",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012e858": {
+      "name": "sub_12e858",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012e94d": {
+      "name": "sub_12e94d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012e969": {
+      "name": "sub_12e969",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012ea46": {
+      "name": "sub_12ea46",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0012ed1b": {
+      "name": "sub_12ed1b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001302e3": {
+      "name": "sub_1302e3",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001305fc": {
+      "name": "sub_1305fc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001306e7": {
+      "name": "sub_1306e7",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001309e2": {
+      "name": "sub_1309e2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001309f9": {
+      "name": "sub_1309f9",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00130a72": {
+      "name": "sub_130a72",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00130b22": {
+      "name": "sub_130b22",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00130c52": {
+      "name": "sub_130c52",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00130c60": {
+      "name": "sub_130c60",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00130d90": {
+      "name": "sub_130d90",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00130e81": {
+      "name": "sub_130e81",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00130ebd": {
+      "name": "sub_130ebd",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00130f27": {
+      "name": "sub_130f27",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00130f78": {
+      "name": "sub_130f78",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00131239": {
+      "name": "sub_131239",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001315c9": {
+      "name": "sub_1315c9",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001315ef": {
+      "name": "sub_1315ef",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00131933": {
+      "name": "sub_131933",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00131a4a": {
+      "name": "sub_131a4a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00131aff": {
+      "name": "sub_131aff",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00131b0a": {
+      "name": "sub_131b0a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00131b76": {
+      "name": "sub_131b76",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00131cc0": {
+      "name": "sub_131cc0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00131de4": {
+      "name": "sub_131de4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0013263a": {
+      "name": "sub_13263a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00132683": {
+      "name": "sub_132683",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00132ffc": {
+      "name": "sub_132ffc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0013303f": {
+      "name": "sub_13303f",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00133159": {
+      "name": "sub_133159",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00133c98": {
+      "name": "sub_133c98",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00133f6c": {
+      "name": "sub_133f6c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00133f7a": {
+      "name": "sub_133f7a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00134093": {
+      "name": "sub_134093",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0013409e": {
+      "name": "sub_13409e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00134588": {
+      "name": "sub_134588",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001345c0": {
+      "name": "sub_1345c0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00134971": {
+      "name": "sub_134971",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00134986": {
+      "name": "sub_134986",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00134a12": {
+      "name": "sub_134a12",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00134b3c": {
+      "name": "sub_134b3c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00134c41": {
+      "name": "sub_134c41",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00135123": {
+      "name": "sub_135123",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00135150": {
+      "name": "sub_135150",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001351a6": {
+      "name": "sub_1351a6",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00135676": {
+      "name": "sub_135676",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001358e2": {
+      "name": "sub_1358e2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00135a9a": {
+      "name": "sub_135a9a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00135b8f": {
+      "name": "sub_135b8f",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00135c3f": {
+      "name": "sub_135c3f",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00135ce5": {
+      "name": "sub_135ce5",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00136100": {
+      "name": "sub_136100",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001366bb": {
+      "name": "sub_1366bb",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0013674b": {
+      "name": "sub_13674b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001368c2": {
+      "name": "sub_1368c2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00136940": {
+      "name": "sub_136940",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00136a77": {
+      "name": "sub_136a77",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00136cb4": {
+      "name": "sub_136cb4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00136dde": {
+      "name": "sub_136dde",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0013700c": {
+      "name": "sub_13700c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001370ae": {
+      "name": "sub_1370ae",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00137506": {
+      "name": "sub_137506",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00137659": {
+      "name": "sub_137659",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001377f2": {
+      "name": "sub_1377f2",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0013794c": {
+      "name": "sub_13794c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00137b43": {
+      "name": "sub_137b43",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00137bc3": {
+      "name": "sub_137bc3",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00137cba": {
+      "name": "sub_137cba",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00137db3": {
+      "name": "patches_xml",
+      "grade": "proven",
+      "proof": "unique string attribution ('patches/xml/' is referenced only from this function)"
+    },
+    "00137e46": {
+      "name": "sub_137e46",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00137eda": {
+      "name": "cheat_sub_137eda",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00137f5a": {
+      "name": "cheat_sub_137f5a",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00137ff8": {
+      "name": "cheat_sub_137ff8",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00138095": {
+      "name": "overlay_sub_138095",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "001380ed": {
+      "name": "overlay_sub_1380ed",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00138145": {
+      "name": "overlay_sub_138145",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "001381a0": {
+      "name": "overlay_sub_1381a0",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "001381ec": {
+      "name": "shellui_sub_1381ec",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00138251": {
+      "name": "sub_138251",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001382a9": {
+      "name": "overlay_sub_1382a9",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00138305": {
+      "name": "overlay_sub_138305",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0013835e": {
+      "name": "sub_13835e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0013839c": {
+      "name": "sub_13839c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001383dc": {
+      "name": "sub_1383dc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00138434": {
+      "name": "sub_138434",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00138475": {
+      "name": "overlay_sub_138475",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "001384c3": {
+      "name": "sub_1384c3",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0013850a": {
+      "name": "overlay_sub_13850a",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00138534": {
+      "name": "overlay_sub_138534",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0013855f": {
+      "name": "sub_13855f",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001385c9": {
+      "name": "overlay_sub_1385c9",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "001385f1": {
+      "name": "sub_1385f1",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00138656": {
+      "name": "sub_138656",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00138681": {
+      "name": "sub_138681",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001386e0": {
+      "name": "sysinfo_sub_1386e0",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "0013870b": {
+      "name": "sub_13870b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0013876d": {
+      "name": "sub_13876d",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00138797": {
+      "name": "overlay_sub_138797",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "001387fa": {
+      "name": "fps",
+      "grade": "proven",
+      "proof": "unique string attribution ('FPS: %.2lf' is referenced only from this function)"
+    },
+    "001388a8": {
+      "name": "address",
+      "grade": "proven",
+      "proof": "unique string attribution ('IP Address: %s' is referenced only from this function)"
+    },
+    "00138934": {
+      "name": "zn4_mono12_set_property_thread",
+      "grade": "proven",
+      "proof": "unique string attribution ('Thread Count: %i' is referenced only from this function)"
+    },
+    "001389a4": {
+      "name": "sysinfo_soc",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00138a14": {
+      "name": "sysinfo_cpu",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00138a84": {
+      "name": "cpu_usage_average_neo",
+      "grade": "proven",
+      "proof": "unique string attribution ('CPU Usage Average: %2.0f%%  ( Neo Mode )' is referenced only from this function)"
+    },
+    "00138b06": {
+      "name": "cpu_usage",
+      "grade": "proven",
+      "proof": "unique string attribution ('CPU Usage: %2.0f%%  (%2.0f%% %2.0f%% %2.0f%% %2.0f%% %2.0f%% %2.0f%% %2.0f%% )' is referenced only from this function)"
+    },
+    "00138bb8": {
+      "name": "vram_usage",
+      "grade": "proven",
+      "proof": "unique string attribution ('VRAM: %2.0f%%  ( %u MB / %u MB )' is referenced only from this function)"
+    },
+    "00138c3a": {
+      "name": "sub_138c3a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00138cbb": {
+      "name": "overlay_sub_138cbb",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00138cfe": {
+      "name": "sub_138cfe",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00138d61": {
+      "name": "sub_138d61",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00138d8c": {
+      "name": "sub_138d8c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00138dee": {
+      "name": "get",
+      "grade": "proven",
+      "proof": "unique string attribution ('GetValue' is referenced only from this function)"
+    },
+    "00138f0a": {
+      "name": "config_sub_138f0a",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00138f8a": {
+      "name": "overlay_sub_138f8a",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00138fb3": {
+      "name": "overlay_sub_138fb3",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00139033": {
+      "name": "sub_139033",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00139098": {
+      "name": "overlay_sub_139098",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "001390bf": {
+      "name": "overlay_sub_1390bf",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "001390ff": {
+      "name": "sub_1390ff",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c194": {
+      "name": "self",
+      "grade": "proven",
+      "proof": "unique string attribution ('.self' is referenced only from this function)"
+    },
+    "0018c20c": {
+      "name": "sub_18c20c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c304": {
+      "name": "sub_18c304",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c374": {
+      "name": "sub_18c374",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c474": {
+      "name": "sub_18c474",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c6b4": {
+      "name": "sub_18c6b4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c714": {
+      "name": "sub_18c714",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c824": {
+      "name": "sub_18c824",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c830": {
+      "name": "sub_18c830",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c83c": {
+      "name": "sub_18c83c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c848": {
+      "name": "sub_18c848",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c854": {
+      "name": "sub_18c854",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c86c": {
+      "name": "sub_18c86c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c884": {
+      "name": "sub_18c884",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c890": {
+      "name": "sub_18c890",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c89c": {
+      "name": "sub_18c89c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c8a8": {
+      "name": "sub_18c8a8",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c8b4": {
+      "name": "sub_18c8b4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c8c0": {
+      "name": "sub_18c8c0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c8cc": {
+      "name": "sub_18c8cc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c8f0": {
+      "name": "sub_18c8f0",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c904": {
+      "name": "sub_18c904",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c934": {
+      "name": "sub_18c934",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018c994": {
+      "name": "sub_18c994",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018caa4": {
+      "name": "fstype_fspath_large_static",
+      "grade": "proven",
+      "proof": "unique string attribution ('fstype' is referenced only from this function)"
+    },
+    "0018cc14": {
+      "name": "extensions_mdtm_mlst_unique",
+      "grade": "proven",
+      "proof": "unique string attribution ('211-Extensions:\\r\\n' is referenced only from this function)"
+    },
+    "0018d05c": {
+      "name": "syntax_resuming_parse",
+      "grade": "proven",
+      "proof": "unique string attribution ('350 Resuming at %lld.\\r\\n' is referenced only from this function)"
+    },
+    "0018d304": {
+      "name": "crypto_decrypt_mtproc",
+      "grade": "proven",
+      "proof": "unique string attribution ('DECRYPT' is referenced only from this function)"
+    },
+    "0018d96c": {
+      "name": "mount_mnt_proc_create",
+      "grade": "proven",
+      "proof": "unique string attribution ('/mnt/proc' is referenced only from this function)"
+    },
+    "0018da74": {
+      "name": "sub_18da74",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018db34": {
+      "name": "unique_modify_unix_owner",
+      "grade": "proven",
+      "proof": "unique string attribution ('type;' is referenced only from this function)"
+    },
+    "0018dd84": {
+      "name": "command_implemented_parameter_syntax",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0018de24": {
+      "name": "unique_modify_unix_owner_18de24",
+      "grade": "proven",
+      "proof": "unique string attribution ('type=file;' is referenced only from this function)"
+    },
+    "0018e2cc": {
+      "name": "crypto_self_decryption_enabled_disabled",
+      "grade": "proven",
+      "proof": "unique string attribution ('200 SELF decryption enabled.\\r\\n' is referenced only from this function)"
+    },
+    "0018e364": {
+      "name": "ftp_port",
+      "grade": "proven",
+      "proof": "unique string attribution ('FTP Port %u already in use' is referenced only from this function)"
+    },
+    "0018e614": {
+      "name": "sub_18e614",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018e8c4": {
+      "name": "action",
+      "grade": "proven",
+      "proof": "unique string attribution ('213 %d%02d%02d%02d%02d%02d\\r\\n' is referenced only from this function)"
+    },
+    "0018e9d4": {
+      "name": "action_listing",
+      "grade": "proven",
+      "proof": "unique string attribution ('250-Listing %s\\r\\n' is referenced only from this function)"
+    },
+    "0018eb14": {
+      "name": "action_18eb14",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0018eca4": {
+      "name": "sub_18eca4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018eea4": {
+      "name": "sub_18eea4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0018f564": {
+      "name": "directory_action_ctor",
+      "grade": "proven",
+      "proof": "unique string attribution ('257 \"%s\" is the current directory.\\r\\n' is referenced only from this function)"
+    },
+    "0018f6f4": {
+      "name": "action_syntax",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0018f894": {
+      "name": "chmod_command_implemented_parameter",
+      "grade": "proven",
+      "proof": "unique string attribution ('CHMOD' is referenced only from this function)"
+    },
+    "0018fa6c": {
+      "name": "entering_passive_action",
+      "grade": "proven",
+      "proof": "unique string attribution ('227 Entering Passive Mode (%hhu,%hhu,%hhu,%hhu,%hhu,%hhu).\\r\\n' is referenced only from this function)"
+    },
+    "0018fc5c": {
+      "name": "ftp_gold_hen_server_parse",
+      "grade": "proven",
+      "proof": "unique string attribution ('220 GoldHEN FTP server v2.2\\r\\n' is referenced only from this function)"
+    },
+    "0018ff74": {
+      "name": "open_connection_closing_action",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001901d4": {
+      "name": "action_1901d4",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001902e4": {
+      "name": "action_name_allowed",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001903fc": {
+      "name": "action_pending_further_information",
+      "grade": "proven",
+      "proof": "unique string attribution ('350 Requested file action pending further information.\\r\\n' is referenced only from this function)"
+    },
+    "00190534": {
+      "name": "action_directory_empty",
+      "grade": "proven",
+      "proof": "unique string attribution ('550 Directory not empty.\\r\\n' is referenced only from this function)"
+    },
+    "00190674": {
+      "name": "action_190674",
+      "grade": "proven",
+      "proof": "unique string attribution ('213 %ld\\r\\n' is referenced only from this function)"
+    },
+    "0019084c": {
+      "name": "action_19084c",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001909a4": {
+      "name": "open_connection_action_closing",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00190c34": {
+      "name": "action_argument_directory_open",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00190e74": {
+      "name": "open_connection_closing_action_190e74",
+      "grade": "proven",
+      "proof": "unique string attribution ('452 Requested action not taken. Insufficient storage space in system.\\r\\n' is referenced only from this function)"
+    },
+    "00191174": {
+      "name": "action_name_allowed_191174",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00191274": {
+      "name": "action_name_allowed_191274",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0019137c": {
+      "name": "open_connection_closed_transfer",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00191664": {
+      "name": "action_ftp",
+      "grade": "proven",
+      "proof": "unique string attribution ('/user/temp/ftp_temp_file_%d_%d' is referenced only from this function)"
+    },
+    "001918c4": {
+      "name": "sub_1918c4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001919a4": {
+      "name": "action_open_connection_argument",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00191e14": {
+      "name": "sub_191e14",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00191ec4": {
+      "name": "sub_191ec4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00191ed4": {
+      "name": "sub_191ed4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00191fd4": {
+      "name": "sub_191fd4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00191fe4": {
+      "name": "sub_191fe4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001920e4": {
+      "name": "ftp_sub_1920e4",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "001921c4": {
+      "name": "sub_1921c4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001921d4": {
+      "name": "sub_1921d4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001921fc": {
+      "name": "sub_1921fc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00192224": {
+      "name": "thread_libkernel_sprx_sysctlbyname_sce_192224",
+      "grade": "proven",
+      "proof": "unique string attribution ('scePthreadJoin' is referenced only from this function)"
+    },
+    "001928b4": {
+      "name": "sub_1928b4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00192944": {
+      "name": "sub_192944",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001929d4": {
+      "name": "ftp_listening_port_get",
+      "grade": "proven",
+      "proof": "unique string attribution ('FTP listening on\\nIP %s port %i' is referenced only from this function)"
+    },
+    "00192ae4": {
+      "name": "ftp_shutting",
+      "grade": "proven",
+      "proof": "unique string attribution ('FTP is shutting down...' is referenced only from this function)"
+    },
+    "00192c4c": {
+      "name": "gold_hen_kef_ftp",
+      "grade": "proven",
+      "proof": "unique string attribution ('GoldHEN_KEF_Thread' is referenced only from this function)"
+    },
+    "00192cfc": {
+      "name": "update_ps4_pup_net",
+      "grade": "proven",
+      "proof": "unique string attribution ('/update/PS4UPDATE.PUP' is referenced only from this function)"
+    },
+    "00192df3": {
+      "name": "sub_192df3",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00192dff": {
+      "name": "sub_192dff",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00192e0b": {
+      "name": "sub_192e0b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00193e4d": {
+      "name": "ods_dwc_dfnk_193e4d",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "00194a37": {
+      "name": "sub_194a37",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001950f9": {
+      "name": "plugin_sub_1950f9",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00195112": {
+      "name": "sub_195112",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0019512b": {
+      "name": "sub_19512b",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0019513c": {
+      "name": "sub_19513c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001951c7": {
+      "name": "sub_1951c7",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00195268": {
+      "name": "sub_195268",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00195298": {
+      "name": "sub_195298",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00195318": {
+      "name": "sub_195318",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0019533a": {
+      "name": "sub_19533a",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001955f8": {
+      "name": "sub_1955f8",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00195613": {
+      "name": "sub_195613",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00195631": {
+      "name": "libkernel_sprx_web_sce",
+      "grade": "proven",
+      "proof": "unique string attribution ('sceKernelDlsym' is referenced only from this function)"
+    },
+    "001958cf": {
+      "name": "plugin_sub_1958cf",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00195933": {
+      "name": "sub_195933",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001959b8": {
+      "name": "plugin_plugins_loader_entry_path_load",
+      "grade": "proven",
+      "proof": "unique string attribution ('[GoldHEN] <Plugins Loader> Skipping entry (%s)\\n' is referenced only from this function)"
+    },
+    "00195e08": {
+      "name": "plugin_plugins_loader_initialise_config_load",
+      "grade": "proven",
+      "proof": "unique string attribution ('[GoldHEN] <Plugins Loader> Failed to initialise\\n' is referenced only from this function)"
+    },
+    "0019609c": {
+      "name": "sub_19609c",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00196ad4": {
+      "name": "binloader_payloader_jailbroken_target_proc_load",
+      "grade": "proven",
+      "proof": "unique string attribution ('<payloader> found and jailbroken target process [proc: %s - pid: %d]' is referenced only from this function)"
+    },
+    "00196db4": {
+      "name": "binloader_gold_hen_bin_loader_load_196db4",
+      "grade": "proven",
+      "proof": "unique string attribution ('GoldHEN_BinLoader' is referenced only from this function)"
+    },
+    "001970c4": {
+      "name": "sub_1970c4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00197184": {
+      "name": "bad_request_http_access",
+      "grade": "proven",
+      "proof": "unique string attribution ('Bad Request' is referenced only from this function)"
+    },
+    "00197384": {
+      "name": "get_post_payload_payloader_load",
+      "grade": "proven",
+      "proof": "unique string attribution ('GET /status ' is referenced only from this function)"
+    },
+    "00197fe4": {
+      "name": "sub_197fe4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00198004": {
+      "name": "sub_198004",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00198034": {
+      "name": "binloader_sub_198034",
+      "grade": "hypothesis",
+      "proof": "inherited from a call-graph neighbour only"
+    },
+    "00198684": {
+      "name": "sub_198684",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001986c4": {
+      "name": "sub_1986c4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001986e4": {
+      "name": "sub_1986e4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00198704": {
+      "name": "sub_198704",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00198724": {
+      "name": "sub_198724",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00198744": {
+      "name": "sub_198744",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00198764": {
+      "name": "sub_198764",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001987e4": {
+      "name": "sub_1987e4",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "00198884": {
+      "name": "sub_198884",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "001992fc": {
+      "name": "sub_1992fc",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    },
+    "0019931c": {
+      "name": "libkernel_sprx",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "0019941c": {
+      "name": "thread_sce_pthread_mutex_init",
+      "grade": "supported",
+      "proof": "shared string evidence: the strings appear elsewhere"
+    },
+    "001999ec": {
+      "name": "klog_dev",
+      "grade": "proven",
+      "proof": "unique string attribution ('/dev/klog' is referenced only from this function)"
+    },
+    "00199adc": {
+      "name": "klog_klogsrv_server_port",
+      "grade": "proven",
+      "proof": "unique string attribution ('klogsrv' is referenced only from this function)"
+    },
+    "0019a00e": {
+      "name": "sub_19a00e",
+      "grade": "hypothesis",
+      "proof": "address only: no behavioral evidence in the artifact"
+    }
+  }
+}

@@ -1,0 +1,6238 @@
+{
+ "source_sha256": "6326af6018feb034e96ed2f9e3a844ea1983feb7864f56501306b150f7078fa0",
+ "image_sha256": "15ea25d9a63a10a70959115ac42bcc6c08d4c656641e2aec3499009adea50edd",
+ "image_bytes": 640536,
+ "functions": 894,
+ "instructions": 57843,
+ "methods": {
+  "mnemonic": 44130,
+  "mnemonic-rip-symbolic": 4715,
+  "branch": 0,
+  "branch-near": 4431,
+  "branch-short": 4455,
+  "byte": 112
+ },
+ "demotions": {
+  "0x1025b0": "string-prefix",
+  "0x1025d5": "string-prefix",
+  "0x10364d": "string-prefix",
+  "0x103659": "string-prefix",
+  "0x10391d": "string-prefix",
+  "0x103942": "string-prefix",
+  "0x106289": "string-prefix",
+  "0x1067af": "string-prefix",
+  "0x106f90": "string-prefix",
+  "0x1075ab": "string-prefix",
+  "0x107bdd": "string-prefix",
+  "0x10820f": "string-prefix",
+  "0x108847": "string-prefix",
+  "0x108e7f": "string-prefix",
+  "0x1094b7": "string-prefix",
+  "0x109aef": "string-prefix",
+  "0x10a127": "string-prefix",
+  "0x10a75f": "string-prefix",
+  "0x10ad97": "string-prefix",
+  "0x10b3cf": "string-prefix",
+  "0x10ba07": "string-prefix",
+  "0x10c03f": "string-prefix",
+  "0x10c677": "string-prefix",
+  "0x10cc77": "string-prefix",
+  "0x10d297": "string-prefix",
+  "0x10d8b7": "string-prefix",
+  "0x10dede": "string-prefix",
+  "0x10e522": "string-prefix",
+  "0x10eb66": "string-prefix",
+  "0x10f18d": "string-prefix",
+  "0x10f7ae": "string-prefix",
+  "0x10fdec": "string-prefix",
+  "0x11042a": "string-prefix",
+  "0x110a68": "string-prefix",
+  "0x1110a6": "string-prefix",
+  "0x1116c7": "string-prefix",
+  "0x111d05": "string-prefix",
+  "0x112343": "string-prefix",
+  "0x11297b": "string-prefix",
+  "0x112fb3": "string-prefix",
+  "0x1135ce": "string-prefix",
+  "0x114d1c": "string-prefix",
+  "0x114d2d": "string-prefix",
+  "0x114fa4": "string-prefix",
+  "0x11566e": "string-prefix",
+  "0x115cbc": "string-prefix",
+  "0x115d90": "string-prefix",
+  "0x115e6f": "string-prefix",
+  "0x116000": "string-prefix",
+  "0x1164a0": "string-prefix",
+  "0x11657e": "string-prefix",
+  "0x11672a": "string-prefix",
+  "0x116d80": "string-prefix",
+  "0x116e5e": "string-prefix",
+  "0x116f74": "string-prefix",
+  "0x1173e2": "string-prefix",
+  "0x118edf": "string-prefix",
+  "0x118f2e": "string-prefix",
+  "0x1199ce": "string-prefix",
+  "0x119d6a": "string-prefix",
+  "0x11ad6f": "string-prefix",
+  "0x11b5eb": "string-prefix",
+  "0x11f759": "string-prefix",
+  "0x120990": "string-prefix",
+  "0x120ba7": "string-prefix",
+  "0x120bb4": "string-prefix",
+  "0x120bc6": "string-prefix",
+  "0x121144": "string-prefix",
+  "0x121f14": "string-prefix",
+  "0x124ef6": "string-prefix",
+  "0x124f0c": "string-prefix",
+  "0x1278bc": "string-prefix",
+  "0x127a99": "string-prefix",
+  "0x12ebdd": "string-prefix",
+  "0x134654": "string-prefix",
+  "0x1366d4": "string-prefix",
+  "0x137c3e": "string-prefix",
+  "0x137c4a": "string-prefix",
+  "0x137d4b": "string-prefix",
+  "0x137ddb": "string-prefix",
+  "0x137f85": "string-prefix",
+  "0x137fb8": "string-prefix",
+  "0x137fe1": "string-prefix",
+  "0x138023": "string-prefix",
+  "0x138056": "string-prefix",
+  "0x13807f": "string-prefix",
+  "0x18c318": "slot-encoding",
+  "0x18c34b": "slot-encoding",
+  "0x18c67b": "slot-encoding",
+  "0x18d319": "string-prefix",
+  "0x18e45d": "slot-encoding",
+  "0x18fda5": "slot-encoding",
+  "0x1914da": "slot-encoding",
+  "0x191910": "slot-encoding",
+  "0x191abc": "slot-encoding",
+  "0x191c5c": "slot-encoding",
+  "0x191f18": "slot-encoding",
+  "0x191f2e": "slot-encoding",
+  "0x191f5a": "slot-encoding",
+  "0x1928ee": "slot-encoding",
+  "0x1928fc": "slot-encoding",
+  "0x195a5c": "string-prefix",
+  "0x195c9c": "string-prefix",
+  "0x196011": "string-prefix",
+  "0x196e0e": "slot-encoding",
+  "0x196e62": "slot-encoding",
+  "0x1970f2": "slot-encoding",
+  "0x1986a2": "slot-encoding",
+  "0x19881e": "slot-encoding",
+  "0x19882c": "slot-encoding",
+  "0x199a18": "string-prefix",
+  "0x199d5d": "slot-encoding"
+ },
+ "tree": {
+  "files": [
+   {
+    "file": "00100005_f_plugin_sce_sysmodule_preload_libkernel_load.S",
+    "address": 1048581,
+    "bytes": 472
+   },
+   {
+    "file": "001001dd_f_sub_1001dd.S",
+    "address": 1049053,
+    "bytes": 66
+   },
+   {
+    "file": "0010021f_f_sub_10021f.S",
+    "address": 1049119,
+    "bytes": 204
+   },
+   {
+    "file": "001002eb_f_sub_1002eb.S",
+    "address": 1049323,
+    "bytes": 153
+   },
+   {
+    "file": "00100384_f_sub_100384.S",
+    "address": 1049476,
+    "bytes": 29
+   },
+   {
+    "file": "001007f0_f_sub_1007f0.S",
+    "address": 1050608,
+    "bytes": 115
+   },
+   {
+    "file": "00100863_f_sub_100863.S",
+    "address": 1050723,
+    "bytes": 145
+   },
+   {
+    "file": "00100945_f_install_fake_pkg.S",
+    "address": 1050949,
+    "bytes": 405
+   },
+   {
+    "file": "00100b26_f_sub_100b26.S",
+    "address": 1051430,
+    "bytes": 61
+   },
+   {
+    "file": "00100b63_f_sub_100b63.S",
+    "address": 1051491,
+    "bytes": 241
+   },
+   {
+    "file": "00100c54_f_sub_100c54.S",
+    "address": 1051732,
+    "bytes": 88
+   },
+   {
+    "file": "00100cac_f_sub_100cac.S",
+    "address": 1051820,
+    "bytes": 412
+   },
+   {
+    "file": "00100e48_f_sub_100e48.S",
+    "address": 1052232,
+    "bytes": 39
+   },
+   {
+    "file": "00100f92_f_install_fake_self.S",
+    "address": 1052562,
+    "bytes": 441
+   },
+   {
+    "file": "0010114b_f_ods_dwc_dfnk.S",
+    "address": 1053003,
+    "bytes": 1562
+   },
+   {
+    "file": "00101765_f_sub_101765.S",
+    "address": 1054565,
+    "bytes": 199
+   },
+   {
+    "file": "00101873_f_sub_101873.S",
+    "address": 1054835,
+    "bytes": 227
+   },
+   {
+    "file": "001019fc_f_sub_1019fc.S",
+    "address": 1055228,
+    "bytes": 126
+   },
+   {
+    "file": "00101a7a_f_sub_101a7a.S",
+    "address": 1055354,
+    "bytes": 16
+   },
+   {
+    "file": "00101a8a_f_sub_101a8a.S",
+    "address": 1055370,
+    "bytes": 19
+   },
+   {
+    "file": "00101a9d_f_sub_101a9d.S",
+    "address": 1055389,
+    "bytes": 260
+   },
+   {
+    "file": "00101ba1_f_sub_101ba1.S",
+    "address": 1055649,
+    "bytes": 149
+   },
+   {
+    "file": "00101c36_f_sub_101c36.S",
+    "address": 1055798,
+    "bytes": 264
+   },
+   {
+    "file": "00101d3e_f_sub_101d3e.S",
+    "address": 1056062,
+    "bytes": 16
+   },
+   {
+    "file": "00101d4e_f_sub_101d4e.S",
+    "address": 1056078,
+    "bytes": 16
+   },
+   {
+    "file": "00101d67_f_sub_101d67.S",
+    "address": 1056103,
+    "bytes": 228
+   },
+   {
+    "file": "00101e4b_f_sub_101e4b.S",
+    "address": 1056331,
+    "bytes": 94
+   },
+   {
+    "file": "00102023_f_sub_102023.S",
+    "address": 1056803,
+    "bytes": 16
+   },
+   {
+    "file": "00102033_f_sub_102033.S",
+    "address": 1056819,
+    "bytes": 16
+   },
+   {
+    "file": "0010207b_f_sub_10207b.S",
+    "address": 1056891,
+    "bytes": 83
+   },
+   {
+    "file": "001020ce_f_sub_1020ce.S",
+    "address": 1056974,
+    "bytes": 173
+   },
+   {
+    "file": "0010217b_f_sub_10217b.S",
+    "address": 1057147,
+    "bytes": 124
+   },
+   {
+    "file": "001022b5_f_sub_1022b5.S",
+    "address": 1057461,
+    "bytes": 35
+   },
+   {
+    "file": "001022d8_f_sub_1022d8.S",
+    "address": 1057496,
+    "bytes": 87
+   },
+   {
+    "file": "0010232f_f_sub_10232f.S",
+    "address": 1057583,
+    "bytes": 70
+   },
+   {
+    "file": "00102410_f_sub_102410.S",
+    "address": 1057808,
+    "bytes": 62
+   },
+   {
+    "file": "0010244e_f_sub_10244e.S",
+    "address": 1057870,
+    "bytes": 197
+   },
+   {
+    "file": "00102534_f_sub_102534.S",
+    "address": 1058100,
+    "bytes": 196
+   },
+   {
+    "file": "001025f8_f_goldhen_entry.S",
+    "address": 1058296,
+    "bytes": 140
+   },
+   {
+    "file": "00102695_f_install_testkit_fake_activation_patches.S",
+    "address": 1058453,
+    "bytes": 952
+   },
+   {
+    "file": "00102a4d_f_shellcore_sce_shell_core_patches.S",
+    "address": 1059405,
+    "bytes": 1185
+   },
+   {
+    "file": "00102eee_f_shellui_sce_shell_exe_sprx.S",
+    "address": 1060590,
+    "bytes": 394
+   },
+   {
+    "file": "00103078_f_remoteplay_sce_remote_play_patches.S",
+    "address": 1060984,
+    "bytes": 311
+   },
+   {
+    "file": "001031af_f_shellui_sce_shell.S",
+    "address": 1061295,
+    "bytes": 42
+   },
+   {
+    "file": "0010325a_f_sce_cloud_client_daemo.S",
+    "address": 1061466,
+    "bytes": 53
+   },
+   {
+    "file": "0010328f_f_sce_cloud_client_daemo_10328f.S",
+    "address": 1061519,
+    "bytes": 53
+   },
+   {
+    "file": "001032c4_f_sce_cloud_client_daemo_1032c4.S",
+    "address": 1061572,
+    "bytes": 46
+   },
+   {
+    "file": "001032f2_f_sub_1032f2.S",
+    "address": 1061618,
+    "bytes": 20
+   },
+   {
+    "file": "00103306_f_exec_end.S",
+    "address": 1061638,
+    "bytes": 53
+   },
+   {
+    "file": "0010333b_f_sub_10333b.S",
+    "address": 1061691,
+    "bytes": 183
+   },
+   {
+    "file": "001033f2_f_sub_1033f2.S",
+    "address": 1061874,
+    "bytes": 110
+   },
+   {
+    "file": "00103460_f_title_content_category_ver.S",
+    "address": 1061984,
+    "bytes": 420
+   },
+   {
+    "file": "00103604_f_sce_party_daemon_png.S",
+    "address": 1062404,
+    "bytes": 667
+   },
+   {
+    "file": "001038a4_f_sub_1038a4.S",
+    "address": 1063076,
+    "bytes": 193
+   },
+   {
+    "file": "00103965_f_shellui_sub_103965.S",
+    "address": 1063269,
+    "bytes": 107
+   },
+   {
+    "file": "001039d0_f_sub_1039d0.S",
+    "address": 1063376,
+    "bytes": 31
+   },
+   {
+    "file": "001039ef_f_sub_1039ef.S",
+    "address": 1063407,
+    "bytes": 292
+   },
+   {
+    "file": "00103b13_f_sub_103b13.S",
+    "address": 1063699,
+    "bytes": 288
+   },
+   {
+    "file": "00103c33_f_sub_103c33.S",
+    "address": 1063987,
+    "bytes": 247
+   },
+   {
+    "file": "00103d2a_f_sub_103d2a.S",
+    "address": 1064234,
+    "bytes": 12
+   },
+   {
+    "file": "00103d36_f_sub_103d36.S",
+    "address": 1064246,
+    "bytes": 15
+   },
+   {
+    "file": "00103d45_f_sub_103d45.S",
+    "address": 1064261,
+    "bytes": 209
+   },
+   {
+    "file": "00103e16_f_sub_103e16.S",
+    "address": 1064470,
+    "bytes": 95
+   },
+   {
+    "file": "00103e75_f_sub_103e75.S",
+    "address": 1064565,
+    "bytes": 107
+   },
+   {
+    "file": "00103ee0_f_libkernel_sprx_web.S",
+    "address": 1064672,
+    "bytes": 1130
+   },
+   {
+    "file": "0010434a_f_sub_10434a.S",
+    "address": 1065802,
+    "bytes": 219
+   },
+   {
+    "file": "00104425_f_libkernel_sprx_web_104425.S",
+    "address": 1066021,
+    "bytes": 688
+   },
+   {
+    "file": "001046d5_f_libkernel_sprx_web_1046d5.S",
+    "address": 1066709,
+    "bytes": 679
+   },
+   {
+    "file": "0010497c_f_sub_10497c.S",
+    "address": 1067388,
+    "bytes": 167
+   },
+   {
+    "file": "00104a23_f_sub_104a23.S",
+    "address": 1067555,
+    "bytes": 70
+   },
+   {
+    "file": "00104a69_f_libkernel_sprx_web_104a69.S",
+    "address": 1067625,
+    "bytes": 738
+   },
+   {
+    "file": "00104d4b_f_sub_104d4b.S",
+    "address": 1068363,
+    "bytes": 251
+   },
+   {
+    "file": "00104e46_f_sub_104e46.S",
+    "address": 1068614,
+    "bytes": 203
+   },
+   {
+    "file": "00104f11_f_sub_104f11.S",
+    "address": 1068817,
+    "bytes": 178
+   },
+   {
+    "file": "00104fc3_f_sub_104fc3.S",
+    "address": 1068995,
+    "bytes": 14
+   },
+   {
+    "file": "00104fd1_f_lib.S",
+    "address": 1069009,
+    "bytes": 216
+   },
+   {
+    "file": "001050a9_f_lib_sce_service_sprx.S",
+    "address": 1069225,
+    "bytes": 207
+   },
+   {
+    "file": "00105178_f_sce_conf.S",
+    "address": 1069432,
+    "bytes": 347
+   },
+   {
+    "file": "001052d3_f_sub_1052d3.S",
+    "address": 1069779,
+    "bytes": 9
+   },
+   {
+    "file": "001052dc_f_sub_1052dc.S",
+    "address": 1069788,
+    "bytes": 135
+   },
+   {
+    "file": "00105363_f_param_sfo_ver.S",
+    "address": 1069923,
+    "bytes": 431
+   },
+   {
+    "file": "00105512_f_sce_party_daemon_priv.S",
+    "address": 1070354,
+    "bytes": 85
+   },
+   {
+    "file": "00105567_f_sub_105567.S",
+    "address": 1070439,
+    "bytes": 494
+   },
+   {
+    "file": "00105755_f_sce_party_daemon_priv_105755.S",
+    "address": 1070933,
+    "bytes": 277
+   },
+   {
+    "file": "0010586a_f_sub_10586a.S",
+    "address": 1071210,
+    "bytes": 92
+   },
+   {
+    "file": "001058c6_f_sub_1058c6.S",
+    "address": 1071302,
+    "bytes": 92
+   },
+   {
+    "file": "00105922_f_sub_105922.S",
+    "address": 1071394,
+    "bytes": 92
+   },
+   {
+    "file": "0010597e_f_sub_10597e.S",
+    "address": 1071486,
+    "bytes": 79
+   },
+   {
+    "file": "00105c09_f_sub_105c09.S",
+    "address": 1072137,
+    "bytes": 95
+   },
+   {
+    "file": "00105c68_f_sub_105c68.S",
+    "address": 1072232,
+    "bytes": 94
+   },
+   {
+    "file": "00105cc6_f_sub_105cc6.S",
+    "address": 1072326,
+    "bytes": 180
+   },
+   {
+    "file": "00105d7a_f_install_sub_105d7a.S",
+    "address": 1072506,
+    "bytes": 32
+   },
+   {
+    "file": "00105d9a_f_sub_105d9a.S",
+    "address": 1072538,
+    "bytes": 239
+   },
+   {
+    "file": "00105e89_f_sub_105e89.S",
+    "address": 1072777,
+    "bytes": 78
+   },
+   {
+    "file": "00105ed7_f_sub_105ed7.S",
+    "address": 1072855,
+    "bytes": 29
+   },
+   {
+    "file": "00105f0c_f_sub_105f0c.S",
+    "address": 1072908,
+    "bytes": 30
+   },
+   {
+    "file": "00105f2a_f_sub_105f2a.S",
+    "address": 1072938,
+    "bytes": 91
+   },
+   {
+    "file": "00105fe7_f_sub_105fe7.S",
+    "address": 1073127,
+    "bytes": 23
+   },
+   {
+    "file": "00105ffe_f_goldhen_offsets_dispatch.S",
+    "address": 1073150,
+    "bytes": 659
+   },
+   {
+    "file": "00106524_f_ksdk_offsets_dispatch.S",
+    "address": 1074468,
+    "bytes": 659
+   },
+   {
+    "file": "001067b7_f_proc_offsets_dispatch.S",
+    "address": 1075127,
+    "bytes": 500
+   },
+   {
+    "file": "001069ab_f_sub_1069ab.S",
+    "address": 1075627,
+    "bytes": 615
+   },
+   {
+    "file": "00106c12_f_sub_106c12.S",
+    "address": 1076242,
+    "bytes": 25
+   },
+   {
+    "file": "00106c2b_f_sub_106c2b.S",
+    "address": 1076267,
+    "bytes": 882
+   },
+   {
+    "file": "00106f9d_f_sub_106f9d.S",
+    "address": 1077149,
+    "bytes": 41
+   },
+   {
+    "file": "00106fc6_f_sub_106fc6.S",
+    "address": 1077190,
+    "bytes": 615
+   },
+   {
+    "file": "0010722d_f_sub_10722d.S",
+    "address": 1077805,
+    "bytes": 25
+   },
+   {
+    "file": "00107246_f_sub_107246.S",
+    "address": 1077830,
+    "bytes": 882
+   },
+   {
+    "file": "001075b8_f_sub_1075b8.S",
+    "address": 1078712,
+    "bytes": 41
+   },
+   {
+    "file": "001075e1_f_sub_1075e1.S",
+    "address": 1078753,
+    "bytes": 615
+   },
+   {
+    "file": "00107848_f_sub_107848.S",
+    "address": 1079368,
+    "bytes": 25
+   },
+   {
+    "file": "00107861_f_sub_107861.S",
+    "address": 1079393,
+    "bytes": 905
+   },
+   {
+    "file": "00107bea_f_sub_107bea.S",
+    "address": 1080298,
+    "bytes": 41
+   },
+   {
+    "file": "00107c13_f_sub_107c13.S",
+    "address": 1080339,
+    "bytes": 615
+   },
+   {
+    "file": "00107e7a_f_sub_107e7a.S",
+    "address": 1080954,
+    "bytes": 25
+   },
+   {
+    "file": "00107e93_f_sub_107e93.S",
+    "address": 1080979,
+    "bytes": 905
+   },
+   {
+    "file": "0010821c_f_sub_10821c.S",
+    "address": 1081884,
+    "bytes": 41
+   },
+   {
+    "file": "00108245_f_sub_108245.S",
+    "address": 1081925,
+    "bytes": 615
+   },
+   {
+    "file": "001084ac_f_sub_1084ac.S",
+    "address": 1082540,
+    "bytes": 25
+   },
+   {
+    "file": "001084c5_f_sub_1084c5.S",
+    "address": 1082565,
+    "bytes": 911
+   },
+   {
+    "file": "00108854_f_sub_108854.S",
+    "address": 1083476,
+    "bytes": 41
+   },
+   {
+    "file": "0010887d_f_sub_10887d.S",
+    "address": 1083517,
+    "bytes": 615
+   },
+   {
+    "file": "00108ae4_f_sub_108ae4.S",
+    "address": 1084132,
+    "bytes": 25
+   },
+   {
+    "file": "00108afd_f_sub_108afd.S",
+    "address": 1084157,
+    "bytes": 911
+   },
+   {
+    "file": "00108e8c_f_sub_108e8c.S",
+    "address": 1085068,
+    "bytes": 41
+   },
+   {
+    "file": "00108eb5_f_sub_108eb5.S",
+    "address": 1085109,
+    "bytes": 615
+   },
+   {
+    "file": "0010911c_f_sub_10911c.S",
+    "address": 1085724,
+    "bytes": 25
+   },
+   {
+    "file": "00109135_f_sub_109135.S",
+    "address": 1085749,
+    "bytes": 911
+   },
+   {
+    "file": "001094c4_f_sub_1094c4.S",
+    "address": 1086660,
+    "bytes": 41
+   },
+   {
+    "file": "001094ed_f_sub_1094ed.S",
+    "address": 1086701,
+    "bytes": 615
+   },
+   {
+    "file": "00109754_f_sub_109754.S",
+    "address": 1087316,
+    "bytes": 25
+   },
+   {
+    "file": "0010976d_f_sub_10976d.S",
+    "address": 1087341,
+    "bytes": 911
+   },
+   {
+    "file": "00109afc_f_sub_109afc.S",
+    "address": 1088252,
+    "bytes": 41
+   },
+   {
+    "file": "00109b25_f_sub_109b25.S",
+    "address": 1088293,
+    "bytes": 615
+   },
+   {
+    "file": "00109d8c_f_sub_109d8c.S",
+    "address": 1088908,
+    "bytes": 25
+   },
+   {
+    "file": "00109da5_f_sub_109da5.S",
+    "address": 1088933,
+    "bytes": 911
+   },
+   {
+    "file": "0010a134_f_sub_10a134.S",
+    "address": 1089844,
+    "bytes": 41
+   },
+   {
+    "file": "0010a15d_f_sub_10a15d.S",
+    "address": 1089885,
+    "bytes": 615
+   },
+   {
+    "file": "0010a3c4_f_sub_10a3c4.S",
+    "address": 1090500,
+    "bytes": 25
+   },
+   {
+    "file": "0010a3dd_f_sub_10a3dd.S",
+    "address": 1090525,
+    "bytes": 911
+   },
+   {
+    "file": "0010a76c_f_sub_10a76c.S",
+    "address": 1091436,
+    "bytes": 41
+   },
+   {
+    "file": "0010a795_f_sub_10a795.S",
+    "address": 1091477,
+    "bytes": 615
+   },
+   {
+    "file": "0010a9fc_f_sub_10a9fc.S",
+    "address": 1092092,
+    "bytes": 25
+   },
+   {
+    "file": "0010aa15_f_sub_10aa15.S",
+    "address": 1092117,
+    "bytes": 911
+   },
+   {
+    "file": "0010ada4_f_sub_10ada4.S",
+    "address": 1093028,
+    "bytes": 41
+   },
+   {
+    "file": "0010adcd_f_sub_10adcd.S",
+    "address": 1093069,
+    "bytes": 615
+   },
+   {
+    "file": "0010b034_f_sub_10b034.S",
+    "address": 1093684,
+    "bytes": 25
+   },
+   {
+    "file": "0010b04d_f_sub_10b04d.S",
+    "address": 1093709,
+    "bytes": 911
+   },
+   {
+    "file": "0010b3dc_f_sub_10b3dc.S",
+    "address": 1094620,
+    "bytes": 41
+   },
+   {
+    "file": "0010b405_f_sub_10b405.S",
+    "address": 1094661,
+    "bytes": 615
+   },
+   {
+    "file": "0010b66c_f_sub_10b66c.S",
+    "address": 1095276,
+    "bytes": 25
+   },
+   {
+    "file": "0010b685_f_sub_10b685.S",
+    "address": 1095301,
+    "bytes": 911
+   },
+   {
+    "file": "0010ba14_f_sub_10ba14.S",
+    "address": 1096212,
+    "bytes": 41
+   },
+   {
+    "file": "0010ba3d_f_sub_10ba3d.S",
+    "address": 1096253,
+    "bytes": 615
+   },
+   {
+    "file": "0010bca4_f_sub_10bca4.S",
+    "address": 1096868,
+    "bytes": 25
+   },
+   {
+    "file": "0010bcbd_f_sub_10bcbd.S",
+    "address": 1096893,
+    "bytes": 911
+   },
+   {
+    "file": "0010c04c_f_sub_10c04c.S",
+    "address": 1097804,
+    "bytes": 41
+   },
+   {
+    "file": "0010c075_f_sub_10c075.S",
+    "address": 1097845,
+    "bytes": 615
+   },
+   {
+    "file": "0010c2dc_f_sub_10c2dc.S",
+    "address": 1098460,
+    "bytes": 25
+   },
+   {
+    "file": "0010c2f5_f_sub_10c2f5.S",
+    "address": 1098485,
+    "bytes": 911
+   },
+   {
+    "file": "0010c684_f_sub_10c684.S",
+    "address": 1099396,
+    "bytes": 41
+   },
+   {
+    "file": "0010c6ad_f_sub_10c6ad.S",
+    "address": 1099437,
+    "bytes": 615
+   },
+   {
+    "file": "0010c914_f_sub_10c914.S",
+    "address": 1100052,
+    "bytes": 25
+   },
+   {
+    "file": "0010c92d_f_sub_10c92d.S",
+    "address": 1100077,
+    "bytes": 855
+   },
+   {
+    "file": "0010cc84_f_sub_10cc84.S",
+    "address": 1100932,
+    "bytes": 41
+   },
+   {
+    "file": "0010ccad_f_sub_10ccad.S",
+    "address": 1100973,
+    "bytes": 615
+   },
+   {
+    "file": "0010cf14_f_sub_10cf14.S",
+    "address": 1101588,
+    "bytes": 25
+   },
+   {
+    "file": "0010cf2d_f_sub_10cf2d.S",
+    "address": 1101613,
+    "bytes": 887
+   },
+   {
+    "file": "0010d2a4_f_sub_10d2a4.S",
+    "address": 1102500,
+    "bytes": 41
+   },
+   {
+    "file": "0010d2cd_f_sub_10d2cd.S",
+    "address": 1102541,
+    "bytes": 615
+   },
+   {
+    "file": "0010d534_f_sub_10d534.S",
+    "address": 1103156,
+    "bytes": 25
+   },
+   {
+    "file": "0010d54d_f_sub_10d54d.S",
+    "address": 1103181,
+    "bytes": 887
+   },
+   {
+    "file": "0010d8c4_f_sub_10d8c4.S",
+    "address": 1104068,
+    "bytes": 41
+   },
+   {
+    "file": "0010d8ed_f_sub_10d8ed.S",
+    "address": 1104109,
+    "bytes": 615
+   },
+   {
+    "file": "0010db54_f_sub_10db54.S",
+    "address": 1104724,
+    "bytes": 25
+   },
+   {
+    "file": "0010db6d_f_sub_10db6d.S",
+    "address": 1104749,
+    "bytes": 894
+   },
+   {
+    "file": "0010deeb_f_sub_10deeb.S",
+    "address": 1105643,
+    "bytes": 41
+   },
+   {
+    "file": "0010df14_f_sub_10df14.S",
+    "address": 1105684,
+    "bytes": 615
+   },
+   {
+    "file": "0010e17b_f_sub_10e17b.S",
+    "address": 1106299,
+    "bytes": 25
+   },
+   {
+    "file": "0010e194_f_sub_10e194.S",
+    "address": 1106324,
+    "bytes": 923
+   },
+   {
+    "file": "0010e52f_f_sub_10e52f.S",
+    "address": 1107247,
+    "bytes": 41
+   },
+   {
+    "file": "0010e558_f_sub_10e558.S",
+    "address": 1107288,
+    "bytes": 615
+   },
+   {
+    "file": "0010e7bf_f_sub_10e7bf.S",
+    "address": 1107903,
+    "bytes": 25
+   },
+   {
+    "file": "0010e7d8_f_sub_10e7d8.S",
+    "address": 1107928,
+    "bytes": 923
+   },
+   {
+    "file": "0010eb73_f_sub_10eb73.S",
+    "address": 1108851,
+    "bytes": 41
+   },
+   {
+    "file": "0010eb9c_f_sub_10eb9c.S",
+    "address": 1108892,
+    "bytes": 615
+   },
+   {
+    "file": "0010ee03_f_sub_10ee03.S",
+    "address": 1109507,
+    "bytes": 25
+   },
+   {
+    "file": "0010ee1c_f_sub_10ee1c.S",
+    "address": 1109532,
+    "bytes": 894
+   },
+   {
+    "file": "0010f19a_f_sub_10f19a.S",
+    "address": 1110426,
+    "bytes": 41
+   },
+   {
+    "file": "0010f1c3_f_sub_10f1c3.S",
+    "address": 1110467,
+    "bytes": 615
+   },
+   {
+    "file": "0010f42a_f_sub_10f42a.S",
+    "address": 1111082,
+    "bytes": 25
+   },
+   {
+    "file": "0010f443_f_sub_10f443.S",
+    "address": 1111107,
+    "bytes": 888
+   },
+   {
+    "file": "0010f7bb_f_sub_10f7bb.S",
+    "address": 1111995,
+    "bytes": 41
+   },
+   {
+    "file": "0010f7e4_f_sub_10f7e4.S",
+    "address": 1112036,
+    "bytes": 615
+   },
+   {
+    "file": "0010fa4b_f_sub_10fa4b.S",
+    "address": 1112651,
+    "bytes": 25
+   },
+   {
+    "file": "0010fa64_f_sub_10fa64.S",
+    "address": 1112676,
+    "bytes": 917
+   },
+   {
+    "file": "0010fdf9_f_sub_10fdf9.S",
+    "address": 1113593,
+    "bytes": 41
+   },
+   {
+    "file": "0010fe22_f_sub_10fe22.S",
+    "address": 1113634,
+    "bytes": 615
+   },
+   {
+    "file": "00110089_f_sub_110089.S",
+    "address": 1114249,
+    "bytes": 25
+   },
+   {
+    "file": "001100a2_f_sub_1100a2.S",
+    "address": 1114274,
+    "bytes": 917
+   },
+   {
+    "file": "00110437_f_sub_110437.S",
+    "address": 1115191,
+    "bytes": 41
+   },
+   {
+    "file": "00110460_f_sub_110460.S",
+    "address": 1115232,
+    "bytes": 615
+   },
+   {
+    "file": "001106c7_f_sub_1106c7.S",
+    "address": 1115847,
+    "bytes": 25
+   },
+   {
+    "file": "001106e0_f_sub_1106e0.S",
+    "address": 1115872,
+    "bytes": 917
+   },
+   {
+    "file": "00110a75_f_sub_110a75.S",
+    "address": 1116789,
+    "bytes": 41
+   },
+   {
+    "file": "00110a9e_f_sub_110a9e.S",
+    "address": 1116830,
+    "bytes": 615
+   },
+   {
+    "file": "00110d05_f_sub_110d05.S",
+    "address": 1117445,
+    "bytes": 25
+   },
+   {
+    "file": "00110d1e_f_sub_110d1e.S",
+    "address": 1117470,
+    "bytes": 917
+   },
+   {
+    "file": "001110b3_f_sub_1110b3.S",
+    "address": 1118387,
+    "bytes": 41
+   },
+   {
+    "file": "001110dc_f_sub_1110dc.S",
+    "address": 1118428,
+    "bytes": 615
+   },
+   {
+    "file": "00111343_f_sub_111343.S",
+    "address": 1119043,
+    "bytes": 25
+   },
+   {
+    "file": "0011135c_f_sub_11135c.S",
+    "address": 1119068,
+    "bytes": 888
+   },
+   {
+    "file": "001116d4_f_sub_1116d4.S",
+    "address": 1119956,
+    "bytes": 41
+   },
+   {
+    "file": "001116fd_f_sub_1116fd.S",
+    "address": 1119997,
+    "bytes": 615
+   },
+   {
+    "file": "00111964_f_sub_111964.S",
+    "address": 1120612,
+    "bytes": 25
+   },
+   {
+    "file": "0011197d_f_sub_11197d.S",
+    "address": 1120637,
+    "bytes": 917
+   },
+   {
+    "file": "00111d12_f_sub_111d12.S",
+    "address": 1121554,
+    "bytes": 41
+   },
+   {
+    "file": "00111d3b_f_sub_111d3b.S",
+    "address": 1121595,
+    "bytes": 615
+   },
+   {
+    "file": "00111fa2_f_sub_111fa2.S",
+    "address": 1122210,
+    "bytes": 25
+   },
+   {
+    "file": "00111fbb_f_sub_111fbb.S",
+    "address": 1122235,
+    "bytes": 917
+   },
+   {
+    "file": "00112350_f_sub_112350.S",
+    "address": 1123152,
+    "bytes": 41
+   },
+   {
+    "file": "00112379_f_sub_112379.S",
+    "address": 1123193,
+    "bytes": 615
+   },
+   {
+    "file": "001125e0_f_sub_1125e0.S",
+    "address": 1123808,
+    "bytes": 25
+   },
+   {
+    "file": "001125f9_f_sub_1125f9.S",
+    "address": 1123833,
+    "bytes": 911
+   },
+   {
+    "file": "00112988_f_sub_112988.S",
+    "address": 1124744,
+    "bytes": 41
+   },
+   {
+    "file": "001129b1_f_sub_1129b1.S",
+    "address": 1124785,
+    "bytes": 615
+   },
+   {
+    "file": "00112c18_f_sub_112c18.S",
+    "address": 1125400,
+    "bytes": 25
+   },
+   {
+    "file": "00112c31_f_sub_112c31.S",
+    "address": 1125425,
+    "bytes": 911
+   },
+   {
+    "file": "00112fc0_f_sub_112fc0.S",
+    "address": 1126336,
+    "bytes": 41
+   },
+   {
+    "file": "00112fe9_f_sub_112fe9.S",
+    "address": 1126377,
+    "bytes": 615
+   },
+   {
+    "file": "00113250_f_sub_113250.S",
+    "address": 1126992,
+    "bytes": 25
+   },
+   {
+    "file": "00113269_f_sub_113269.S",
+    "address": 1127017,
+    "bytes": 882
+   },
+   {
+    "file": "001135db_f_sub_1135db.S",
+    "address": 1127899,
+    "bytes": 41
+   },
+   {
+    "file": "00113604_f_install_sub_113604.S",
+    "address": 1127940,
+    "bytes": 28
+   },
+   {
+    "file": "00113620_f_install_sub_113620.S",
+    "address": 1127968,
+    "bytes": 170
+   },
+   {
+    "file": "001136ca_f_sub_1136ca.S",
+    "address": 1128138,
+    "bytes": 86
+   },
+   {
+    "file": "00113720_f_sub_113720.S",
+    "address": 1128224,
+    "bytes": 1299
+   },
+   {
+    "file": "00113c33_f_sub_113c33.S",
+    "address": 1129523,
+    "bytes": 30
+   },
+   {
+    "file": "00113c51_f_sub_113c51.S",
+    "address": 1129553,
+    "bytes": 144
+   },
+   {
+    "file": "00113ce1_f_sub_113ce1.S",
+    "address": 1129697,
+    "bytes": 220
+   },
+   {
+    "file": "00113dbd_f_sub_113dbd.S",
+    "address": 1129917,
+    "bytes": 13
+   },
+   {
+    "file": "00113e55_f_sub_113e55.S",
+    "address": 1129951,
+    "bytes": 131
+   },
+   {
+    "file": "00113e77_f_sub_113e77.S",
+    "address": 1130103,
+    "bytes": 34
+   },
+   {
+    "file": "00113e99_f_sub_113e99.S",
+    "address": 1130137,
+    "bytes": 24
+   },
+   {
+    "file": "00113eb1_f_sub_113eb1.S",
+    "address": 1130161,
+    "bytes": 17
+   },
+   {
+    "file": "0011400e_f_sub_11400e.S",
+    "address": 1130510,
+    "bytes": 149
+   },
+   {
+    "file": "001140a4_f_sub_1140a4.S",
+    "address": 1130660,
+    "bytes": 78
+   },
+   {
+    "file": "0011410c_f_cheat_gold_hen_git_cheats.S",
+    "address": 1130764,
+    "bytes": 23
+   },
+   {
+    "file": "00114124_f_mount_gold_hen_cheats_update.S",
+    "address": 1130788,
+    "bytes": 466
+   },
+   {
+    "file": "001142f6_f_cheat_gold_hen_update_cheats.S",
+    "address": 1131254,
+    "bytes": 348
+   },
+   {
+    "file": "00114452_f_ps2_emu_compiler_self.S",
+    "address": 1131602,
+    "bytes": 178
+   },
+   {
+    "file": "00114504_f_sub_114504.S",
+    "address": 1131780,
+    "bytes": 148
+   },
+   {
+    "file": "00114598_f_sce_core_elf.S",
+    "address": 1131928,
+    "bytes": 243
+   },
+   {
+    "file": "0011468c_f_sub_11468c.S",
+    "address": 1132172,
+    "bytes": 366
+   },
+   {
+    "file": "001147fa_f_eboot_bin.S",
+    "address": 1132538,
+    "bytes": 107
+   },
+   {
+    "file": "00114866_f_cheat_gold_hen_cheats_saved.S",
+    "address": 1132646,
+    "bytes": 77
+   },
+   {
+    "file": "001148b4_f_sub_1148b4.S",
+    "address": 1132724,
+    "bytes": 746
+   },
+   {
+    "file": "00114b9e_f_sub_114b9e.S",
+    "address": 1133470,
+    "bytes": 104
+   },
+   {
+    "file": "00114c06_f_sub_114c06.S",
+    "address": 1133574,
+    "bytes": 212
+   },
+   {
+    "file": "00114cda_f_sub_114cda.S",
+    "address": 1133786,
+    "bytes": 102
+   },
+   {
+    "file": "00114d8a_f_sub_114d8a.S",
+    "address": 1133962,
+    "bytes": 63
+   },
+   {
+    "file": "00114dca_f_sub_114dca.S",
+    "address": 1134026,
+    "bytes": 64
+   },
+   {
+    "file": "00114e0a_f_sub_114e0a.S",
+    "address": 1134090,
+    "bytes": 67
+   },
+   {
+    "file": "00114e4e_f_sub_114e4e.S",
+    "address": 1134158,
+    "bytes": 78
+   },
+   {
+    "file": "00114e9c_f_sub_114e9c.S",
+    "address": 1134236,
+    "bytes": 126
+   },
+   {
+    "file": "00114f1a_f_sub_114f1a.S",
+    "address": 1134362,
+    "bytes": 172
+   },
+   {
+    "file": "00114fe6_f_sub_114fe6.S",
+    "address": 1134566,
+    "bytes": 107
+   },
+   {
+    "file": "00115052_f_cheat_gold_hen_legacy.S",
+    "address": 1134674,
+    "bytes": 771
+   },
+   {
+    "file": "00115356_f_cheat_what_how_when.S",
+    "address": 1135446,
+    "bytes": 50
+   },
+   {
+    "file": "00115388_f_sub_115388.S",
+    "address": 1135496,
+    "bytes": 54
+   },
+   {
+    "file": "001153be_f_cheat_gold_hen_auto.S",
+    "address": 1135550,
+    "bytes": 290
+   },
+   {
+    "file": "001154e0_f_cheat_gold_hen_auto_apply.S",
+    "address": 1135840,
+    "bytes": 180
+   },
+   {
+    "file": "00115594_f_off.S",
+    "address": 1136020,
+    "bytes": 441
+   },
+   {
+    "file": "001157c4_f_sub_1157c4.S",
+    "address": 1136580,
+    "bytes": 41
+   },
+   {
+    "file": "001157ee_f_sub_1157ee.S",
+    "address": 1136622,
+    "bytes": 84
+   },
+   {
+    "file": "00115842_f_sub_115842.S",
+    "address": 1136706,
+    "bytes": 87
+   },
+   {
+    "file": "001158c2_f_sub_1158c2.S",
+    "address": 1136834,
+    "bytes": 93
+   },
+   {
+    "file": "00115920_f_sub_115920.S",
+    "address": 1136928,
+    "bytes": 119
+   },
+   {
+    "file": "00115998_f_overlay_sub_115998.S",
+    "address": 1137048,
+    "bytes": 90
+   },
+   {
+    "file": "001159f2_f_cheat_gold_hen_cheats_json_parse.S",
+    "address": 1137138,
+    "bytes": 1628
+   },
+   {
+    "file": "0011604e_f_cheat_gold_hen_cheats_shn.S",
+    "address": 1138766,
+    "bytes": 1429
+   },
+   {
+    "file": "001165e4_f_cheat_gold_hen_cheats_mc4.S",
+    "address": 1140196,
+    "bytes": 2270
+   },
+   {
+    "file": "00116ec2_f_config_json_gold_hen_cheats_parse.S",
+    "address": 1142466,
+    "bytes": 733
+   },
+   {
+    "file": "001171a0_f_sub_1171a0.S",
+    "address": 1143200,
+    "bytes": 540
+   },
+   {
+    "file": "001173bc_f_sub_1173bc.S",
+    "address": 1143740,
+    "bytes": 59
+   },
+   {
+    "file": "001174cc_f_overlay_frame_scene_prev_cheat.S",
+    "address": 1144012,
+    "bytes": 222
+   },
+   {
+    "file": "001175aa_f_cheat_top_label_goldhen.S",
+    "address": 1144234,
+    "bytes": 689
+   },
+   {
+    "file": "001179d0_f_sub_1179d0.S",
+    "address": 1145296,
+    "bytes": 139
+   },
+   {
+    "file": "00117a5b_f_sub_117a5b.S",
+    "address": 1145435,
+    "bytes": 69
+   },
+   {
+    "file": "00117aa0_f_sub_117aa0.S",
+    "address": 1145504,
+    "bytes": 72
+   },
+   {
+    "file": "00117ae8_f_sub_117ae8.S",
+    "address": 1145576,
+    "bytes": 161
+   },
+   {
+    "file": "00117b89_f_sub_117b89.S",
+    "address": 1145737,
+    "bytes": 48
+   },
+   {
+    "file": "00117bb9_f_sub_117bb9.S",
+    "address": 1145785,
+    "bytes": 128
+   },
+   {
+    "file": "00117c39_f_zn4_mono6_invoke_ip10.S",
+    "address": 1145913,
+    "bytes": 787
+   },
+   {
+    "file": "00117f4c_f_zn4_mono6_invoke_ip10_117f4c.S",
+    "address": 1146700,
+    "bytes": 250
+   },
+   {
+    "file": "00118046_f_sysinfo_sub_118046.S",
+    "address": 1146950,
+    "bytes": 157
+   },
+   {
+    "file": "0011810b_f_sub_11810b.S",
+    "address": 1147147,
+    "bytes": 44
+   },
+   {
+    "file": "00118137_f_sub_118137.S",
+    "address": 1147191,
+    "bytes": 35
+   },
+   {
+    "file": "0011815a_f_sub_11815a.S",
+    "address": 1147226,
+    "bytes": 100
+   },
+   {
+    "file": "001181e2_f_active_items_read_only.S",
+    "address": 1147362,
+    "bytes": 466
+   },
+   {
+    "file": "001183b4_f_overlay_area_manager_sce_vsh.S",
+    "address": 1147828,
+    "bytes": 157
+   },
+   {
+    "file": "00118452_f_overlay_icon_image_box_decorator.S",
+    "address": 1147986,
+    "bytes": 1175
+   },
+   {
+    "file": "00118924_f_active_items_read_only_118924.S",
+    "address": 1149220,
+    "bytes": 163
+   },
+   {
+    "file": "001189c8_f_overlay_area_manager_sce_vsh_1189c8.S",
+    "address": 1149384,
+    "bytes": 151
+   },
+   {
+    "file": "00118a60_f_content_decorator_base_sce.S",
+    "address": 1149536,
+    "bytes": 110
+   },
+   {
+    "file": "00118af8_f_sub_118af8.S",
+    "address": 1149688,
+    "bytes": 57
+   },
+   {
+    "file": "00118b32_f_sub_118b32.S",
+    "address": 1149746,
+    "bytes": 61
+   },
+   {
+    "file": "00118b70_f_rel.S",
+    "address": 1149808,
+    "bytes": 247
+   },
+   {
+    "file": "00118c68_f_rel_118c68.S",
+    "address": 1150056,
+    "bytes": 359
+   },
+   {
+    "file": "00118dd0_f_sub_118dd0.S",
+    "address": 1150416,
+    "bytes": 27
+   },
+   {
+    "file": "00118dec_f_overlay_sub_118dec.S",
+    "address": 1150444,
+    "bytes": 80
+   },
+   {
+    "file": "00118e3c_f_sub_118e3c.S",
+    "address": 1150524,
+    "bytes": 107
+   },
+   {
+    "file": "00118ea8_f_overlay_sub_118ea8.S",
+    "address": 1150632,
+    "bytes": 75
+   },
+   {
+    "file": "00118ef4_f_sub_118ef4.S",
+    "address": 1150708,
+    "bytes": 75
+   },
+   {
+    "file": "00118f40_f_sub_118f40.S",
+    "address": 1150784,
+    "bytes": 28
+   },
+   {
+    "file": "00118f5c_f_sub_118f5c.S",
+    "address": 1150812,
+    "bytes": 38
+   },
+   {
+    "file": "00118f82_f_sub_118f82.S",
+    "address": 1150850,
+    "bytes": 21
+   },
+   {
+    "file": "0011908c_f_fps_gold_hen_monitor_thread.S",
+    "address": 1151116,
+    "bytes": 98
+   },
+   {
+    "file": "001190ee_f_sub_1190ee.S",
+    "address": 1151214,
+    "bytes": 16
+   },
+   {
+    "file": "001190fe_f_sub_1190fe.S",
+    "address": 1151230,
+    "bytes": 25
+   },
+   {
+    "file": "00119118_f_sysinfo_sub_119118.S",
+    "address": 1151256,
+    "bytes": 40
+   },
+   {
+    "file": "00119140_f_sub_119140.S",
+    "address": 1151296,
+    "bytes": 197
+   },
+   {
+    "file": "00119206_f_overlay_append_child.S",
+    "address": 1151494,
+    "bytes": 204
+   },
+   {
+    "file": "001192d2_f_sub_1192d2.S",
+    "address": 1151698,
+    "bytes": 19
+   },
+   {
+    "file": "001192e6_f_sysinfo_vram_usage_cpu_avg.S",
+    "address": 1151718,
+    "bytes": 171
+   },
+   {
+    "file": "00119392_f_overlay_find_widget_name_color.S",
+    "address": 1151890,
+    "bytes": 505
+   },
+   {
+    "file": "0011958c_f_sysinfo_sub_11958c.S",
+    "address": 1152396,
+    "bytes": 97
+   },
+   {
+    "file": "001195ee_f_sub_1195ee.S",
+    "address": 1152494,
+    "bytes": 78
+   },
+   {
+    "file": "00119646_f_sysinfo_layer_manager_sce_vsh.S",
+    "address": 1152582,
+    "bytes": 491
+   },
+   {
+    "file": "00119832_f_sub_119832.S",
+    "address": 1153074,
+    "bytes": 44
+   },
+   {
+    "file": "0011985e_f_sub_11985e.S",
+    "address": 1153118,
+    "bytes": 306
+   },
+   {
+    "file": "00119990_f_sub_119990.S",
+    "address": 1153424,
+    "bytes": 154
+   },
+   {
+    "file": "00119a2a_f_goldhen_patch_game_patches.S",
+    "address": 1153578,
+    "bytes": 33
+   },
+   {
+    "file": "00119a4c_f_cheat_top_label_gold.S",
+    "address": 1153612,
+    "bytes": 1253
+   },
+   {
+    "file": "00119f32_f_config_gold_hen_patches_settings.S",
+    "address": 1154866,
+    "bytes": 142
+   },
+   {
+    "file": "00119fc0_f_config_gold_hen_patches_settings_119fc0.S",
+    "address": 1155008,
+    "bytes": 127
+   },
+   {
+    "file": "0011a2d2_f_sub_11a2d2.S",
+    "address": 1155794,
+    "bytes": 75
+   },
+   {
+    "file": "0011a38c_f_sysinfo_gold_hen_scanline_find.S",
+    "address": 1155980,
+    "bytes": 109
+   },
+   {
+    "file": "0011a3fa_f_overlay_layer_manager_sce_vsh.S",
+    "address": 1156090,
+    "bytes": 797
+   },
+   {
+    "file": "0011a718_f_sysinfo_gold_hen_scanline_find_11a718.S",
+    "address": 1156888,
+    "bytes": 126
+   },
+   {
+    "file": "0011a796_f_sysinfo_sub_11a796.S",
+    "address": 1157014,
+    "bytes": 32
+   },
+   {
+    "file": "0011a7b6_f_config_ini.S",
+    "address": 1157046,
+    "bytes": 37
+   },
+   {
+    "file": "0011a7dc_f_gold_hen_game_stats.S",
+    "address": 1157084,
+    "bytes": 148
+   },
+   {
+    "file": "0011a870_f_gold_hen_game_stats_11a870.S",
+    "address": 1157232,
+    "bytes": 202
+   },
+   {
+    "file": "0011a93a_f_sub_11a93a.S",
+    "address": 1157434,
+    "bytes": 30
+   },
+   {
+    "file": "0011a958_f_sub_11a958.S",
+    "address": 1157464,
+    "bytes": 123
+   },
+   {
+    "file": "0011a9d4_f_sub_11a9d4.S",
+    "address": 1157588,
+    "bytes": 107
+   },
+   {
+    "file": "0011ab06_f_sub_11ab06.S",
+    "address": 1157894,
+    "bytes": 88
+   },
+   {
+    "file": "0011ab5e_f_recording_monitor_sce_vsh_handler.S",
+    "address": 1157982,
+    "bytes": 267
+   },
+   {
+    "file": "0011acc6_f_info_list_panel_content.S",
+    "address": 1158342,
+    "bytes": 530
+   },
+   {
+    "file": "0011aed8_f_sub_11aed8.S",
+    "address": 1158872,
+    "bytes": 123
+   },
+   {
+    "file": "0011af54_f_sub_11af54.S",
+    "address": 1158996,
+    "bytes": 135
+   },
+   {
+    "file": "0011afdc_f_sub_11afdc.S",
+    "address": 1159132,
+    "bytes": 135
+   },
+   {
+    "file": "0011b064_f_sub_11b064.S",
+    "address": 1159268,
+    "bytes": 145
+   },
+   {
+    "file": "0011b0f6_f_sub_11b0f6.S",
+    "address": 1159414,
+    "bytes": 135
+   },
+   {
+    "file": "0011b1a2_f_sub_11b1a2.S",
+    "address": 1159586,
+    "bytes": 25
+   },
+   {
+    "file": "0011b1bb_f_sub_11b1bb.S",
+    "address": 1159611,
+    "bytes": 36
+   },
+   {
+    "file": "0011b1df_f_sub_11b1df.S",
+    "address": 1159647,
+    "bytes": 28
+   },
+   {
+    "file": "0011b1fb_f_sub_11b1fb.S",
+    "address": 1159675,
+    "bytes": 25
+   },
+   {
+    "file": "0011b214_f_sub_11b214.S",
+    "address": 1159700,
+    "bytes": 25
+   },
+   {
+    "file": "0011b22d_f_sub_11b22d.S",
+    "address": 1159725,
+    "bytes": 42
+   },
+   {
+    "file": "0011b257_f_sub_11b257.S",
+    "address": 1159767,
+    "bytes": 59
+   },
+   {
+    "file": "0011b292_f_sub_11b292.S",
+    "address": 1159826,
+    "bytes": 59
+   },
+   {
+    "file": "0011b2cd_f_sub_11b2cd.S",
+    "address": 1159885,
+    "bytes": 16
+   },
+   {
+    "file": "0011b2dd_f_sub_11b2dd.S",
+    "address": 1159901,
+    "bytes": 59
+   },
+   {
+    "file": "0011b318_f_sub_11b318.S",
+    "address": 1159960,
+    "bytes": 111
+   },
+   {
+    "file": "0011b387_f_sub_11b387.S",
+    "address": 1160071,
+    "bytes": 59
+   },
+   {
+    "file": "0011b3c2_f_sub_11b3c2.S",
+    "address": 1160130,
+    "bytes": 59
+   },
+   {
+    "file": "0011b3fd_f_sub_11b3fd.S",
+    "address": 1160189,
+    "bytes": 59
+   },
+   {
+    "file": "0011b438_f_sub_11b438.S",
+    "address": 1160248,
+    "bytes": 59
+   },
+   {
+    "file": "0011b473_f_sub_11b473.S",
+    "address": 1160307,
+    "bytes": 175
+   },
+   {
+    "file": "0011b522_f_sub_11b522.S",
+    "address": 1160482,
+    "bytes": 105
+   },
+   {
+    "file": "0011b5c9_f_ods_dwc_dfnk_11b5c9.S",
+    "address": 1160649,
+    "bytes": 1558
+   },
+   {
+    "file": "0011bbdf_f_sub_11bbdf.S",
+    "address": 1162207,
+    "bytes": 41
+   },
+   {
+    "file": "0011bc08_f_sub_11bc08.S",
+    "address": 1162248,
+    "bytes": 34
+   },
+   {
+    "file": "0011bc2a_f_sub_11bc2a.S",
+    "address": 1162282,
+    "bytes": 124
+   },
+   {
+    "file": "0011bca6_f_sub_11bca6.S",
+    "address": 1162406,
+    "bytes": 121
+   },
+   {
+    "file": "0011bd1f_f_binloader_sub_11bd1f.S",
+    "address": 1162527,
+    "bytes": 144
+   },
+   {
+    "file": "0011bdaf_f_sub_11bdaf.S",
+    "address": 1162671,
+    "bytes": 137
+   },
+   {
+    "file": "0011be38_f_sub_11be38.S",
+    "address": 1162808,
+    "bytes": 120
+   },
+   {
+    "file": "0011bf08_f_sub_11bf08.S",
+    "address": 1163016,
+    "bytes": 131
+   },
+   {
+    "file": "0011bf8b_f_sub_11bf8b.S",
+    "address": 1163147,
+    "bytes": 28
+   },
+   {
+    "file": "0011bfa7_f_sysinfo_sub_11bfa7.S",
+    "address": 1163175,
+    "bytes": 78
+   },
+   {
+    "file": "0011c004_f_sub_11c004.S",
+    "address": 1163268,
+    "bytes": 27
+   },
+   {
+    "file": "0011c01f_f_sub_11c01f.S",
+    "address": 1163295,
+    "bytes": 30
+   },
+   {
+    "file": "0011c054_f_sub_11c054.S",
+    "address": 1163348,
+    "bytes": 25
+   },
+   {
+    "file": "0011c06d_f_sub_11c06d.S",
+    "address": 1163373,
+    "bytes": 24
+   },
+   {
+    "file": "0011c085_f_sub_11c085.S",
+    "address": 1163397,
+    "bytes": 10
+   },
+   {
+    "file": "0011c095_f_sub_11c095.S",
+    "address": 1163413,
+    "bytes": 16
+   },
+   {
+    "file": "0011c0b7_f_thread_libkernel_sprx_sysctlbyname_sce.S",
+    "address": 1163447,
+    "bytes": 4532
+   },
+   {
+    "file": "0011d276_f_sub_11d276.S",
+    "address": 1167990,
+    "bytes": 38
+   },
+   {
+    "file": "0011d29c_f_overlay_color.S",
+    "address": 1168028,
+    "bytes": 90
+   },
+   {
+    "file": "0011d2f6_f_config_shadow_settings.S",
+    "address": 1168118,
+    "bytes": 125
+   },
+   {
+    "file": "0011d374_f_get_width.S",
+    "address": 1168244,
+    "bytes": 30
+   },
+   {
+    "file": "0011d3b0_f_sub_11d3b0.S",
+    "address": 1168304,
+    "bytes": 131
+   },
+   {
+    "file": "0011d434_f_vertical_alignment_horizontal.S",
+    "address": 1168436,
+    "bytes": 128
+   },
+   {
+    "file": "0011d518_f_fit_width_height_shadow.S",
+    "address": 1168664,
+    "bytes": 514
+   },
+   {
+    "file": "0011d7fd_f_sysinfo_goldhen_game_overlay_scanlines.S",
+    "address": 1169405,
+    "bytes": 55
+   },
+   {
+    "file": "0011d8a6_f_plugin_goldhen_aio_fix.S",
+    "address": 1169574,
+    "bytes": 81
+   },
+   {
+    "file": "0011d8f7_f_plugin_goldhen_game_patch_patches.S",
+    "address": 1169655,
+    "bytes": 81
+   },
+   {
+    "file": "0011d948_f_plugin_goldhen_settings_enabled.S",
+    "address": 1169736,
+    "bytes": 81
+   },
+   {
+    "file": "0011d999_f_sysinfo_goldhen_game_overlay_sysinfos.S",
+    "address": 1169817,
+    "bytes": 139
+   },
+   {
+    "file": "0011da24_f_fps_goldhen_game_overlay.S",
+    "address": 1169956,
+    "bytes": 93
+   },
+   {
+    "file": "0011da81_f_cheat_goldhen_menu_combo.S",
+    "address": 1170049,
+    "bytes": 79
+   },
+   {
+    "file": "0011dad0_f_goldhen_toggle_bdapp_autoeject.S",
+    "address": 1170128,
+    "bytes": 55
+   },
+   {
+    "file": "0011db07_f_sub_11db07.S",
+    "address": 1170183,
+    "bytes": 91
+   },
+   {
+    "file": "0011db62_f_sub_11db62.S",
+    "address": 1170274,
+    "bytes": 91
+   },
+   {
+    "file": "0011dbbd_f_sub_11dbbd.S",
+    "address": 1170365,
+    "bytes": 91
+   },
+   {
+    "file": "0011dc18_f_sub_11dc18.S",
+    "address": 1170456,
+    "bytes": 76
+   },
+   {
+    "file": "0011dc64_f_sysinfo_goldhen_cracktro_support_toggle_patches.S",
+    "address": 1170532,
+    "bytes": 1711
+   },
+   {
+    "file": "0011e314_f_sub_11e314.S",
+    "address": 1172244,
+    "bytes": 5
+   },
+   {
+    "file": "0011e31a_f_sce_vsh_orbis_metadata.S",
+    "address": 1172250,
+    "bytes": 180
+   },
+   {
+    "file": "0011e478_f_sub_11e478.S",
+    "address": 1172600,
+    "bytes": 234
+   },
+   {
+    "file": "0011e562_f_overlay_sub_11e562.S",
+    "address": 1172834,
+    "bytes": 10
+   },
+   {
+    "file": "0011e56c_f_shellui_sub_11e56c.S",
+    "address": 1172844,
+    "bytes": 28
+   },
+   {
+    "file": "0011e588_f_sub_11e588.S",
+    "address": 1172872,
+    "bytes": 26
+   },
+   {
+    "file": "0011e5a2_f_overlay_sub_11e5a2.S",
+    "address": 1172898,
+    "bytes": 220
+   },
+   {
+    "file": "0011e67e_f_sub_11e67e.S",
+    "address": 1173118,
+    "bytes": 295
+   },
+   {
+    "file": "0011e7a6_f_sub_11e7a6.S",
+    "address": 1173414,
+    "bytes": 23
+   },
+   {
+    "file": "0011e7be_f_overlay_sub_11e7be.S",
+    "address": 1173438,
+    "bytes": 72
+   },
+   {
+    "file": "0011e806_f_sub_11e806.S",
+    "address": 1173510,
+    "bytes": 71
+   },
+   {
+    "file": "0011e84e_f_overlay_sub_11e84e.S",
+    "address": 1173582,
+    "bytes": 60
+   },
+   {
+    "file": "0011e8a0_f_boot_helper_sce_vsh.S",
+    "address": 1173664,
+    "bytes": 110
+   },
+   {
+    "file": "0011e90e_f_overlay_sub_11e90e.S",
+    "address": 1173774,
+    "bytes": 62
+   },
+   {
+    "file": "0011e94c_f_overlay_sce_vsh_shell_top.S",
+    "address": 1173836,
+    "bytes": 83
+   },
+   {
+    "file": "0011e9a0_f_lib_sce_play_station.S",
+    "address": 1173920,
+    "bytes": 512
+   },
+   {
+    "file": "0011eba0_f_sub_11eba0.S",
+    "address": 1174432,
+    "bytes": 18
+   },
+   {
+    "file": "0011ebe8_f_monitor_util_info_sce.S",
+    "address": 1174504,
+    "bytes": 291
+   },
+   {
+    "file": "0011ed0b_f_sub_11ed0b.S",
+    "address": 1174795,
+    "bytes": 95
+   },
+   {
+    "file": "0011ed6a_f_resolver.S",
+    "address": 1174890,
+    "bytes": 202
+   },
+   {
+    "file": "0011ee34_f_sub_11ee34.S",
+    "address": 1175092,
+    "bytes": 340
+   },
+   {
+    "file": "0011f08d_f_gold_hen_update_date.S",
+    "address": 1175693,
+    "bytes": 77
+   },
+   {
+    "file": "0011f0da_f_sub_11f0da.S",
+    "address": 1175770,
+    "bytes": 149
+   },
+   {
+    "file": "0011f170_f_update_accept_vnd_github_json_parse.S",
+    "address": 1175920,
+    "bytes": 239
+   },
+   {
+    "file": "0011f260_f_thread_gold_hen_update_patches.S",
+    "address": 1176160,
+    "bytes": 78
+   },
+   {
+    "file": "0011f2c8_f_update_gold_hen_git_patches.S",
+    "address": 1176264,
+    "bytes": 23
+   },
+   {
+    "file": "0011f2e0_f_mount_gold_hen_patches_update.S",
+    "address": 1176288,
+    "bytes": 504
+   },
+   {
+    "file": "0011f4d8_f_rel_11f4d8.S",
+    "address": 1176792,
+    "bytes": 137
+   },
+   {
+    "file": "0011f562_f_sub_11f562.S",
+    "address": 1176930,
+    "bytes": 89
+   },
+   {
+    "file": "0011f5bc_f_sub_11f5bc.S",
+    "address": 1177020,
+    "bytes": 52
+   },
+   {
+    "file": "0011f5f0_f_sub_11f5f0.S",
+    "address": 1177072,
+    "bytes": 5
+   },
+   {
+    "file": "0011f5f6_f_sub_11f5f6.S",
+    "address": 1177078,
+    "bytes": 28
+   },
+   {
+    "file": "0011f612_f_sub_11f612.S",
+    "address": 1177106,
+    "bytes": 7
+   },
+   {
+    "file": "0011f61a_f_sub_11f61a.S",
+    "address": 1177114,
+    "bytes": 99
+   },
+   {
+    "file": "0011f67e_f_config_gold_hen_payloads_ini_load.S",
+    "address": 1177214,
+    "bytes": 329
+   },
+   {
+    "file": "0011f7c8_f_config_payload_removed_auto_run_load.S",
+    "address": 1177544,
+    "bytes": 241
+   },
+   {
+    "file": "0011f8ba_f_config_pressed_payloads_autorun_gold_load.S",
+    "address": 1177786,
+    "bytes": 594
+   },
+   {
+    "file": "0011fb0c_f_config_gold_hen_payloads_ini_load_11fb0c.S",
+    "address": 1178380,
+    "bytes": 253
+   },
+   {
+    "file": "0011fc0a_f_config_payload_added_auto_run_load.S",
+    "address": 1178634,
+    "bytes": 195
+   },
+   {
+    "file": "0011fda4_f_overlay_frame_scene_square_remove.S",
+    "address": 1179044,
+    "bytes": 517
+   },
+   {
+    "file": "0011ffaa_f_config_payloads_auto_run_queue_load.S",
+    "address": 1179562,
+    "bytes": 46
+   },
+   {
+    "file": "0011ffd8_f_binloader_pay_loader_auto_run_load.S",
+    "address": 1179608,
+    "bytes": 373
+   },
+   {
+    "file": "0012014e_f_overlay_sce_vsh_shell_settings.S",
+    "address": 1179982,
+    "bytes": 692
+   },
+   {
+    "file": "001204ae_f_sub_1204ae.S",
+    "address": 1180846,
+    "bytes": 267
+   },
+   {
+    "file": "001205ba_f_sub_1205ba.S",
+    "address": 1181114,
+    "bytes": 25
+   },
+   {
+    "file": "001205d4_f_sce_party_daemon_conf_load.S",
+    "address": 1181140,
+    "bytes": 210
+   },
+   {
+    "file": "001206a6_f_sub_1206a6.S",
+    "address": 1181350,
+    "bytes": 19
+   },
+   {
+    "file": "00120752_f_profile_dat.S",
+    "address": 1181522,
+    "bytes": 203
+   },
+   {
+    "file": "0012081e_f_overlay_frame_scene_square_add.S",
+    "address": 1181726,
+    "bytes": 273
+   },
+   {
+    "file": "00120930_f_binloader_pay_loader_launch_pad_load.S",
+    "address": 1182000,
+    "bytes": 1042
+   },
+   {
+    "file": "00120d42_f_install_package_added_queue.S",
+    "address": 1183042,
+    "bytes": 362
+   },
+   {
+    "file": "00120eac_f_sub_120eac.S",
+    "address": 1183404,
+    "bytes": 284
+   },
+   {
+    "file": "00120fc8_f_install_gold_hen_pkg_thread.S",
+    "address": 1183688,
+    "bytes": 54
+   },
+   {
+    "file": "00120ffe_f_sub_120ffe.S",
+    "address": 1183742,
+    "bytes": 149
+   },
+   {
+    "file": "00121094_f_plugin_gold_hen_update_plugins_thread.S",
+    "address": 1183892,
+    "bytes": 80
+   },
+   {
+    "file": "001210e4_f_sub_1210e4.S",
+    "address": 1183972,
+    "bytes": 11
+   },
+   {
+    "file": "0012110a_f_plugin_gold_hen_git_plugins.S",
+    "address": 1184010,
+    "bytes": 23
+   },
+   {
+    "file": "00121122_f_sub_121122.S",
+    "address": 1184034,
+    "bytes": 316
+   },
+   {
+    "file": "0012125e_f_mount_gold_hen_plugins_zip.S",
+    "address": 1184350,
+    "bytes": 570
+   },
+   {
+    "file": "00121498_f_gold_hen_cache0001_plugins.S",
+    "address": 1184920,
+    "bytes": 100
+   },
+   {
+    "file": "001214fc_f_ftp_gold_hen_kef.S",
+    "address": 1185020,
+    "bytes": 102
+   },
+   {
+    "file": "00121578_f_binloader_gold_hen_bin_loader_load.S",
+    "address": 1185144,
+    "bytes": 102
+   },
+   {
+    "file": "00121624_f_gold_hen_kef.S",
+    "address": 1185316,
+    "bytes": 131
+   },
+   {
+    "file": "001216a8_f_sub_1216a8.S",
+    "address": 1185448,
+    "bytes": 5
+   },
+   {
+    "file": "001216c0_f_sysinfo_gold_hen_config_ini_patches.S",
+    "address": 1185472,
+    "bytes": 2107
+   },
+   {
+    "file": "00121efc_f_sub_121efc.S",
+    "address": 1187580,
+    "bytes": 71
+   },
+   {
+    "file": "00121f44_f_sysinfo_gold_hen_config_ini_patches_121f44.S",
+    "address": 1187652,
+    "bytes": 3427
+   },
+   {
+    "file": "00122ca8_f_sub_122ca8.S",
+    "address": 1191080,
+    "bytes": 9
+   },
+   {
+    "file": "00122cf4_f_sub_122cf4.S",
+    "address": 1191156,
+    "bytes": 206
+   },
+   {
+    "file": "00122dc2_f_plusdestination_pssettings_play_settings.S",
+    "address": 1191362,
+    "bytes": 103
+   },
+   {
+    "file": "00122ec2_f_sub_122ec2.S",
+    "address": 1191618,
+    "bytes": 11
+   },
+   {
+    "file": "00122f14_f_sub_122f14.S",
+    "address": 1191700,
+    "bytes": 14
+   },
+   {
+    "file": "00123136_f_sub_123136.S",
+    "address": 1192246,
+    "bytes": 235
+   },
+   {
+    "file": "00123222_f_cheat_pssettings_play_settings_goldhen.S",
+    "address": 1192482,
+    "bytes": 225
+   },
+   {
+    "file": "00123304_f_disc.S",
+    "address": 1192708,
+    "bytes": 451
+   },
+   {
+    "file": "00123510_f_console_info_page_sce.S",
+    "address": 1193232,
+    "bytes": 2409
+   },
+   {
+    "file": "001241a4_f_zn4_mono6_invoke_jeeet.S",
+    "address": 1196452,
+    "bytes": 377
+   },
+   {
+    "file": "0012483c_f_option_menu_factory_sce_ctor.S",
+    "address": 1198140,
+    "bytes": 449
+   },
+   {
+    "file": "001249fe_f_config_settings_sce_vsh_shell.S",
+    "address": 1198590,
+    "bytes": 480
+   },
+   {
+    "file": "00124df8_f_config_key_event_goldhen_cheat_load.S",
+    "address": 1199608,
+    "bytes": 723
+   },
+   {
+    "file": "001250cc_f_sysinfo_goldhen_cheat_menu_combo_patches.S",
+    "address": 1200332,
+    "bytes": 1001
+   },
+   {
+    "file": "0012556a_f_title_third.S",
+    "address": 1201514,
+    "bytes": 240
+   },
+   {
+    "file": "0012565a_f_sub_12565a.S",
+    "address": 1201754,
+    "bytes": 13
+   },
+   {
+    "file": "00125668_f_sub_125668.S",
+    "address": 1201768,
+    "bytes": 109
+   },
+   {
+    "file": "001256d6_f_sub_1256d6.S",
+    "address": 1201878,
+    "bytes": 400
+   },
+   {
+    "file": "00125866_f_zn4_mono12_set_property.S",
+    "address": 1202278,
+    "bytes": 681
+   },
+   {
+    "file": "00125b10_f_thread_gold_hen_monitor.S",
+    "address": 1202960,
+    "bytes": 71
+   },
+   {
+    "file": "00125b58_f_sub_125b58.S",
+    "address": 1203032,
+    "bytes": 22
+   },
+   {
+    "file": "00125b7e_f_zn4_mono6_invoke_ip10_125b7e.S",
+    "address": 1203070,
+    "bytes": 49
+   },
+   {
+    "file": "00125bb0_f_sub_125bb0.S",
+    "address": 1203120,
+    "bytes": 23
+   },
+   {
+    "file": "00125bc8_f_sub_125bc8.S",
+    "address": 1203144,
+    "bytes": 12
+   },
+   {
+    "file": "00125ca2_f_sub_125ca2.S",
+    "address": 1203362,
+    "bytes": 176
+   },
+   {
+    "file": "00125d52_f_overlay_top_menu_plugin_sce.S",
+    "address": 1203538,
+    "bytes": 190
+   },
+   {
+    "file": "00125e10_f_overlay_sce_vsh_shell_top_125e10.S",
+    "address": 1203728,
+    "bytes": 319
+   },
+   {
+    "file": "00125f50_f_overlay_sce_vsh_shell_top_init.S",
+    "address": 1204048,
+    "bytes": 555
+   },
+   {
+    "file": "00126286_f_trophy_storage_native_call.S",
+    "address": 1204870,
+    "bytes": 248
+   },
+   {
+    "file": "0012637e_f_sub_12637e.S",
+    "address": 1205118,
+    "bytes": 92
+   },
+   {
+    "file": "001263da_f_uifont_ctor.S",
+    "address": 1205210,
+    "bytes": 199
+   },
+   {
+    "file": "001264a2_f_uicolor_ctor.S",
+    "address": 1205410,
+    "bytes": 163
+   },
+   {
+    "file": "00126546_f_uicolor_ctor_126546.S",
+    "address": 1205574,
+    "bytes": 153
+   },
+   {
+    "file": "001265e0_f_memory_stream_ctor.S",
+    "address": 1205728,
+    "bytes": 179
+   },
+   {
+    "file": "00126694_f_overlay_uimanager_sce_vsh_shell.S",
+    "address": 1205908,
+    "bytes": 130
+   },
+   {
+    "file": "00126794_f_monitor_sce_vsh_shell.S",
+    "address": 1206164,
+    "bytes": 169
+   },
+   {
+    "file": "0012683e_f_shellui_sce_vsh_shell_monitor.S",
+    "address": 1206334,
+    "bytes": 207
+   },
+   {
+    "file": "0012690e_f_overlay_uimanager_sce_vsh_shell_12690e.S",
+    "address": 1206542,
+    "bytes": 383
+   },
+   {
+    "file": "00126a8e_f_belize_aeolia_unknown_baikal.S",
+    "address": 1206926,
+    "bytes": 184
+   },
+   {
+    "file": "00126b72_f_software_info_sce_vsh.S",
+    "address": 1207154,
+    "bytes": 94
+   },
+   {
+    "file": "00126bd0_f_hen_spoof.S",
+    "address": 1207248,
+    "bytes": 136
+   },
+   {
+    "file": "00126c58_f_shellui_sce_vsh_shell_settings.S",
+    "address": 1207384,
+    "bytes": 226
+   },
+   {
+    "file": "00126d3a_f_shellui_sce_vsh_shell_settings_126d3a.S",
+    "address": 1207610,
+    "bytes": 264
+   },
+   {
+    "file": "00126e42_f_shellui_sce_vsh_shell_settings_126e42.S",
+    "address": 1207874,
+    "bytes": 169
+   },
+   {
+    "file": "00126eec_f_shellui_sce_vsh_shell_settings_126eec.S",
+    "address": 1208044,
+    "bytes": 274
+   },
+   {
+    "file": "00126ffe_f_message_element_sce_vsh.S",
+    "address": 1208318,
+    "bytes": 141
+   },
+   {
+    "file": "001270de_f_overlay_uimanager_sce_vsh_shell_1270de.S",
+    "address": 1208542,
+    "bytes": 82
+   },
+   {
+    "file": "00127130_f_utility_sce_vsh_shell.S",
+    "address": 1208624,
+    "bytes": 65
+   },
+   {
+    "file": "00127172_f_overlay_sce_vsh_shell_top_127172.S",
+    "address": 1208690,
+    "bytes": 314
+   },
+   {
+    "file": "001272e0_f_overlay_uimanager_sce_vsh_shell_1272e0.S",
+    "address": 1209056,
+    "bytes": 113
+   },
+   {
+    "file": "00127352_f_overlay_uimanager_sce_vsh_shell_127352.S",
+    "address": 1209170,
+    "bytes": 113
+   },
+   {
+    "file": "001273c4_f_overlay_uimanager_sce_vsh_shell_1273c4.S",
+    "address": 1209284,
+    "bytes": 139
+   },
+   {
+    "file": "00127450_f_sub_127450.S",
+    "address": 1209424,
+    "bytes": 16
+   },
+   {
+    "file": "00127460_f_overlay_uimanager_sce_vsh_shell_127460.S",
+    "address": 1209440,
+    "bytes": 139
+   },
+   {
+    "file": "001274ec_f_sub_1274ec.S",
+    "address": 1209580,
+    "bytes": 16
+   },
+   {
+    "file": "001274fc_f_shellui_sce_vsh_shell_settings_1274fc.S",
+    "address": 1209596,
+    "bytes": 172
+   },
+   {
+    "file": "00127646_f_custom_element_sce_vsh.S",
+    "address": 1209926,
+    "bytes": 136
+   },
+   {
+    "file": "001276ce_f_shellui_sce_vsh_shell_settings_1276ce.S",
+    "address": 1210062,
+    "bytes": 200
+   },
+   {
+    "file": "0012779d_f_machdep_upd.S",
+    "address": 1210269,
+    "bytes": 54
+   },
+   {
+    "file": "001277d3_f_kern_sdk.S",
+    "address": 1210323,
+    "bytes": 54
+   },
+   {
+    "file": "00127894_f_cheat_sub_127894.S",
+    "address": 1210516,
+    "bytes": 163
+   },
+   {
+    "file": "00127937_f_bbb_bbbabbb.S",
+    "address": 1210679,
+    "bytes": 204
+   },
+   {
+    "file": "00127a03_f_mount_sub_127a03.S",
+    "address": 1210883,
+    "bytes": 271
+   },
+   {
+    "file": "00127b12_f_config_sub_127b12.S",
+    "address": 1211154,
+    "bytes": 39
+   },
+   {
+    "file": "00127b39_f_cheat_sub_127b39.S",
+    "address": 1211193,
+    "bytes": 177
+   },
+   {
+    "file": "00127bea_f_sub_127bea.S",
+    "address": 1211370,
+    "bytes": 72
+   },
+   {
+    "file": "00127c32_f_mount_sub_127c32.S",
+    "address": 1211442,
+    "bytes": 248
+   },
+   {
+    "file": "00127da2_f_cheat_sub_127da2.S",
+    "address": 1211810,
+    "bytes": 58
+   },
+   {
+    "file": "00127ddc_f_sub_127ddc.S",
+    "address": 1211868,
+    "bytes": 91
+   },
+   {
+    "file": "00127e37_f_sub_127e37.S",
+    "address": 1211959,
+    "bytes": 193
+   },
+   {
+    "file": "00127ef8_f_cheat_sub_127ef8.S",
+    "address": 1212152,
+    "bytes": 228
+   },
+   {
+    "file": "00127fdc_f_sub_127fdc.S",
+    "address": 1212380,
+    "bytes": 60
+   },
+   {
+    "file": "00128018_f_sub_128018.S",
+    "address": 1212440,
+    "bytes": 102
+   },
+   {
+    "file": "0012807e_f_sub_12807e.S",
+    "address": 1212542,
+    "bytes": 86
+   },
+   {
+    "file": "001280d4_f_sub_1280d4.S",
+    "address": 1212628,
+    "bytes": 30
+   },
+   {
+    "file": "001280f2_f_sub_1280f2.S",
+    "address": 1212658,
+    "bytes": 30
+   },
+   {
+    "file": "00128110_f_sub_128110.S",
+    "address": 1212688,
+    "bytes": 203
+   },
+   {
+    "file": "001281db_f_web_client_ssl_bypass_init.S",
+    "address": 1212891,
+    "bytes": 380
+   },
+   {
+    "file": "00128357_f_certificate_verify.S",
+    "address": 1213271,
+    "bytes": 33
+   },
+   {
+    "file": "00128378_f_net_web_client_get.S",
+    "address": 1213304,
+    "bytes": 727
+   },
+   {
+    "file": "0012864f_f_update_accept_vnd_github_sha.S",
+    "address": 1214031,
+    "bytes": 296
+   },
+   {
+    "file": "00128777_f_web_client_net_download.S",
+    "address": 1214327,
+    "bytes": 309
+   },
+   {
+    "file": "001288ac_f_sub_1288ac.S",
+    "address": 1214636,
+    "bytes": 49
+   },
+   {
+    "file": "001288de_f_overlay_sub_1288de.S",
+    "address": 1214686,
+    "bytes": 96
+   },
+   {
+    "file": "0012893e_f_sub_12893e.S",
+    "address": 1214782,
+    "bytes": 5
+   },
+   {
+    "file": "00128944_f_overlay_find_widget_name.S",
+    "address": 1214788,
+    "bytes": 144
+   },
+   {
+    "file": "001289d4_f_overlay_find_widget_name_remove.S",
+    "address": 1214932,
+    "bytes": 137
+   },
+   {
+    "file": "00128a8e_f_sub_128a8e.S",
+    "address": 1215118,
+    "bytes": 179
+   },
+   {
+    "file": "00128b41_f_sub_128b41.S",
+    "address": 1215297,
+    "bytes": 55
+   },
+   {
+    "file": "00128b78_f_sub_128b78.S",
+    "address": 1215352,
+    "bytes": 15
+   },
+   {
+    "file": "00128b87_f_sub_128b87.S",
+    "address": 1215367,
+    "bytes": 369
+   },
+   {
+    "file": "00128cf8_f_sub_128cf8.S",
+    "address": 1215736,
+    "bytes": 558
+   },
+   {
+    "file": "00128f2f_f_sub_128f2f.S",
+    "address": 1216303,
+    "bytes": 42
+   },
+   {
+    "file": "00128ff3_f_sub_128ff3.S",
+    "address": 1216499,
+    "bytes": 134
+   },
+   {
+    "file": "00129079_f_sub_129079.S",
+    "address": 1216633,
+    "bytes": 153
+   },
+   {
+    "file": "00129112_f_sub_129112.S",
+    "address": 1216786,
+    "bytes": 147
+   },
+   {
+    "file": "001291d2_f_sub_1291d2.S",
+    "address": 1216978,
+    "bytes": 18
+   },
+   {
+    "file": "001291e4_f_sub_1291e4.S",
+    "address": 1216996,
+    "bytes": 39
+   },
+   {
+    "file": "0012920b_f_sub_12920b.S",
+    "address": 1217035,
+    "bytes": 30
+   },
+   {
+    "file": "00129229_f_sub_129229.S",
+    "address": 1217065,
+    "bytes": 43
+   },
+   {
+    "file": "00129254_f_sub_129254.S",
+    "address": 1217108,
+    "bytes": 102
+   },
+   {
+    "file": "001292ba_f_sub_1292ba.S",
+    "address": 1217210,
+    "bytes": 57
+   },
+   {
+    "file": "001292f3_f_sub_1292f3.S",
+    "address": 1217267,
+    "bytes": 31
+   },
+   {
+    "file": "00129312_f_sub_129312.S",
+    "address": 1217298,
+    "bytes": 31
+   },
+   {
+    "file": "00129331_f_sub_129331.S",
+    "address": 1217329,
+    "bytes": 900
+   },
+   {
+    "file": "001296b5_f_sub_1296b5.S",
+    "address": 1218229,
+    "bytes": 119
+   },
+   {
+    "file": "0012972c_f_sub_12972c.S",
+    "address": 1218348,
+    "bytes": 92
+   },
+   {
+    "file": "00129788_f_sub_129788.S",
+    "address": 1218440,
+    "bytes": 12
+   },
+   {
+    "file": "00129794_f_sub_129794.S",
+    "address": 1218452,
+    "bytes": 65
+   },
+   {
+    "file": "001297d5_f_sub_1297d5.S",
+    "address": 1218517,
+    "bytes": 25
+   },
+   {
+    "file": "001297ee_f_sub_1297ee.S",
+    "address": 1218542,
+    "bytes": 46
+   },
+   {
+    "file": "0012981c_f_sub_12981c.S",
+    "address": 1218588,
+    "bytes": 179
+   },
+   {
+    "file": "001298cf_f_sub_1298cf.S",
+    "address": 1218767,
+    "bytes": 31
+   },
+   {
+    "file": "001298ee_f_sub_1298ee.S",
+    "address": 1218798,
+    "bytes": 176
+   },
+   {
+    "file": "0012999e_f_sub_12999e.S",
+    "address": 1218974,
+    "bytes": 122
+   },
+   {
+    "file": "00129a18_f_cheat_sub_129a18.S",
+    "address": 1219096,
+    "bytes": 47
+   },
+   {
+    "file": "00129a47_f_cheat_sub_129a47.S",
+    "address": 1219143,
+    "bytes": 9
+   },
+   {
+    "file": "00129a50_f_cheat_sub_129a50.S",
+    "address": 1219152,
+    "bytes": 8
+   },
+   {
+    "file": "00129a61_f_cheat_sub_129a61.S",
+    "address": 1219169,
+    "bytes": 23
+   },
+   {
+    "file": "00129a78_f_cheat_sub_129a78.S",
+    "address": 1219192,
+    "bytes": 28
+   },
+   {
+    "file": "00129a94_f_sub_129a94.S",
+    "address": 1219220,
+    "bytes": 23
+   },
+   {
+    "file": "00129aab_f_sub_129aab.S",
+    "address": 1219243,
+    "bytes": 31
+   },
+   {
+    "file": "00129aca_f_sub_129aca.S",
+    "address": 1219274,
+    "bytes": 32
+   },
+   {
+    "file": "00129aea_f_sub_129aea.S",
+    "address": 1219306,
+    "bytes": 239
+   },
+   {
+    "file": "00129be9_f_sub_129be9.S",
+    "address": 1219561,
+    "bytes": 36
+   },
+   {
+    "file": "00129c0d_f_sub_129c0d.S",
+    "address": 1219597,
+    "bytes": 70
+   },
+   {
+    "file": "00129c76_f_sub_129c76.S",
+    "address": 1219702,
+    "bytes": 1318
+   },
+   {
+    "file": "0012a19c_f_cheat_sub_12a19c.S",
+    "address": 1221020,
+    "bytes": 169
+   },
+   {
+    "file": "0012a245_f_sub_12a245.S",
+    "address": 1221189,
+    "bytes": 161
+   },
+   {
+    "file": "0012a2e6_f_sub_12a2e6.S",
+    "address": 1221350,
+    "bytes": 61
+   },
+   {
+    "file": "0012a323_f_cheat_sub_12a323.S",
+    "address": 1221411,
+    "bytes": 170
+   },
+   {
+    "file": "0012a48c_f_cheat_sub_12a48c.S",
+    "address": 1221772,
+    "bytes": 34
+   },
+   {
+    "file": "0012a4ae_f_sub_12a4ae.S",
+    "address": 1221806,
+    "bytes": 17
+   },
+   {
+    "file": "0012a4e0_f_sub_12a4e0.S",
+    "address": 1221856,
+    "bytes": 1126
+   },
+   {
+    "file": "0012a946_f_sub_12a946.S",
+    "address": 1222982,
+    "bytes": 1409
+   },
+   {
+    "file": "0012aec7_f_sub_12aec7.S",
+    "address": 1224391,
+    "bytes": 853
+   },
+   {
+    "file": "0012b21c_f_sub_12b21c.S",
+    "address": 1225244,
+    "bytes": 1431
+   },
+   {
+    "file": "0012b7b3_f_sub_12b7b3.S",
+    "address": 1226675,
+    "bytes": 148
+   },
+   {
+    "file": "0012b847_f_sub_12b847.S",
+    "address": 1226823,
+    "bytes": 128
+   },
+   {
+    "file": "0012b8c7_f_sub_12b8c7.S",
+    "address": 1226951,
+    "bytes": 100
+   },
+   {
+    "file": "0012b92b_f_sub_12b92b.S",
+    "address": 1227051,
+    "bytes": 255
+   },
+   {
+    "file": "0012ba68_f_sub_12ba68.S",
+    "address": 1227368,
+    "bytes": 115
+   },
+   {
+    "file": "0012bbc5_f_sub_12bbc5.S",
+    "address": 1227717,
+    "bytes": 310
+   },
+   {
+    "file": "0012bcfb_f_sub_12bcfb.S",
+    "address": 1228027,
+    "bytes": 122
+   },
+   {
+    "file": "0012bdb6_f_sub_12bdb6.S",
+    "address": 1228214,
+    "bytes": 80
+   },
+   {
+    "file": "0012be06_f_sub_12be06.S",
+    "address": 1228294,
+    "bytes": 23
+   },
+   {
+    "file": "0012be1d_f_sub_12be1d.S",
+    "address": 1228317,
+    "bytes": 139
+   },
+   {
+    "file": "0012bea8_f_sub_12bea8.S",
+    "address": 1228456,
+    "bytes": 107
+   },
+   {
+    "file": "0012bf13_f_sub_12bf13.S",
+    "address": 1228563,
+    "bytes": 56
+   },
+   {
+    "file": "0012bf4b_f_sub_12bf4b.S",
+    "address": 1228619,
+    "bytes": 230
+   },
+   {
+    "file": "0012c031_f_sub_12c031.S",
+    "address": 1228849,
+    "bytes": 119
+   },
+   {
+    "file": "0012c0a8_f_sub_12c0a8.S",
+    "address": 1228968,
+    "bytes": 202
+   },
+   {
+    "file": "0012c172_f_sub_12c172.S",
+    "address": 1229170,
+    "bytes": 1048
+   },
+   {
+    "file": "0012c58a_f_sub_12c58a.S",
+    "address": 1230218,
+    "bytes": 2221
+   },
+   {
+    "file": "0012ce37_f_sub_12ce37.S",
+    "address": 1232439,
+    "bytes": 88
+   },
+   {
+    "file": "0012ce8f_f_sub_12ce8f.S",
+    "address": 1232527,
+    "bytes": 1395
+   },
+   {
+    "file": "0012d402_f_sub_12d402.S",
+    "address": 1233922,
+    "bytes": 328
+   },
+   {
+    "file": "0012d54a_f_zn4_mono6_invoke_ip10_12d54a.S",
+    "address": 1234250,
+    "bytes": 68
+   },
+   {
+    "file": "0012d58e_f_sub_12d58e.S",
+    "address": 1234318,
+    "bytes": 221
+   },
+   {
+    "file": "0012d66b_f_sub_12d66b.S",
+    "address": 1234539,
+    "bytes": 161
+   },
+   {
+    "file": "0012d740_f_sub_12d740.S",
+    "address": 1234752,
+    "bytes": 49
+   },
+   {
+    "file": "0012d7b6_f_sub_12d7b6.S",
+    "address": 1234870,
+    "bytes": 220
+   },
+   {
+    "file": "0012d892_f_sub_12d892.S",
+    "address": 1235090,
+    "bytes": 14
+   },
+   {
+    "file": "0012d93f_f_sub_12d93f.S",
+    "address": 1235263,
+    "bytes": 2525
+   },
+   {
+    "file": "0012e31c_f_sub_12e31c.S",
+    "address": 1237788,
+    "bytes": 312
+   },
+   {
+    "file": "0012e454_f_sub_12e454.S",
+    "address": 1238100,
+    "bytes": 36
+   },
+   {
+    "file": "0012e478_f_sub_12e478.S",
+    "address": 1238136,
+    "bytes": 382
+   },
+   {
+    "file": "0012e654_f_sub_12e654.S",
+    "address": 1238612,
+    "bytes": 160
+   },
+   {
+    "file": "0012e6f4_f_sub_12e6f4.S",
+    "address": 1238772,
+    "bytes": 126
+   },
+   {
+    "file": "0012e772_f_sub_12e772.S",
+    "address": 1238898,
+    "bytes": 121
+   },
+   {
+    "file": "0012e7eb_f_sub_12e7eb.S",
+    "address": 1239019,
+    "bytes": 109
+   },
+   {
+    "file": "0012e858_f_sub_12e858.S",
+    "address": 1239128,
+    "bytes": 245
+   },
+   {
+    "file": "0012e94d_f_sub_12e94d.S",
+    "address": 1239373,
+    "bytes": 28
+   },
+   {
+    "file": "0012e969_f_sub_12e969.S",
+    "address": 1239401,
+    "bytes": 208
+   },
+   {
+    "file": "0012ea46_f_sub_12ea46.S",
+    "address": 1239622,
+    "bytes": 675
+   },
+   {
+    "file": "0012ed1b_f_sub_12ed1b.S",
+    "address": 1240347,
+    "bytes": 5576
+   },
+   {
+    "file": "001302e3_f_sub_1302e3.S",
+    "address": 1245923,
+    "bytes": 793
+   },
+   {
+    "file": "001305fc_f_sub_1305fc.S",
+    "address": 1246716,
+    "bytes": 207
+   },
+   {
+    "file": "001306e7_f_sub_1306e7.S",
+    "address": 1246951,
+    "bytes": 270
+   },
+   {
+    "file": "001309e2_f_sub_1309e2.S",
+    "address": 1247714,
+    "bytes": 23
+   },
+   {
+    "file": "001309f9_f_sub_1309f9.S",
+    "address": 1247737,
+    "bytes": 14
+   },
+   {
+    "file": "00130a72_f_sub_130a72.S",
+    "address": 1247858,
+    "bytes": 176
+   },
+   {
+    "file": "00130b22_f_sub_130b22.S",
+    "address": 1248034,
+    "bytes": 304
+   },
+   {
+    "file": "00130c52_f_sub_130c52.S",
+    "address": 1248338,
+    "bytes": 14
+   },
+   {
+    "file": "00130c60_f_sub_130c60.S",
+    "address": 1248352,
+    "bytes": 304
+   },
+   {
+    "file": "00130d90_f_sub_130d90.S",
+    "address": 1248656,
+    "bytes": 241
+   },
+   {
+    "file": "00130e81_f_sub_130e81.S",
+    "address": 1248897,
+    "bytes": 60
+   },
+   {
+    "file": "00130ebd_f_sub_130ebd.S",
+    "address": 1248957,
+    "bytes": 106
+   },
+   {
+    "file": "00130f27_f_sub_130f27.S",
+    "address": 1249063,
+    "bytes": 81
+   },
+   {
+    "file": "00130f78_f_sub_130f78.S",
+    "address": 1249144,
+    "bytes": 705
+   },
+   {
+    "file": "00131239_f_sub_131239.S",
+    "address": 1249849,
+    "bytes": 912
+   },
+   {
+    "file": "001315c9_f_sub_1315c9.S",
+    "address": 1250761,
+    "bytes": 38
+   },
+   {
+    "file": "001315ef_f_sub_1315ef.S",
+    "address": 1250799,
+    "bytes": 645
+   },
+   {
+    "file": "00131933_f_sub_131933.S",
+    "address": 1251635,
+    "bytes": 268
+   },
+   {
+    "file": "00131a4a_f_sub_131a4a.S",
+    "address": 1251914,
+    "bytes": 181
+   },
+   {
+    "file": "00131aff_f_sub_131aff.S",
+    "address": 1252095,
+    "bytes": 11
+   },
+   {
+    "file": "00131b0a_f_sub_131b0a.S",
+    "address": 1252106,
+    "bytes": 108
+   },
+   {
+    "file": "00131b76_f_sub_131b76.S",
+    "address": 1252214,
+    "bytes": 330
+   },
+   {
+    "file": "00131cc0_f_sub_131cc0.S",
+    "address": 1252544,
+    "bytes": 281
+   },
+   {
+    "file": "00131de4_f_sub_131de4.S",
+    "address": 1252836,
+    "bytes": 2134
+   },
+   {
+    "file": "0013263a_f_sub_13263a.S",
+    "address": 1254970,
+    "bytes": 43
+   },
+   {
+    "file": "00132683_f_sub_132683.S",
+    "address": 1255043,
+    "bytes": 2425
+   },
+   {
+    "file": "00132ffc_f_sub_132ffc.S",
+    "address": 1257468,
+    "bytes": 67
+   },
+   {
+    "file": "0013303f_f_sub_13303f.S",
+    "address": 1257535,
+    "bytes": 282
+   },
+   {
+    "file": "00133159_f_sub_133159.S",
+    "address": 1257817,
+    "bytes": 2879
+   },
+   {
+    "file": "00133c98_f_sub_133c98.S",
+    "address": 1260696,
+    "bytes": 558
+   },
+   {
+    "file": "00133f6c_f_sub_133f6c.S",
+    "address": 1261420,
+    "bytes": 14
+   },
+   {
+    "file": "00133f7a_f_sub_133f7a.S",
+    "address": 1261434,
+    "bytes": 281
+   },
+   {
+    "file": "00134093_f_sub_134093.S",
+    "address": 1261715,
+    "bytes": 11
+   },
+   {
+    "file": "0013409e_f_sub_13409e.S",
+    "address": 1261726,
+    "bytes": 510
+   },
+   {
+    "file": "00134588_f_sub_134588.S",
+    "address": 1262984,
+    "bytes": 56
+   },
+   {
+    "file": "001345c0_f_sub_1345c0.S",
+    "address": 1263040,
+    "bytes": 945
+   },
+   {
+    "file": "00134971_f_sub_134971.S",
+    "address": 1263985,
+    "bytes": 21
+   },
+   {
+    "file": "00134986_f_sub_134986.S",
+    "address": 1264006,
+    "bytes": 95
+   },
+   {
+    "file": "00134a12_f_sub_134a12.S",
+    "address": 1264146,
+    "bytes": 211
+   },
+   {
+    "file": "00134b3c_f_sub_134b3c.S",
+    "address": 1264444,
+    "bytes": 241
+   },
+   {
+    "file": "00134c41_f_sub_134c41.S",
+    "address": 1264705,
+    "bytes": 1250
+   },
+   {
+    "file": "00135123_f_sub_135123.S",
+    "address": 1265955,
+    "bytes": 45
+   },
+   {
+    "file": "00135150_f_sub_135150.S",
+    "address": 1266000,
+    "bytes": 86
+   },
+   {
+    "file": "001351a6_f_sub_1351a6.S",
+    "address": 1266086,
+    "bytes": 1232
+   },
+   {
+    "file": "00135676_f_sub_135676.S",
+    "address": 1267318,
+    "bytes": 552
+   },
+   {
+    "file": "001358e2_f_sub_1358e2.S",
+    "address": 1267938,
+    "bytes": 186
+   },
+   {
+    "file": "00135a9a_f_sub_135a9a.S",
+    "address": 1268378,
+    "bytes": 245
+   },
+   {
+    "file": "00135b8f_f_sub_135b8f.S",
+    "address": 1268623,
+    "bytes": 176
+   },
+   {
+    "file": "00135c3f_f_sub_135c3f.S",
+    "address": 1268799,
+    "bytes": 166
+   },
+   {
+    "file": "00135ce5_f_sub_135ce5.S",
+    "address": 1268965,
+    "bytes": 1051
+   },
+   {
+    "file": "00136100_f_sub_136100.S",
+    "address": 1270016,
+    "bytes": 1467
+   },
+   {
+    "file": "001366bb_f_sub_1366bb.S",
+    "address": 1271483,
+    "bytes": 76
+   },
+   {
+    "file": "0013674b_f_sub_13674b.S",
+    "address": 1271627,
+    "bytes": 341
+   },
+   {
+    "file": "001368c2_f_sub_1368c2.S",
+    "address": 1272002,
+    "bytes": 76
+   },
+   {
+    "file": "00136940_f_sub_136940.S",
+    "address": 1272128,
+    "bytes": 311
+   },
+   {
+    "file": "00136a77_f_sub_136a77.S",
+    "address": 1272439,
+    "bytes": 573
+   },
+   {
+    "file": "00136cb4_f_sub_136cb4.S",
+    "address": 1273012,
+    "bytes": 298
+   },
+   {
+    "file": "00136dde_f_sub_136dde.S",
+    "address": 1273310,
+    "bytes": 332
+   },
+   {
+    "file": "0013700c_f_sub_13700c.S",
+    "address": 1273868,
+    "bytes": 162
+   },
+   {
+    "file": "001370ae_f_sub_1370ae.S",
+    "address": 1274030,
+    "bytes": 400
+   },
+   {
+    "file": "00137506_f_sub_137506.S",
+    "address": 1275142,
+    "bytes": 216
+   },
+   {
+    "file": "00137659_f_sub_137659.S",
+    "address": 1275481,
+    "bytes": 230
+   },
+   {
+    "file": "001377f2_f_sub_1377f2.S",
+    "address": 1275890,
+    "bytes": 303
+   },
+   {
+    "file": "0013794c_f_sub_13794c.S",
+    "address": 1276236,
+    "bytes": 503
+   },
+   {
+    "file": "00137b43_f_sub_137b43.S",
+    "address": 1276739,
+    "bytes": 128
+   },
+   {
+    "file": "00137bc3_f_sub_137bc3.S",
+    "address": 1276867,
+    "bytes": 247
+   },
+   {
+    "file": "00137cba_f_sub_137cba.S",
+    "address": 1277114,
+    "bytes": 249
+   },
+   {
+    "file": "00137db3_f_patches_xml.S",
+    "address": 1277363,
+    "bytes": 147
+   },
+   {
+    "file": "00137e46_f_sub_137e46.S",
+    "address": 1277510,
+    "bytes": 148
+   },
+   {
+    "file": "00137eda_f_cheat_sub_137eda.S",
+    "address": 1277658,
+    "bytes": 128
+   },
+   {
+    "file": "00137f5a_f_cheat_sub_137f5a.S",
+    "address": 1277786,
+    "bytes": 157
+   },
+   {
+    "file": "00137ff8_f_cheat_sub_137ff8.S",
+    "address": 1277944,
+    "bytes": 157
+   },
+   {
+    "file": "00138095_f_overlay_sub_138095.S",
+    "address": 1278101,
+    "bytes": 88
+   },
+   {
+    "file": "001380ed_f_overlay_sub_1380ed.S",
+    "address": 1278189,
+    "bytes": 88
+   },
+   {
+    "file": "00138145_f_overlay_sub_138145.S",
+    "address": 1278277,
+    "bytes": 91
+   },
+   {
+    "file": "001381a0_f_overlay_sub_1381a0.S",
+    "address": 1278368,
+    "bytes": 76
+   },
+   {
+    "file": "001381ec_f_shellui_sub_1381ec.S",
+    "address": 1278444,
+    "bytes": 101
+   },
+   {
+    "file": "00138251_f_sub_138251.S",
+    "address": 1278545,
+    "bytes": 88
+   },
+   {
+    "file": "001382a9_f_overlay_sub_1382a9.S",
+    "address": 1278633,
+    "bytes": 92
+   },
+   {
+    "file": "00138305_f_overlay_sub_138305.S",
+    "address": 1278725,
+    "bytes": 89
+   },
+   {
+    "file": "0013835e_f_sub_13835e.S",
+    "address": 1278814,
+    "bytes": 62
+   },
+   {
+    "file": "0013839c_f_sub_13839c.S",
+    "address": 1278876,
+    "bytes": 64
+   },
+   {
+    "file": "001383dc_f_sub_1383dc.S",
+    "address": 1278940,
+    "bytes": 88
+   },
+   {
+    "file": "00138434_f_sub_138434.S",
+    "address": 1279028,
+    "bytes": 65
+   },
+   {
+    "file": "00138475_f_overlay_sub_138475.S",
+    "address": 1279093,
+    "bytes": 78
+   },
+   {
+    "file": "001384c3_f_sub_1384c3.S",
+    "address": 1279171,
+    "bytes": 71
+   },
+   {
+    "file": "0013850a_f_overlay_sub_13850a.S",
+    "address": 1279242,
+    "bytes": 42
+   },
+   {
+    "file": "00138534_f_overlay_sub_138534.S",
+    "address": 1279284,
+    "bytes": 43
+   },
+   {
+    "file": "0013855f_f_sub_13855f.S",
+    "address": 1279327,
+    "bytes": 106
+   },
+   {
+    "file": "001385c9_f_overlay_sub_1385c9.S",
+    "address": 1279433,
+    "bytes": 40
+   },
+   {
+    "file": "001385f1_f_sub_1385f1.S",
+    "address": 1279473,
+    "bytes": 101
+   },
+   {
+    "file": "00138656_f_sub_138656.S",
+    "address": 1279574,
+    "bytes": 43
+   },
+   {
+    "file": "00138681_f_sub_138681.S",
+    "address": 1279617,
+    "bytes": 95
+   },
+   {
+    "file": "001386e0_f_sysinfo_sub_1386e0.S",
+    "address": 1279712,
+    "bytes": 43
+   },
+   {
+    "file": "0013870b_f_sub_13870b.S",
+    "address": 1279755,
+    "bytes": 98
+   },
+   {
+    "file": "0013876d_f_sub_13876d.S",
+    "address": 1279853,
+    "bytes": 42
+   },
+   {
+    "file": "00138797_f_overlay_sub_138797.S",
+    "address": 1279895,
+    "bytes": 98
+   },
+   {
+    "file": "001387fa_f_fps.S",
+    "address": 1279994,
+    "bytes": 173
+   },
+   {
+    "file": "001388a8_f_address.S",
+    "address": 1280168,
+    "bytes": 140
+   },
+   {
+    "file": "00138934_f_zn4_mono12_set_property_thread.S",
+    "address": 1280308,
+    "bytes": 111
+   },
+   {
+    "file": "001389a4_f_sysinfo_soc.S",
+    "address": 1280420,
+    "bytes": 111
+   },
+   {
+    "file": "00138a14_f_sysinfo_cpu.S",
+    "address": 1280532,
+    "bytes": 111
+   },
+   {
+    "file": "00138a84_f_cpu_usage_average_neo.S",
+    "address": 1280644,
+    "bytes": 129
+   },
+   {
+    "file": "00138b06_f_cpu_usage.S",
+    "address": 1280774,
+    "bytes": 177
+   },
+   {
+    "file": "00138bb8_f_vram_usage.S",
+    "address": 1280952,
+    "bytes": 129
+   },
+   {
+    "file": "00138c3a_f_sub_138c3a.S",
+    "address": 1281082,
+    "bytes": 129
+   },
+   {
+    "file": "00138cbb_f_overlay_sub_138cbb.S",
+    "address": 1281211,
+    "bytes": 67
+   },
+   {
+    "file": "00138cfe_f_sub_138cfe.S",
+    "address": 1281278,
+    "bytes": 99
+   },
+   {
+    "file": "00138d61_f_sub_138d61.S",
+    "address": 1281377,
+    "bytes": 43
+   },
+   {
+    "file": "00138d8c_f_sub_138d8c.S",
+    "address": 1281420,
+    "bytes": 98
+   },
+   {
+    "file": "00138dee_f_get.S",
+    "address": 1281518,
+    "bytes": 252
+   },
+   {
+    "file": "00138f0a_f_config_sub_138f0a.S",
+    "address": 1281802,
+    "bytes": 128
+   },
+   {
+    "file": "00138f8a_f_overlay_sub_138f8a.S",
+    "address": 1281930,
+    "bytes": 41
+   },
+   {
+    "file": "00138fb3_f_overlay_sub_138fb3.S",
+    "address": 1281971,
+    "bytes": 76
+   },
+   {
+    "file": "00139033_f_sub_139033.S",
+    "address": 1282099,
+    "bytes": 101
+   },
+   {
+    "file": "00139098_f_overlay_sub_139098.S",
+    "address": 1282200,
+    "bytes": 39
+   },
+   {
+    "file": "001390bf_f_overlay_sub_1390bf.S",
+    "address": 1282239,
+    "bytes": 64
+   },
+   {
+    "file": "001390ff_f_sub_1390ff.S",
+    "address": 1282303,
+    "bytes": 98
+   },
+   {
+    "file": "0018c194_f_self.S",
+    "address": 1622420,
+    "bytes": 114
+   },
+   {
+    "file": "0018c20c_f_sub_18c20c.S",
+    "address": 1622540,
+    "bytes": 242
+   },
+   {
+    "file": "0018c304_f_sub_18c304.S",
+    "address": 1622788,
+    "bytes": 102
+   },
+   {
+    "file": "0018c374_f_sub_18c374.S",
+    "address": 1622900,
+    "bytes": 253
+   },
+   {
+    "file": "0018c474_f_sub_18c474.S",
+    "address": 1623156,
+    "bytes": 568
+   },
+   {
+    "file": "0018c6b4_f_sub_18c6b4.S",
+    "address": 1623732,
+    "bytes": 90
+   },
+   {
+    "file": "0018c714_f_sub_18c714.S",
+    "address": 1623828,
+    "bytes": 268
+   },
+   {
+    "file": "0018c824_f_sub_18c824.S",
+    "address": 1624100,
+    "bytes": 12
+   },
+   {
+    "file": "0018c830_f_sub_18c830.S",
+    "address": 1624112,
+    "bytes": 12
+   },
+   {
+    "file": "0018c83c_f_sub_18c83c.S",
+    "address": 1624124,
+    "bytes": 12
+   },
+   {
+    "file": "0018c848_f_sub_18c848.S",
+    "address": 1624136,
+    "bytes": 12
+   },
+   {
+    "file": "0018c854_f_sub_18c854.S",
+    "address": 1624148,
+    "bytes": 12
+   },
+   {
+    "file": "0018c86c_f_sub_18c86c.S",
+    "address": 1624172,
+    "bytes": 12
+   },
+   {
+    "file": "0018c884_f_sub_18c884.S",
+    "address": 1624196,
+    "bytes": 12
+   },
+   {
+    "file": "0018c890_f_sub_18c890.S",
+    "address": 1624208,
+    "bytes": 12
+   },
+   {
+    "file": "0018c89c_f_sub_18c89c.S",
+    "address": 1624220,
+    "bytes": 12
+   },
+   {
+    "file": "0018c8a8_f_sub_18c8a8.S",
+    "address": 1624232,
+    "bytes": 12
+   },
+   {
+    "file": "0018c8b4_f_sub_18c8b4.S",
+    "address": 1624244,
+    "bytes": 12
+   },
+   {
+    "file": "0018c8c0_f_sub_18c8c0.S",
+    "address": 1624256,
+    "bytes": 12
+   },
+   {
+    "file": "0018c8cc_f_sub_18c8cc.S",
+    "address": 1624268,
+    "bytes": 12
+   },
+   {
+    "file": "0018c8f0_f_sub_18c8f0.S",
+    "address": 1624304,
+    "bytes": 12
+   },
+   {
+    "file": "0018c904_f_sub_18c904.S",
+    "address": 1624324,
+    "bytes": 47
+   },
+   {
+    "file": "0018c934_f_sub_18c934.S",
+    "address": 1624372,
+    "bytes": 91
+   },
+   {
+    "file": "0018c994_f_sub_18c994.S",
+    "address": 1624468,
+    "bytes": 270
+   },
+   {
+    "file": "0018caa4_f_fstype_fspath_large_static.S",
+    "address": 1624740,
+    "bytes": 361
+   },
+   {
+    "file": "0018cc14_f_extensions_mdtm_mlst_unique.S",
+    "address": 1625108,
+    "bytes": 485
+   },
+   {
+    "file": "0018d05c_f_syntax_resuming_parse.S",
+    "address": 1626204,
+    "bytes": 168
+   },
+   {
+    "file": "0018d304_f_crypto_decrypt_mtproc.S",
+    "address": 1626884,
+    "bytes": 1359
+   },
+   {
+    "file": "0018d96c_f_mount_mnt_proc_create.S",
+    "address": 1628524,
+    "bytes": 264
+   },
+   {
+    "file": "0018da74_f_sub_18da74.S",
+    "address": 1628788,
+    "bytes": 189
+   },
+   {
+    "file": "0018db34_f_unique_modify_unix_owner.S",
+    "address": 1628980,
+    "bytes": 589
+   },
+   {
+    "file": "0018dd84_f_command_implemented_parameter_syntax.S",
+    "address": 1629572,
+    "bytes": 155
+   },
+   {
+    "file": "0018de24_f_unique_modify_unix_owner_18de24.S",
+    "address": 1629732,
+    "bytes": 1090
+   },
+   {
+    "file": "0018e2cc_f_crypto_self_decryption_enabled_disabled.S",
+    "address": 1630924,
+    "bytes": 142
+   },
+   {
+    "file": "0018e364_f_ftp_port.S",
+    "address": 1631076,
+    "bytes": 679
+   },
+   {
+    "file": "0018e614_f_sub_18e614.S",
+    "address": 1631764,
+    "bytes": 162
+   },
+   {
+    "file": "0018e8c4_f_action.S",
+    "address": 1632452,
+    "bytes": 270
+   },
+   {
+    "file": "0018e9d4_f_action_listing.S",
+    "address": 1632724,
+    "bytes": 316
+   },
+   {
+    "file": "0018eb14_f_action_18eb14.S",
+    "address": 1633044,
+    "bytes": 392
+   },
+   {
+    "file": "0018eca4_f_sub_18eca4.S",
+    "address": 1633444,
+    "bytes": 202
+   },
+   {
+    "file": "0018eea4_f_sub_18eea4.S",
+    "address": 1633956,
+    "bytes": 1726
+   },
+   {
+    "file": "0018f564_f_directory_action_ctor.S",
+    "address": 1635684,
+    "bytes": 394
+   },
+   {
+    "file": "0018f6f4_f_action_syntax.S",
+    "address": 1636084,
+    "bytes": 416
+   },
+   {
+    "file": "0018f894_f_chmod_command_implemented_parameter.S",
+    "address": 1636500,
+    "bytes": 466
+   },
+   {
+    "file": "0018fa6c_f_entering_passive_action.S",
+    "address": 1636972,
+    "bytes": 493
+   },
+   {
+    "file": "0018fc5c_f_ftp_gold_hen_server_parse.S",
+    "address": 1637468,
+    "bytes": 785
+   },
+   {
+    "file": "0018ff74_f_open_connection_closing_action.S",
+    "address": 1638260,
+    "bytes": 606
+   },
+   {
+    "file": "001901d4_f_action_1901d4.S",
+    "address": 1638868,
+    "bytes": 268
+   },
+   {
+    "file": "001902e4_f_action_name_allowed.S",
+    "address": 1639140,
+    "bytes": 276
+   },
+   {
+    "file": "001903fc_f_action_pending_further_information.S",
+    "address": 1639420,
+    "bytes": 305
+   },
+   {
+    "file": "00190534_f_action_directory_empty.S",
+    "address": 1639732,
+    "bytes": 310
+   },
+   {
+    "file": "00190674_f_action_190674.S",
+    "address": 1640052,
+    "bytes": 465
+   },
+   {
+    "file": "0019084c_f_action_19084c.S",
+    "address": 1640524,
+    "bytes": 343
+   },
+   {
+    "file": "001909a4_f_open_connection_action_closing.S",
+    "address": 1640868,
+    "bytes": 654
+   },
+   {
+    "file": "00190c34_f_action_argument_directory_open.S",
+    "address": 1641524,
+    "bytes": 567
+   },
+   {
+    "file": "00190e74_f_open_connection_closing_action_190e74.S",
+    "address": 1642100,
+    "bytes": 765
+   },
+   {
+    "file": "00191174_f_action_name_allowed_191174.S",
+    "address": 1642868,
+    "bytes": 252
+   },
+   {
+    "file": "00191274_f_action_name_allowed_191274.S",
+    "address": 1643124,
+    "bytes": 260
+   },
+   {
+    "file": "0019137c_f_open_connection_closed_transfer.S",
+    "address": 1643388,
+    "bytes": 735
+   },
+   {
+    "file": "00191664_f_action_ftp.S",
+    "address": 1644132,
+    "bytes": 601
+   },
+   {
+    "file": "001918c4_f_sub_1918c4.S",
+    "address": 1644740,
+    "bytes": 216
+   },
+   {
+    "file": "001919a4_f_action_open_connection_argument.S",
+    "address": 1644964,
+    "bytes": 1130
+   },
+   {
+    "file": "00191e14_f_sub_191e14.S",
+    "address": 1646100,
+    "bytes": 175
+   },
+   {
+    "file": "00191ec4_f_sub_191ec4.S",
+    "address": 1646276,
+    "bytes": 15
+   },
+   {
+    "file": "00191ed4_f_sub_191ed4.S",
+    "address": 1646292,
+    "bytes": 246
+   },
+   {
+    "file": "00191fd4_f_sub_191fd4.S",
+    "address": 1646548,
+    "bytes": 11
+   },
+   {
+    "file": "00191fe4_f_sub_191fe4.S",
+    "address": 1646564,
+    "bytes": 31
+   },
+   {
+    "file": "001920e4_f_ftp_sub_1920e4.S",
+    "address": 1646820,
+    "bytes": 220
+   },
+   {
+    "file": "001921c4_f_sub_1921c4.S",
+    "address": 1647044,
+    "bytes": 16
+   },
+   {
+    "file": "001921d4_f_sub_1921d4.S",
+    "address": 1647060,
+    "bytes": 33
+   },
+   {
+    "file": "001921fc_f_sub_1921fc.S",
+    "address": 1647100,
+    "bytes": 36
+   },
+   {
+    "file": "00192224_f_thread_libkernel_sprx_sysctlbyname_sce_192224.S",
+    "address": 1647140,
+    "bytes": 1675
+   },
+   {
+    "file": "001928b4_f_sub_1928b4.S",
+    "address": 1648820,
+    "bytes": 96
+   },
+   {
+    "file": "00192944_f_sub_192944.S",
+    "address": 1648964,
+    "bytes": 136
+   },
+   {
+    "file": "001929d4_f_ftp_listening_port_get.S",
+    "address": 1649108,
+    "bytes": 264
+   },
+   {
+    "file": "00192ae4_f_ftp_shutting.S",
+    "address": 1649380,
+    "bytes": 84
+   },
+   {
+    "file": "00192c4c_f_gold_hen_kef_ftp.S",
+    "address": 1649740,
+    "bytes": 173
+   },
+   {
+    "file": "00192cfc_f_update_ps4_pup_net.S",
+    "address": 1649916,
+    "bytes": 74
+   },
+   {
+    "file": "00192df3_f_sub_192df3.S",
+    "address": 1650163,
+    "bytes": 12
+   },
+   {
+    "file": "00192dff_f_sub_192dff.S",
+    "address": 1650175,
+    "bytes": 12
+   },
+   {
+    "file": "00192e0b_f_sub_192e0b.S",
+    "address": 1650187,
+    "bytes": 46
+   },
+   {
+    "file": "00193e4d_f_ods_dwc_dfnk_193e4d.S",
+    "address": 1654349,
+    "bytes": 1562
+   },
+   {
+    "file": "00194a37_f_sub_194a37.S",
+    "address": 1657399,
+    "bytes": 9
+   },
+   {
+    "file": "001950f9_f_plugin_sub_1950f9.S",
+    "address": 1659129,
+    "bytes": 25
+   },
+   {
+    "file": "00195112_f_sub_195112.S",
+    "address": 1659154,
+    "bytes": 25
+   },
+   {
+    "file": "0019512b_f_sub_19512b.S",
+    "address": 1659179,
+    "bytes": 17
+   },
+   {
+    "file": "0019513c_f_sub_19513c.S",
+    "address": 1659196,
+    "bytes": 139
+   },
+   {
+    "file": "001951c7_f_sub_1951c7.S",
+    "address": 1659335,
+    "bytes": 161
+   },
+   {
+    "file": "00195268_f_sub_195268.S",
+    "address": 1659496,
+    "bytes": 48
+   },
+   {
+    "file": "00195298_f_sub_195298.S",
+    "address": 1659544,
+    "bytes": 128
+   },
+   {
+    "file": "00195318_f_sub_195318.S",
+    "address": 1659672,
+    "bytes": 34
+   },
+   {
+    "file": "0019533a_f_sub_19533a.S",
+    "address": 1659706,
+    "bytes": 702
+   },
+   {
+    "file": "001955f8_f_sub_1955f8.S",
+    "address": 1660408,
+    "bytes": 27
+   },
+   {
+    "file": "00195613_f_sub_195613.S",
+    "address": 1660435,
+    "bytes": 30
+   },
+   {
+    "file": "00195631_f_libkernel_sprx_web_sce.S",
+    "address": 1660465,
+    "bytes": 670
+   },
+   {
+    "file": "001958cf_f_plugin_sub_1958cf.S",
+    "address": 1661135,
+    "bytes": 100
+   },
+   {
+    "file": "00195933_f_sub_195933.S",
+    "address": 1661235,
+    "bytes": 133
+   },
+   {
+    "file": "001959b8_f_plugin_plugins_loader_entry_path_load.S",
+    "address": 1661368,
+    "bytes": 1104
+   },
+   {
+    "file": "00195e08_f_plugin_plugins_loader_initialise_config_load.S",
+    "address": 1662472,
+    "bytes": 660
+   },
+   {
+    "file": "0019609c_f_sub_19609c.S",
+    "address": 1663132,
+    "bytes": 9
+   },
+   {
+    "file": "00196ad4_f_binloader_payloader_jailbroken_target_proc_load.S",
+    "address": 1665748,
+    "bytes": 556
+   },
+   {
+    "file": "00196db4_f_binloader_gold_hen_bin_loader_load_196db4.S",
+    "address": 1666484,
+    "bytes": 437
+   },
+   {
+    "file": "001970c4_f_sub_1970c4.S",
+    "address": 1667268,
+    "bytes": 183
+   },
+   {
+    "file": "00197184_f_bad_request_http_access.S",
+    "address": 1667460,
+    "bytes": 503
+   },
+   {
+    "file": "00197384_f_get_post_payload_payloader_load.S",
+    "address": 1667972,
+    "bytes": 1925
+   },
+   {
+    "file": "00197fe4_f_sub_197fe4.S",
+    "address": 1671140,
+    "bytes": 31
+   },
+   {
+    "file": "00198004_f_sub_198004.S",
+    "address": 1671172,
+    "bytes": 34
+   },
+   {
+    "file": "00198034_f_binloader_sub_198034.S",
+    "address": 1671220,
+    "bytes": 31
+   },
+   {
+    "file": "00198684_f_sub_198684.S",
+    "address": 1672836,
+    "bytes": 59
+   },
+   {
+    "file": "001986c4_f_sub_1986c4.S",
+    "address": 1672900,
+    "bytes": 24
+   },
+   {
+    "file": "001986e4_f_sub_1986e4.S",
+    "address": 1672932,
+    "bytes": 24
+   },
+   {
+    "file": "00198704_f_sub_198704.S",
+    "address": 1672964,
+    "bytes": 32
+   },
+   {
+    "file": "00198724_f_sub_198724.S",
+    "address": 1672996,
+    "bytes": 27
+   },
+   {
+    "file": "00198744_f_sub_198744.S",
+    "address": 1673028,
+    "bytes": 28
+   },
+   {
+    "file": "00198764_f_sub_198764.S",
+    "address": 1673060,
+    "bytes": 124
+   },
+   {
+    "file": "001987e4_f_sub_1987e4.S",
+    "address": 1673188,
+    "bytes": 96
+   },
+   {
+    "file": "00198884_f_sub_198884.S",
+    "address": 1673348,
+    "bytes": 13
+   },
+   {
+    "file": "001992fc_f_sub_1992fc.S",
+    "address": 1676028,
+    "bytes": 26
+   },
+   {
+    "file": "0019931c_f_libkernel_sprx.S",
+    "address": 1676060,
+    "bytes": 52
+   },
+   {
+    "file": "0019941c_f_thread_sce_pthread_mutex_init.S",
+    "address": 1676316,
+    "bytes": 27
+   },
+   {
+    "file": "001999ec_f_klog_dev.S",
+    "address": 1677804,
+    "bytes": 189
+   },
+   {
+    "file": "00199adc_f_klog_klogsrv_server_port.S",
+    "address": 1678044,
+    "bytes": 754
+   },
+   {
+    "file": "0019a00e_f_sub_19a00e.S",
+    "address": 1679374,
+    "bytes": 9
+   },
+   {
+    "file": "00100000_d.S",
+    "address": 1048576,
+    "bytes": 5
+   },
+   {
+    "file": "001003a1_d.S",
+    "address": 1049505,
+    "bytes": 1103
+   },
+   {
+    "file": "001008f4_d.S",
+    "address": 1050868,
+    "bytes": 81
+   },
+   {
+    "file": "00100ada_d.S",
+    "address": 1051354,
+    "bytes": 76
+   },
+   {
+    "file": "00100e6f_d.S",
+    "address": 1052271,
+    "bytes": 291
+   },
+   {
+    "file": "0010182c_d.S",
+    "address": 1054764,
+    "bytes": 71
+   },
+   {
+    "file": "00101956_d.S",
+    "address": 1055062,
+    "bytes": 166
+   },
+   {
+    "file": "00101d5e_d.S",
+    "address": 1056094,
+    "bytes": 9
+   },
+   {
+    "file": "00101ea9_d.S",
+    "address": 1056425,
+    "bytes": 378
+   },
+   {
+    "file": "00102043_d.S",
+    "address": 1056835,
+    "bytes": 56
+   },
+   {
+    "file": "001021f7_d.S",
+    "address": 1057271,
+    "bytes": 190
+   },
+   {
+    "file": "00102375_d.S",
+    "address": 1057653,
+    "bytes": 155
+   },
+   {
+    "file": "00102513_d.S",
+    "address": 1058067,
+    "bytes": 33
+   },
+   {
+    "file": "00102684_d.S",
+    "address": 1058436,
+    "bytes": 17
+   },
+   {
+    "file": "001031d9_d.S",
+    "address": 1061337,
+    "bytes": 129
+   },
+   {
+    "file": "0010389f_d.S",
+    "address": 1063071,
+    "bytes": 5
+   },
+   {
+    "file": "001059cd_d.S",
+    "address": 1071565,
+    "bytes": 572
+   },
+   {
+    "file": "00105ef4_d.S",
+    "address": 1072884,
+    "bytes": 24
+   },
+   {
+    "file": "00105f85_d.S",
+    "address": 1073029,
+    "bytes": 98
+   },
+   {
+    "file": "00106291_d.S",
+    "address": 1073809,
+    "bytes": 659
+   },
+   {
+    "file": "00113dca_d.S",
+    "address": 1129930,
+    "bytes": 21
+   },
+   {
+    "file": "00113e62_d.S",
+    "address": 1130082,
+    "bytes": 21
+   },
+   {
+    "file": "00113ec2_d.S",
+    "address": 1130178,
+    "bytes": 332
+   },
+   {
+    "file": "001140a3_d.S",
+    "address": 1130659,
+    "bytes": 1
+   },
+   {
+    "file": "001140f2_d.S",
+    "address": 1130738,
+    "bytes": 26
+   },
+   {
+    "file": "00114123_d.S",
+    "address": 1130787,
+    "bytes": 1
+   },
+   {
+    "file": "0011468b_d.S",
+    "address": 1132171,
+    "bytes": 1
+   },
+   {
+    "file": "00114865_d.S",
+    "address": 1132645,
+    "bytes": 1
+   },
+   {
+    "file": "001148b3_d.S",
+    "address": 1132723,
+    "bytes": 1
+   },
+   {
+    "file": "00114d40_d.S",
+    "address": 1133888,
+    "bytes": 74
+   },
+   {
+    "file": "00114dc9_d.S",
+    "address": 1134025,
+    "bytes": 1
+   },
+   {
+    "file": "00114e4d_d.S",
+    "address": 1134157,
+    "bytes": 1
+   },
+   {
+    "file": "00114fc6_d.S",
+    "address": 1134534,
+    "bytes": 32
+   },
+   {
+    "file": "00115051_d.S",
+    "address": 1134673,
+    "bytes": 1
+   },
+   {
+    "file": "00115355_d.S",
+    "address": 1135445,
+    "bytes": 1
+   },
+   {
+    "file": "0011574d_d.S",
+    "address": 1136461,
+    "bytes": 119
+   },
+   {
+    "file": "001157ed_d.S",
+    "address": 1136621,
+    "bytes": 1
+   },
+   {
+    "file": "00115899_d.S",
+    "address": 1136793,
+    "bytes": 41
+   },
+   {
+    "file": "0011591f_d.S",
+    "address": 1136927,
+    "bytes": 1
+   },
+   {
+    "file": "00115997_d.S",
+    "address": 1137047,
+    "bytes": 1
+   },
+   {
+    "file": "001165e3_d.S",
+    "address": 1140195,
+    "bytes": 1
+   },
+   {
+    "file": "0011719f_d.S",
+    "address": 1143199,
+    "bytes": 1
+   },
+   {
+    "file": "001173f7_d.S",
+    "address": 1143799,
+    "bytes": 213
+   },
+   {
+    "file": "0011785b_d.S",
+    "address": 1144923,
+    "bytes": 373
+   },
+   {
+    "file": "001180e3_d.S",
+    "address": 1147107,
+    "bytes": 40
+   },
+   {
+    "file": "001181be_d.S",
+    "address": 1147326,
+    "bytes": 36
+   },
+   {
+    "file": "00118451_d.S",
+    "address": 1147985,
+    "bytes": 1
+   },
+   {
+    "file": "001188e9_d.S",
+    "address": 1149161,
+    "bytes": 59
+   },
+   {
+    "file": "001189c7_d.S",
+    "address": 1149383,
+    "bytes": 1
+   },
+   {
+    "file": "00118a5f_d.S",
+    "address": 1149535,
+    "bytes": 1
+   },
+   {
+    "file": "00118ace_d.S",
+    "address": 1149646,
+    "bytes": 42
+   },
+   {
+    "file": "00118b31_d.S",
+    "address": 1149745,
+    "bytes": 1
+   },
+   {
+    "file": "00118b6f_d.S",
+    "address": 1149807,
+    "bytes": 1
+   },
+   {
+    "file": "00118c67_d.S",
+    "address": 1150055,
+    "bytes": 1
+   },
+   {
+    "file": "00118dcf_d.S",
+    "address": 1150415,
+    "bytes": 1
+   },
+   {
+    "file": "00118deb_d.S",
+    "address": 1150443,
+    "bytes": 1
+   },
+   {
+    "file": "00118ea7_d.S",
+    "address": 1150631,
+    "bytes": 1
+   },
+   {
+    "file": "00118ef3_d.S",
+    "address": 1150707,
+    "bytes": 1
+   },
+   {
+    "file": "00118f3f_d.S",
+    "address": 1150783,
+    "bytes": 1
+   },
+   {
+    "file": "00118f97_d.S",
+    "address": 1150871,
+    "bytes": 245
+   },
+   {
+    "file": "00119117_d.S",
+    "address": 1151255,
+    "bytes": 1
+   },
+   {
+    "file": "00119205_d.S",
+    "address": 1151493,
+    "bytes": 1
+   },
+   {
+    "file": "001192e5_d.S",
+    "address": 1151717,
+    "bytes": 1
+   },
+   {
+    "file": "00119391_d.S",
+    "address": 1151889,
+    "bytes": 1
+   },
+   {
+    "file": "0011958b_d.S",
+    "address": 1152395,
+    "bytes": 1
+   },
+   {
+    "file": "001195ed_d.S",
+    "address": 1152493,
+    "bytes": 1
+   },
+   {
+    "file": "0011963c_d.S",
+    "address": 1152572,
+    "bytes": 10
+   },
+   {
+    "file": "00119831_d.S",
+    "address": 1153073,
+    "bytes": 1
+   },
+   {
+    "file": "00119a4b_d.S",
+    "address": 1153611,
+    "bytes": 1
+   },
+   {
+    "file": "00119f31_d.S",
+    "address": 1154865,
+    "bytes": 1
+   },
+   {
+    "file": "0011a03f_d.S",
+    "address": 1155135,
+    "bytes": 659
+   },
+   {
+    "file": "0011a31d_d.S",
+    "address": 1155869,
+    "bytes": 111
+   },
+   {
+    "file": "0011a3f9_d.S",
+    "address": 1156089,
+    "bytes": 1
+   },
+   {
+    "file": "0011a717_d.S",
+    "address": 1156887,
+    "bytes": 1
+   },
+   {
+    "file": "0011a7db_d.S",
+    "address": 1157083,
+    "bytes": 1
+   },
+   {
+    "file": "0011a9d3_d.S",
+    "address": 1157587,
+    "bytes": 1
+   },
+   {
+    "file": "0011aa3f_d.S",
+    "address": 1157695,
+    "bytes": 199
+   },
+   {
+    "file": "0011ac69_d.S",
+    "address": 1158249,
+    "bytes": 93
+   },
+   {
+    "file": "0011af53_d.S",
+    "address": 1158995,
+    "bytes": 1
+   },
+   {
+    "file": "0011afdb_d.S",
+    "address": 1159131,
+    "bytes": 1
+   },
+   {
+    "file": "0011b063_d.S",
+    "address": 1159267,
+    "bytes": 1
+   },
+   {
+    "file": "0011b0f5_d.S",
+    "address": 1159413,
+    "bytes": 1
+   },
+   {
+    "file": "0011b17d_d.S",
+    "address": 1159549,
+    "bytes": 37
+   },
+   {
+    "file": "0011b58b_d.S",
+    "address": 1160587,
+    "bytes": 62
+   },
+   {
+    "file": "0011beb0_d.S",
+    "address": 1162928,
+    "bytes": 88
+   },
+   {
+    "file": "0011bff5_d.S",
+    "address": 1163253,
+    "bytes": 15
+   },
+   {
+    "file": "0011c03d_d.S",
+    "address": 1163325,
+    "bytes": 23
+   },
+   {
+    "file": "0011c08f_d.S",
+    "address": 1163407,
+    "bytes": 6
+   },
+   {
+    "file": "0011c0a5_d.S",
+    "address": 1163429,
+    "bytes": 18
+   },
+   {
+    "file": "0011d26b_d.S",
+    "address": 1167979,
+    "bytes": 11
+   },
+   {
+    "file": "0011d373_d.S",
+    "address": 1168243,
+    "bytes": 1
+   },
+   {
+    "file": "0011d392_d.S",
+    "address": 1168274,
+    "bytes": 30
+   },
+   {
+    "file": "0011d433_d.S",
+    "address": 1168435,
+    "bytes": 1
+   },
+   {
+    "file": "0011d4b4_d.S",
+    "address": 1168564,
+    "bytes": 100
+   },
+   {
+    "file": "0011d71a_d.S",
+    "address": 1169178,
+    "bytes": 227
+   },
+   {
+    "file": "0011d834_d.S",
+    "address": 1169460,
+    "bytes": 114
+   },
+   {
+    "file": "0011e313_d.S",
+    "address": 1172243,
+    "bytes": 1
+   },
+   {
+    "file": "0011e319_d.S",
+    "address": 1172249,
+    "bytes": 1
+   },
+   {
+    "file": "0011e3ce_d.S",
+    "address": 1172430,
+    "bytes": 170
+   },
+   {
+    "file": "0011e7a5_d.S",
+    "address": 1173413,
+    "bytes": 1
+   },
+   {
+    "file": "0011e7bd_d.S",
+    "address": 1173437,
+    "bytes": 1
+   },
+   {
+    "file": "0011e84d_d.S",
+    "address": 1173581,
+    "bytes": 1
+   },
+   {
+    "file": "0011e88a_d.S",
+    "address": 1173642,
+    "bytes": 22
+   },
+   {
+    "file": "0011e99f_d.S",
+    "address": 1173919,
+    "bytes": 1
+   },
+   {
+    "file": "0011ebb2_d.S",
+    "address": 1174450,
+    "bytes": 54
+   },
+   {
+    "file": "0011ef88_d.S",
+    "address": 1175432,
+    "bytes": 261
+   },
+   {
+    "file": "0011f16f_d.S",
+    "address": 1175919,
+    "bytes": 1
+   },
+   {
+    "file": "0011f25f_d.S",
+    "address": 1176159,
+    "bytes": 1
+   },
+   {
+    "file": "0011f2ae_d.S",
+    "address": 1176238,
+    "bytes": 26
+   },
+   {
+    "file": "0011f2df_d.S",
+    "address": 1176287,
+    "bytes": 1
+   },
+   {
+    "file": "0011f561_d.S",
+    "address": 1176929,
+    "bytes": 1
+   },
+   {
+    "file": "0011f5bb_d.S",
+    "address": 1177019,
+    "bytes": 1
+   },
+   {
+    "file": "0011f5f5_d.S",
+    "address": 1177077,
+    "bytes": 1
+   },
+   {
+    "file": "0011f619_d.S",
+    "address": 1177113,
+    "bytes": 1
+   },
+   {
+    "file": "0011f67d_d.S",
+    "address": 1177213,
+    "bytes": 1
+   },
+   {
+    "file": "0011f7c7_d.S",
+    "address": 1177543,
+    "bytes": 1
+   },
+   {
+    "file": "0011f8b9_d.S",
+    "address": 1177785,
+    "bytes": 1
+   },
+   {
+    "file": "0011fc09_d.S",
+    "address": 1178633,
+    "bytes": 1
+   },
+   {
+    "file": "0011fccd_d.S",
+    "address": 1178829,
+    "bytes": 215
+   },
+   {
+    "file": "0011ffa9_d.S",
+    "address": 1179561,
+    "bytes": 1
+   },
+   {
+    "file": "0012014d_d.S",
+    "address": 1179981,
+    "bytes": 1
+   },
+   {
+    "file": "00120402_d.S",
+    "address": 1180674,
+    "bytes": 172
+   },
+   {
+    "file": "001205b9_d.S",
+    "address": 1181113,
+    "bytes": 1
+   },
+   {
+    "file": "001205d3_d.S",
+    "address": 1181139,
+    "bytes": 1
+   },
+   {
+    "file": "001206b9_d.S",
+    "address": 1181369,
+    "bytes": 153
+   },
+   {
+    "file": "0012081d_d.S",
+    "address": 1181725,
+    "bytes": 1
+   },
+   {
+    "file": "0012092f_d.S",
+    "address": 1181999,
+    "bytes": 1
+   },
+   {
+    "file": "00121093_d.S",
+    "address": 1183891,
+    "bytes": 1
+   },
+   {
+    "file": "001210ef_d.S",
+    "address": 1183983,
+    "bytes": 27
+   },
+   {
+    "file": "00121121_d.S",
+    "address": 1184033,
+    "bytes": 1
+   },
+   {
+    "file": "00121562_d.S",
+    "address": 1185122,
+    "bytes": 22
+   },
+   {
+    "file": "001215de_d.S",
+    "address": 1185246,
+    "bytes": 70
+   },
+   {
+    "file": "001216a7_d.S",
+    "address": 1185447,
+    "bytes": 1
+   },
+   {
+    "file": "001216ad_d.S",
+    "address": 1185453,
+    "bytes": 19
+   },
+   {
+    "file": "00121efb_d.S",
+    "address": 1187579,
+    "bytes": 1
+   },
+   {
+    "file": "00121f43_d.S",
+    "address": 1187651,
+    "bytes": 1
+   },
+   {
+    "file": "00122ca7_d.S",
+    "address": 1191079,
+    "bytes": 1
+   },
+   {
+    "file": "00122cb1_d.S",
+    "address": 1191089,
+    "bytes": 67
+   },
+   {
+    "file": "00122e29_d.S",
+    "address": 1191465,
+    "bytes": 153
+   },
+   {
+    "file": "00122ecd_d.S",
+    "address": 1191629,
+    "bytes": 71
+   },
+   {
+    "file": "00122f22_d.S",
+    "address": 1191714,
+    "bytes": 532
+   },
+   {
+    "file": "00123221_d.S",
+    "address": 1192481,
+    "bytes": 1
+   },
+   {
+    "file": "00123303_d.S",
+    "address": 1192707,
+    "bytes": 1
+   },
+   {
+    "file": "001234c7_d.S",
+    "address": 1193159,
+    "bytes": 73
+   },
+   {
+    "file": "00123e79_d.S",
+    "address": 1195641,
+    "bytes": 811
+   },
+   {
+    "file": "0012431d_d.S",
+    "address": 1196829,
+    "bytes": 1311
+   },
+   {
+    "file": "001249fd_d.S",
+    "address": 1198589,
+    "bytes": 1
+   },
+   {
+    "file": "00124bde_d.S",
+    "address": 1199070,
+    "bytes": 538
+   },
+   {
+    "file": "001250cb_d.S",
+    "address": 1200331,
+    "bytes": 1
+   },
+   {
+    "file": "001254b5_d.S",
+    "address": 1201333,
+    "bytes": 181
+   },
+   {
+    "file": "00125667_d.S",
+    "address": 1201767,
+    "bytes": 1
+   },
+   {
+    "file": "001256d5_d.S",
+    "address": 1201877,
+    "bytes": 1
+   },
+   {
+    "file": "00125b0f_d.S",
+    "address": 1202959,
+    "bytes": 1
+   },
+   {
+    "file": "00125b57_d.S",
+    "address": 1203031,
+    "bytes": 1
+   },
+   {
+    "file": "00125b6e_d.S",
+    "address": 1203054,
+    "bytes": 16
+   },
+   {
+    "file": "00125baf_d.S",
+    "address": 1203119,
+    "bytes": 1
+   },
+   {
+    "file": "00125bc7_d.S",
+    "address": 1203143,
+    "bytes": 1
+   },
+   {
+    "file": "00125bd4_d.S",
+    "address": 1203156,
+    "bytes": 206
+   },
+   {
+    "file": "00125f4f_d.S",
+    "address": 1204047,
+    "bytes": 1
+   },
+   {
+    "file": "0012617b_d.S",
+    "address": 1204603,
+    "bytes": 267
+   },
+   {
+    "file": "001264a1_d.S",
+    "address": 1205409,
+    "bytes": 1
+   },
+   {
+    "file": "00126545_d.S",
+    "address": 1205573,
+    "bytes": 1
+   },
+   {
+    "file": "001265df_d.S",
+    "address": 1205727,
+    "bytes": 1
+   },
+   {
+    "file": "00126693_d.S",
+    "address": 1205907,
+    "bytes": 1
+   },
+   {
+    "file": "00126716_d.S",
+    "address": 1206038,
+    "bytes": 126
+   },
+   {
+    "file": "0012683d_d.S",
+    "address": 1206333,
+    "bytes": 1
+   },
+   {
+    "file": "0012690d_d.S",
+    "address": 1206541,
+    "bytes": 1
+   },
+   {
+    "file": "00126a8d_d.S",
+    "address": 1206925,
+    "bytes": 1
+   },
+   {
+    "file": "00126b46_d.S",
+    "address": 1207110,
+    "bytes": 44
+   },
+   {
+    "file": "00126eeb_d.S",
+    "address": 1208043,
+    "bytes": 1
+   },
+   {
+    "file": "0012708b_d.S",
+    "address": 1208459,
+    "bytes": 83
+   },
+   {
+    "file": "00127171_d.S",
+    "address": 1208689,
+    "bytes": 1
+   },
+   {
+    "file": "001272ac_d.S",
+    "address": 1209004,
+    "bytes": 52
+   },
+   {
+    "file": "00127351_d.S",
+    "address": 1209169,
+    "bytes": 1
+   },
+   {
+    "file": "001273c3_d.S",
+    "address": 1209283,
+    "bytes": 1
+   },
+   {
+    "file": "0012744f_d.S",
+    "address": 1209423,
+    "bytes": 1
+   },
+   {
+    "file": "001274eb_d.S",
+    "address": 1209579,
+    "bytes": 1
+   },
+   {
+    "file": "001275a8_d.S",
+    "address": 1209768,
+    "bytes": 158
+   },
+   {
+    "file": "00127796_d.S",
+    "address": 1210262,
+    "bytes": 7
+   },
+   {
+    "file": "00127809_d.S",
+    "address": 1210377,
+    "bytes": 139
+   },
+   {
+    "file": "00127d2a_d.S",
+    "address": 1211690,
+    "bytes": 120
+   },
+   {
+    "file": "001288dd_d.S",
+    "address": 1214685,
+    "bytes": 1
+   },
+   {
+    "file": "00128943_d.S",
+    "address": 1214787,
+    "bytes": 1
+   },
+   {
+    "file": "00128a5d_d.S",
+    "address": 1215069,
+    "bytes": 49
+   },
+   {
+    "file": "00128f26_d.S",
+    "address": 1216294,
+    "bytes": 9
+   },
+   {
+    "file": "00128f59_d.S",
+    "address": 1216345,
+    "bytes": 154
+   },
+   {
+    "file": "001291a5_d.S",
+    "address": 1216933,
+    "bytes": 45
+   },
+   {
+    "file": "00129a58_d.S",
+    "address": 1219160,
+    "bytes": 9
+   },
+   {
+    "file": "00129bd9_d.S",
+    "address": 1219545,
+    "bytes": 16
+   },
+   {
+    "file": "00129c53_d.S",
+    "address": 1219667,
+    "bytes": 35
+   },
+   {
+    "file": "0012a3cd_d.S",
+    "address": 1221581,
+    "bytes": 191
+   },
+   {
+    "file": "0012a4bf_d.S",
+    "address": 1221823,
+    "bytes": 33
+   },
+   {
+    "file": "0012ba2a_d.S",
+    "address": 1227306,
+    "bytes": 62
+   },
+   {
+    "file": "0012badb_d.S",
+    "address": 1227483,
+    "bytes": 234
+   },
+   {
+    "file": "0012bd75_d.S",
+    "address": 1228149,
+    "bytes": 65
+   },
+   {
+    "file": "0012d70c_d.S",
+    "address": 1234700,
+    "bytes": 52
+   },
+   {
+    "file": "0012d771_d.S",
+    "address": 1234801,
+    "bytes": 69
+   },
+   {
+    "file": "0012d8a0_d.S",
+    "address": 1235104,
+    "bytes": 159
+   },
+   {
+    "file": "0012e5f6_d.S",
+    "address": 1238518,
+    "bytes": 94
+   },
+   {
+    "file": "0012ea39_d.S",
+    "address": 1239609,
+    "bytes": 13
+   },
+   {
+    "file": "0012ece9_d.S",
+    "address": 1240297,
+    "bytes": 50
+   },
+   {
+    "file": "001306cb_d.S",
+    "address": 1246923,
+    "bytes": 28
+   },
+   {
+    "file": "001307f5_d.S",
+    "address": 1247221,
+    "bytes": 493
+   },
+   {
+    "file": "00130a07_d.S",
+    "address": 1247751,
+    "bytes": 107
+   },
+   {
+    "file": "00131874_d.S",
+    "address": 1251444,
+    "bytes": 191
+   },
+   {
+    "file": "00131a3f_d.S",
+    "address": 1251903,
+    "bytes": 11
+   },
+   {
+    "file": "00131dd9_d.S",
+    "address": 1252825,
+    "bytes": 11
+   },
+   {
+    "file": "00132665_d.S",
+    "address": 1255013,
+    "bytes": 30
+   },
+   {
+    "file": "00133ec6_d.S",
+    "address": 1261254,
+    "bytes": 166
+   },
+   {
+    "file": "0013429c_d.S",
+    "address": 1262236,
+    "bytes": 748
+   },
+   {
+    "file": "001349e5_d.S",
+    "address": 1264101,
+    "bytes": 45
+   },
+   {
+    "file": "00134ae5_d.S",
+    "address": 1264357,
+    "bytes": 87
+   },
+   {
+    "file": "00134c2d_d.S",
+    "address": 1264685,
+    "bytes": 20
+   },
+   {
+    "file": "0013589e_d.S",
+    "address": 1267870,
+    "bytes": 68
+   },
+   {
+    "file": "0013599c_d.S",
+    "address": 1268124,
+    "bytes": 254
+   },
+   {
+    "file": "00136707_d.S",
+    "address": 1271559,
+    "bytes": 68
+   },
+   {
+    "file": "001368a0_d.S",
+    "address": 1271968,
+    "bytes": 34
+   },
+   {
+    "file": "0013690e_d.S",
+    "address": 1272078,
+    "bytes": 50
+   },
+   {
+    "file": "00136f2a_d.S",
+    "address": 1273642,
+    "bytes": 226
+   },
+   {
+    "file": "0013723e_d.S",
+    "address": 1274430,
+    "bytes": 712
+   },
+   {
+    "file": "001375de_d.S",
+    "address": 1275358,
+    "bytes": 123
+   },
+   {
+    "file": "0013773f_d.S",
+    "address": 1275711,
+    "bytes": 179
+   },
+   {
+    "file": "00137921_d.S",
+    "address": 1276193,
+    "bytes": 43
+   },
+   {
+    "file": "00137ff7_d.S",
+    "address": 1277943,
+    "bytes": 1
+   },
+   {
+    "file": "001387f9_d.S",
+    "address": 1279993,
+    "bytes": 1
+   },
+   {
+    "file": "001388a7_d.S",
+    "address": 1280167,
+    "bytes": 1
+   },
+   {
+    "file": "001389a3_d.S",
+    "address": 1280419,
+    "bytes": 1
+   },
+   {
+    "file": "00138a13_d.S",
+    "address": 1280531,
+    "bytes": 1
+   },
+   {
+    "file": "00138a83_d.S",
+    "address": 1280643,
+    "bytes": 1
+   },
+   {
+    "file": "00138b05_d.S",
+    "address": 1280773,
+    "bytes": 1
+   },
+   {
+    "file": "00138bb7_d.S",
+    "address": 1280951,
+    "bytes": 1
+   },
+   {
+    "file": "00138c39_d.S",
+    "address": 1281081,
+    "bytes": 1
+   },
+   {
+    "file": "00138eea_d.S",
+    "address": 1281770,
+    "bytes": 32
+   },
+   {
+    "file": "00138fff_d.S",
+    "address": 1282047,
+    "bytes": 52
+   },
+   {
+    "file": "00139161_d.S",
+    "address": 1282401,
+    "bytes": 340019
+   },
+   {
+    "file": "0018c206_d.S",
+    "address": 1622534,
+    "bytes": 6
+   },
+   {
+    "file": "0018c2fe_d.S",
+    "address": 1622782,
+    "bytes": 6
+   },
+   {
+    "file": "0018c36a_d.S",
+    "address": 1622890,
+    "bytes": 10
+   },
+   {
+    "file": "0018c471_d.S",
+    "address": 1623153,
+    "bytes": 3
+   },
+   {
+    "file": "0018c6ac_d.S",
+    "address": 1623724,
+    "bytes": 8
+   },
+   {
+    "file": "0018c70e_d.S",
+    "address": 1623822,
+    "bytes": 6
+   },
+   {
+    "file": "0018c820_d.S",
+    "address": 1624096,
+    "bytes": 4
+   },
+   {
+    "file": "0018c860_d.S",
+    "address": 1624160,
+    "bytes": 12
+   },
+   {
+    "file": "0018c878_d.S",
+    "address": 1624184,
+    "bytes": 12
+   },
+   {
+    "file": "0018c8d8_d.S",
+    "address": 1624280,
+    "bytes": 24
+   },
+   {
+    "file": "0018c8fc_d.S",
+    "address": 1624316,
+    "bytes": 8
+   },
+   {
+    "file": "0018c933_d.S",
+    "address": 1624371,
+    "bytes": 1
+   },
+   {
+    "file": "0018c98f_d.S",
+    "address": 1624463,
+    "bytes": 5
+   },
+   {
+    "file": "0018caa2_d.S",
+    "address": 1624738,
+    "bytes": 2
+   },
+   {
+    "file": "0018cc0d_d.S",
+    "address": 1625101,
+    "bytes": 7
+   },
+   {
+    "file": "0018cdf9_d.S",
+    "address": 1625593,
+    "bytes": 611
+   },
+   {
+    "file": "0018d104_d.S",
+    "address": 1626372,
+    "bytes": 512
+   },
+   {
+    "file": "0018d853_d.S",
+    "address": 1628243,
+    "bytes": 281
+   },
+   {
+    "file": "0018db31_d.S",
+    "address": 1628977,
+    "bytes": 3
+   },
+   {
+    "file": "0018dd81_d.S",
+    "address": 1629569,
+    "bytes": 3
+   },
+   {
+    "file": "0018de1f_d.S",
+    "address": 1629727,
+    "bytes": 5
+   },
+   {
+    "file": "0018e266_d.S",
+    "address": 1630822,
+    "bytes": 102
+   },
+   {
+    "file": "0018e35a_d.S",
+    "address": 1631066,
+    "bytes": 10
+   },
+   {
+    "file": "0018e60b_d.S",
+    "address": 1631755,
+    "bytes": 9
+   },
+   {
+    "file": "0018e6b6_d.S",
+    "address": 1631926,
+    "bytes": 526
+   },
+   {
+    "file": "0018e9d2_d.S",
+    "address": 1632722,
+    "bytes": 2
+   },
+   {
+    "file": "0018eb10_d.S",
+    "address": 1633040,
+    "bytes": 4
+   },
+   {
+    "file": "0018ec9c_d.S",
+    "address": 1633436,
+    "bytes": 8
+   },
+   {
+    "file": "0018ed6e_d.S",
+    "address": 1633646,
+    "bytes": 310
+   },
+   {
+    "file": "0018f562_d.S",
+    "address": 1635682,
+    "bytes": 2
+   },
+   {
+    "file": "0018f6ee_d.S",
+    "address": 1636078,
+    "bytes": 6
+   },
+   {
+    "file": "0018fa66_d.S",
+    "address": 1636966,
+    "bytes": 6
+   },
+   {
+    "file": "0018fc59_d.S",
+    "address": 1637465,
+    "bytes": 3
+   },
+   {
+    "file": "0018ff6d_d.S",
+    "address": 1638253,
+    "bytes": 7
+   },
+   {
+    "file": "001901d2_d.S",
+    "address": 1638866,
+    "bytes": 2
+   },
+   {
+    "file": "001902e0_d.S",
+    "address": 1639136,
+    "bytes": 4
+   },
+   {
+    "file": "001903f8_d.S",
+    "address": 1639416,
+    "bytes": 4
+   },
+   {
+    "file": "0019052d_d.S",
+    "address": 1639725,
+    "bytes": 7
+   },
+   {
+    "file": "0019066a_d.S",
+    "address": 1640042,
+    "bytes": 10
+   },
+   {
+    "file": "00190845_d.S",
+    "address": 1640517,
+    "bytes": 7
+   },
+   {
+    "file": "001909a3_d.S",
+    "address": 1640867,
+    "bytes": 1
+   },
+   {
+    "file": "00190c32_d.S",
+    "address": 1641522,
+    "bytes": 2
+   },
+   {
+    "file": "00190e6b_d.S",
+    "address": 1642091,
+    "bytes": 9
+   },
+   {
+    "file": "00191171_d.S",
+    "address": 1642865,
+    "bytes": 3
+   },
+   {
+    "file": "00191270_d.S",
+    "address": 1643120,
+    "bytes": 4
+   },
+   {
+    "file": "00191378_d.S",
+    "address": 1643384,
+    "bytes": 4
+   },
+   {
+    "file": "0019165b_d.S",
+    "address": 1644123,
+    "bytes": 9
+   },
+   {
+    "file": "001918bd_d.S",
+    "address": 1644733,
+    "bytes": 7
+   },
+   {
+    "file": "0019199c_d.S",
+    "address": 1644956,
+    "bytes": 8
+   },
+   {
+    "file": "00191e0e_d.S",
+    "address": 1646094,
+    "bytes": 6
+   },
+   {
+    "file": "00191ec3_d.S",
+    "address": 1646275,
+    "bytes": 1
+   },
+   {
+    "file": "00191ed3_d.S",
+    "address": 1646291,
+    "bytes": 1
+   },
+   {
+    "file": "00191fca_d.S",
+    "address": 1646538,
+    "bytes": 10
+   },
+   {
+    "file": "00191fdf_d.S",
+    "address": 1646559,
+    "bytes": 5
+   },
+   {
+    "file": "00192003_d.S",
+    "address": 1646595,
+    "bytes": 225
+   },
+   {
+    "file": "001921c0_d.S",
+    "address": 1647040,
+    "bytes": 4
+   },
+   {
+    "file": "001921f5_d.S",
+    "address": 1647093,
+    "bytes": 7
+   },
+   {
+    "file": "00192220_d.S",
+    "address": 1647136,
+    "bytes": 4
+   },
+   {
+    "file": "001928af_d.S",
+    "address": 1648815,
+    "bytes": 5
+   },
+   {
+    "file": "00192914_d.S",
+    "address": 1648916,
+    "bytes": 48
+   },
+   {
+    "file": "001929cc_d.S",
+    "address": 1649100,
+    "bytes": 8
+   },
+   {
+    "file": "00192adc_d.S",
+    "address": 1649372,
+    "bytes": 8
+   },
+   {
+    "file": "00192b38_d.S",
+    "address": 1649464,
+    "bytes": 276
+   },
+   {
+    "file": "00192cf9_d.S",
+    "address": 1649913,
+    "bytes": 3
+   },
+   {
+    "file": "00192d46_d.S",
+    "address": 1649990,
+    "bytes": 173
+   },
+   {
+    "file": "00192e39_d.S",
+    "address": 1650233,
+    "bytes": 4116
+   },
+   {
+    "file": "00194467_d.S",
+    "address": 1655911,
+    "bytes": 1488
+   },
+   {
+    "file": "00194a40_d.S",
+    "address": 1657408,
+    "bytes": 1721
+   },
+   {
+    "file": "001960a5_d.S",
+    "address": 1663141,
+    "bytes": 2607
+   },
+   {
+    "file": "00196d00_d.S",
+    "address": 1666304,
+    "bytes": 180
+   },
+   {
+    "file": "00196f69_d.S",
+    "address": 1666921,
+    "bytes": 347
+   },
+   {
+    "file": "0019717b_d.S",
+    "address": 1667451,
+    "bytes": 9
+   },
+   {
+    "file": "0019737b_d.S",
+    "address": 1667963,
+    "bytes": 9
+   },
+   {
+    "file": "00197b09_d.S",
+    "address": 1669897,
+    "bytes": 1243
+   },
+   {
+    "file": "00198003_d.S",
+    "address": 1671171,
+    "bytes": 1
+   },
+   {
+    "file": "00198026_d.S",
+    "address": 1671206,
+    "bytes": 14
+   },
+   {
+    "file": "00198053_d.S",
+    "address": 1671251,
+    "bytes": 1585
+   },
+   {
+    "file": "001986bf_d.S",
+    "address": 1672895,
+    "bytes": 5
+   },
+   {
+    "file": "001986dc_d.S",
+    "address": 1672924,
+    "bytes": 8
+   },
+   {
+    "file": "001986fc_d.S",
+    "address": 1672956,
+    "bytes": 8
+   },
+   {
+    "file": "0019873f_d.S",
+    "address": 1673023,
+    "bytes": 5
+   },
+   {
+    "file": "00198760_d.S",
+    "address": 1673056,
+    "bytes": 4
+   },
+   {
+    "file": "001987e0_d.S",
+    "address": 1673184,
+    "bytes": 4
+   },
+   {
+    "file": "00198844_d.S",
+    "address": 1673284,
+    "bytes": 64
+   },
+   {
+    "file": "00198891_d.S",
+    "address": 1673361,
+    "bytes": 2667
+   },
+   {
+    "file": "00199316_d.S",
+    "address": 1676054,
+    "bytes": 6
+   },
+   {
+    "file": "00199350_d.S",
+    "address": 1676112,
+    "bytes": 204
+   },
+   {
+    "file": "00199437_d.S",
+    "address": 1676343,
+    "bytes": 1461
+   },
+   {
+    "file": "00199aa9_d.S",
+    "address": 1677993,
+    "bytes": 51
+   },
+   {
+    "file": "00199dce_d.S",
+    "address": 1678798,
+    "bytes": 576
+   },
+   {
+    "file": "0019a017_d.S",
+    "address": 1679383,
+    "bytes": 9729
+   }
+  ],
+  "gaps": 326
+ },
+ "verify": {
+  "tree_sha256": "15ea25d9a63a10a70959115ac42bcc6c08d4c656641e2aec3499009adea50edd",
+  "bytes": 640536
+ }
+}

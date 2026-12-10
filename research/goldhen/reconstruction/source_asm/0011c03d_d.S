@@ -1,0 +1,12 @@
+/* GoldHEN 2.4b18.14 -- lifted assembly.
+ * Generated from the shipped payload by decompile/lift_source.py.
+ * Edit instructions here; labels and data symbols are symbolic.
+ */
+    .include "symbols.inc"
+    .intel_syntax noprefix
+
+    .section .k_11c03d, "a"
+.globl d_11c03d
+d_11c03d:
+    .byte 0xf3, 0x0f, 0x1e, 0xfa, 0x89, 0xf2, 0x89, 0xfe, 0x50, 0xbf, 0x25, 0x00, 0x00, 0x00, 0x31, 0xc0
+    .byte 0xe8, 0x08, 0x96, 0x00, 0x00, 0x5a, 0xc3

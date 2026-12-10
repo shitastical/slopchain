@@ -1,0 +1,17 @@
+{
+ "original_sha256": "6326af6018feb034e96ed2f9e3a844ea1983feb7864f56501306b150f7078fa0",
+ "rebuilt_sha256": "6326af6018feb034e96ed2f9e3a844ea1983feb7864f56501306b150f7078fa0",
+ "original_bytes": 644632,
+ "rebuilt_bytes": 644632,
+ "image_bytes": 640536,
+ "rebuilt_image_bytes": 640536,
+ "image_sha256": "15ea25d9a63a10a70959115ac42bcc6c08d4c656641e2aec3499009adea50edd",
+ "rebuilt_image_sha256": "15ea25d9a63a10a70959115ac42bcc6c08d4c656641e2aec3499009adea50edd",
+ "image_match": true,
+ "file_match": true,
+ "instructions": 57843,
+ "instruction_bytes": 249012,
+ "overlap_bytes": 0,
+ "gap_ranges": 502,
+ "gap_bytes": 391524
+}

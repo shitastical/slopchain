@@ -1,7 +1,7 @@
 # Troubleshooting
 
-> The supported entry point is `python3 slopvisor.py status` from the repository
-> root. `autojb.py --probe` below is the component-level equivalent.
+> The supported entry point is `python3 slopvisor.py` (dashboard) or
+> `python3 slopvisor.py status` from the repository root. `autojb.py --probe` below is the component-level equivalent.
 
 Start with `status`; it answers most of these in one command.
 

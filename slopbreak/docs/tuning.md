@@ -42,7 +42,7 @@ consistently proven: this run was 1 s over.
 | `attempts` | 3 | the chain is flaky | you want a single try per boot |
 | `retry_delay_seconds` | 2 | the browser needs longer to recover after a crash | — |
 | `poll_seconds` | 0.25 | you want quieter logs | you want faster pickup after power-on |
-| `post_jail_notify_seconds` | 0 | you deliberately want the slopbreak toast before the browser closes | keep at 0: PS must close the browser immediately |
+| `post_jail_notify_seconds` | 8 | timeout for the page's `/notify-report`; a report closes sooner | set 0: PS must close the browser immediately |
 | `console_wait_seconds` | 180 | `--once` gives up before a slow boot | — |
 
 ## How to tune without guessing

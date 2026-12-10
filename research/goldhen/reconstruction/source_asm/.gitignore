@@ -1,0 +1,3 @@
+*.o
+payload.elf
+payload.bin

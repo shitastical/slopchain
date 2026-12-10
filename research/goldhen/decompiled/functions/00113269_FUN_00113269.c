@@ -1,0 +1,130 @@
+// FUN_00113269 @ 00113269
+// undefined FUN_00113269()
+
+
+undefined4 * FUN_00113269(undefined4 *param_1)
+
+{
+  long lVar1;
+  undefined4 *puVar2;
+  undefined4 *puVar3;
+  byte bVar4;
+  undefined4 local_1e0 [2];
+  undefined8 local_1d8;
+  undefined8 local_1d0;
+  undefined8 local_1c8;
+  undefined8 local_1c0;
+  undefined8 local_1b8;
+  undefined8 local_1b0;
+  char *local_1a0;
+  undefined8 local_198;
+  undefined1 local_190 [16];
+  undefined1 local_180;
+  undefined4 local_17c;
+  undefined8 local_178;
+  undefined8 local_170;
+  undefined8 local_168;
+  undefined8 local_160;
+  undefined8 local_158;
+  undefined8 local_150;
+  undefined1 local_148 [16];
+  undefined1 local_138;
+  undefined4 local_134;
+  undefined8 local_130;
+  undefined8 local_128;
+  undefined8 local_120;
+  undefined8 local_118;
+  undefined8 local_110;
+  undefined8 local_108;
+  undefined8 local_100;
+  undefined8 local_f8;
+  undefined8 local_f0;
+  undefined8 local_e8;
+  undefined4 local_e0;
+  undefined8 local_d8;
+  undefined8 local_c4;
+  undefined8 local_bc;
+  undefined8 local_b4;
+  undefined8 local_ac;
+  undefined8 local_a4;
+  undefined8 local_98;
+  undefined8 local_90;
+  undefined8 local_88;
+  undefined8 local_80;
+  undefined8 local_78;
+  undefined8 local_70;
+  undefined4 local_68;
+  undefined8 local_60;
+  undefined8 local_58;
+  undefined8 local_50;
+  undefined8 local_48;
+  undefined8 local_40;
+  undefined8 local_38;
+  undefined8 local_30;
+  undefined8 local_28;
+  undefined4 local_20;
+  
+  bVar4 = 0;
+  local_100 = 0x4ea06f004e9038;
+  local_f8 = 0x643ea0006aac00;
+  local_f0 = 0x19fedf00643ed0;
+  local_d8 = 0x90c3c031;
+  local_c4 = 0x3260000196d3b;
+  local_bc = 0x124aa100032620;
+  local_b4 = 0x201f1300201f07;
+  local_ac = 0x201e1e00201e12;
+  local_a4 = 0x2023bf002023b3;
+  local_1d8 = 0x63923e006390ec;
+  local_1d0 = 0x63a6b9006399d6;
+  local_1c8 = 0x637028006363ed;
+  local_1c0 = 0x61afad0061f495;
+  local_1b8 = 0x646b9e00645dd0;
+  local_1b0 = 0x6a6c1a006a69e9;
+  local_90 = 0x7603c00029ae74;
+  local_88 = 0x115ee600032590;
+  local_80 = 0x297d7a00297d71;
+  local_78 = 0x62fef500297d83;
+  local_70 = 0x624fa00062ff0b;
+  local_e8 = 0x4ceb;
+  local_e0 = 0x11960;
+  local_60 = 0x1b49f0;
+  local_98 = 0x48c820;
+  local_68 = 0x624e80;
+  local_17c = 0x8260;
+  local_1a0 = s__user_data_GoldHEN_cheats_json__0018514c + 0x14;
+  local_198 = 0xeeff41;
+  local_180 = 5;
+  FUN_00105fe7(local_190,&DAT_0019ab68,5);
+  local_178 = 0xea0d0000ea0b5;
+  local_170 = 0x8630a40016cd64;
+  local_168 = 0xa122c4008b1ca2;
+  local_160 = 0x24a35c0016cd92;
+  local_158 = 0xa122f2008630d2;
+  local_150 = 0x3d4e9f0031d651;
+  local_138 = 8;
+  FUN_00105fe7(local_148,&DAT_0019ab6e,8);
+  local_134 = 0xfbd319;
+  local_130 = 0x610aed009fb811;
+  local_128 = 0xcf77600741e09;
+  local_120 = 0x3c1f3000d99b00;
+  local_118 = 0x8142f0003c51e0;
+  local_108 = 0x3c1f9700136160;
+  local_58 = 0x8a4300008a430;
+  local_50 = 0x132f00008e830;
+  local_48 = 0x13e200000aa60;
+  local_40 = 0x241e000013310;
+  local_38 = 0x1373000013e40;
+  local_30 = 0x1426000017160;
+  local_28 = 0x7170000137d0;
+  local_110 = 0x6e8e20;
+  local_20 = 0x14300;
+  puVar2 = local_1e0;
+  puVar3 = param_1;
+  for (lVar1 = 0x72; lVar1 != 0; lVar1 = lVar1 + -1) {
+    *puVar3 = *puVar2;
+    puVar2 = puVar2 + (ulong)bVar4 * -2 + 1;
+    puVar3 = puVar3 + (ulong)bVar4 * -2 + 1;
+  }
+  return param_1;
+}
+

@@ -16,19 +16,24 @@ is the component, not the whole package.
 3. Clears the Welcome screen, selects the user, and walks the home screen to
    `NPXS20102` with one Right.
 4. Opens the browser, waits for the page's HTTP GET, and polls GoldHEN FTP.
-5. Leaves the browser and returns to the home screen once the jail is up.
+5. Waits up to 8 s for the page's `/notify-report`, then leaves and returns
+   to the home screen. A report closes the browser ~0.8 s later, so **`slopbreak
+   loaded`** lands after GoldHEN's toast.
 
 On 13.52 the page auto-runs `jb.js`, so no second button press is needed. The
-page also asks for a top-left **`slopbreak loaded`** notification, but PS is
-sent immediately when GoldHEN answers and the browser closes, so that second
-toast is best-effort and may be cut off. GoldHEN's own notification still
-appears; its message lives inside the private GoldHEN payload.
+page posts a top-left **`slopbreak loaded`** notification through GoldHEN's
+syscall-200 notification command, falling back to `/dev/notification0`; the
+watcher waits for the page's report instead of closing on a fixed timer. Set
+`automation.post_jail_notify_seconds = 0` to close the browser immediately,
+making the toast best-effort. GoldHEN's own notification
+still appears; its message lives inside the private GoldHEN payload.
 
 ## Current entry point
 
 Run everything from the **repository root**, not this directory:
 
 ```bash
+python3 slopvisor.py            # dashboard: setup, watch, tools, status
 python3 slopvisor.py setup      # jail, patch the tile, load slopkit, pair
 python3 slopvisor.py watch      # automatic boot loop
 python3 slopvisor.py once       # one attempt
@@ -147,18 +152,20 @@ project name. Timing rationale and failure modes are in
 
 ## Verification
 
-- **26 tests** cover routing, AppCache, the 13.52 kit gate, pairing prompts,
-  the tile move/rename, icon upload, browser start-page rewriting, and the
-  right-only navigation/fallback.
+- **39 tests** cover routing, AppCache, the 13.52 kit gate, pairing prompts,
+  the tile move/rename, icon upload, browser start-page rewriting, the
+  right-only navigation/fallback, and the dashboard's status/PIN/setup handling.
 - The tile was visually confirmed at slot 3 as **Enable GoldHEN** with the
   custom icon.
-- The latest full run measured **31 s** detection → FTP
-  (2026-12-02 04:27:23–04:27:53): console answered at `04:27:23`, the one Right
-  and X landed at `04:27:29–30`, and jail was up at `04:27:53`. PS was sent in
-  the same second, with no notification hold; the stale virtual pad was removed
-  after PS. The page came from AppCache, so there was no GET. The sub-30 target
-  is not yet consistently proven; raw older runs (61 s, 58 s, 49 s, 35 s) are in
-  [PROOF.md](PROOF.md) and [../TECHNICAL.md](../TECHNICAL.md).
+- The latest full run measured **31 s** detection → FTP with the notification
+  hold at `0` (2026-12-02 04:27:23–04:27:53): console answered at `04:27:23`,
+  the one Right and X landed at `04:27:29–30`, and jail was up at `04:27:53`.
+  The current default waits for the page's `/notify-report` (up to 8 s), so
+  the run length depends on when the page finishes; the sub-30 target needs
+  more work. The stale
+  virtual pad is removed after PS. The page came from AppCache, so there was no
+  GET. Raw older runs (61 s, 58 s, 49 s, 35 s) are in [PROOF.md](PROOF.md) and
+  [../TECHNICAL.md](../TECHNICAL.md).
 - Full timing breakdown and limits: [../TECHNICAL.md](../TECHNICAL.md).
 
 ## Documentation
@@ -188,8 +195,9 @@ project name. Timing rationale and failure modes are in
   so verify `nav_right` against `app.db` after reordering. A console that
   restores *inside* a folder still needs a deliberate folder-exit model.
 - GoldHEN's own load notification cannot be replaced without rebuilding its
-  private payload. `slopbreak` asks for a separate notification, but PS closes
-  the browser immediately, so that second toast is best-effort.
+  private payload. `slopbreak` asks for a separate notification and waits for
+  the page's report by default; with the hold disabled, that second toast is
+  best-effort.
 - Nothing survives a kernel panic; a power cut ends the jail.
 - The credential is a bearer token for console control. It is gitignored; do
   not share verbose `TX:` logs.
