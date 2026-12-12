@@ -5,22 +5,44 @@ hands and eyes on the console: launch, kill, install, uninstall, read logs,
 upload files, inject real controller input, and take screenshots. It is not
 tied to Animal Crossing; that port is just the first workload.
 
-> **Private by default.** There is no cloud service, no telemetry, no remote
-> repository and no authentication. Run it only on a trusted LAN. Do not expose
-> port 9103 or GoldHEN's FTP port to the internet.
+> **Private by default.** Local mode has no cloud service, no telemetry, no
+> remote repository and no authentication. Run it only on a trusted LAN. Do not
+> expose port 9103 or GoldHEN's FTP port to the internet. The optional shared
+> build uses a cloud control plane; the cloud link forwards only the
+> grant-gated service, never FTP or klog. See [Cloud plane](docs/CLOUD.md)
+> before distributing it.
 
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md) — process model, components, data paths,
+- [Architecture](docs/ARCHITECTURE.md): process model, components, data paths,
   design rules.
-- [Hot reload](docs/RELOAD.md) — root cause, descriptor handoff, transactional
+- [Cloud plane](docs/CLOUD.md): shared build, session keys, SSH link,
+  revocation, and what the shared ELF does not contain.
+- [Hot reload](docs/RELOAD.md): root cause, descriptor handoff, transactional
   commit/promote/rollback, failure matrix, and residual risks.
-- [Field notes](docs/FIELD-NOTES.md) — PS4/GoldHEN loader, syscall, credential
+- [Field notes](docs/FIELD-NOTES.md): PS4/GoldHEN loader, syscall, credential
   and path findings.
-- [Runbook](docs/RUNBOOK.md) — install, update, verification, recovery.
-- [Protocol](docs/PROTOCOL.md) — every command and reply.
-- [Changelog](CHANGELOG.md) — build history and release verification.
-- [Agent guidance](docs/AGENTS.md) — safe MCP usage.
+- [Runbook](docs/RUNBOOK.md): install, update, verification, recovery.
+- [Protocol](docs/PROTOCOL.md): every command and reply.
+- [Changelog](CHANGELOG.md): build history and release verification.
+- [Agent guidance](docs/AGENTS.md): safe MCP usage.
+
+## Two builds
+
+The owner build is the full payload: install, uninstall, BGFT, kill by app id,
+and hot reload. The shared build is compiled with `SLOPVISOR_PROFILE=shared`,
+strips the private handlers and strings, and is meant to run behind the cloud
+plane. A shared developer gets only the console operations needed to test a
+port: pad, screenshot, launch, kill by title, status, and wait. Every
+shared command requires a short-lived grant signed by the cloud server, so a
+copied ELF does not work without a live session. The grant check can be patched
+by someone who controls the console. A cloud session forwards only the service;
+FTP and klog stay on the console's LAN. Shared screenshots use the grant-gated
+`SHOTINFO`/`SHOTGET` commands and the fixed photo root, so the VPS never gets a
+filesystem path to the console. A developer who is physically on the console's
+LAN can still reach GoldHEN FTP if it is enabled; firewall it or keep shared
+consoles off that network. See [Cloud plane](docs/CLOUD.md) and the
+[security audit](docs/SECURITY_AUDIT.md).
 
 ## What you get
 
@@ -40,15 +62,18 @@ tied to Animal Crossing; that port is just the first workload.
   before an install.
 - Sony's virtual-device API for input, so buttons reach the home screen, system
   dialogs and games, not just one homebrew app.
-- Screenshots through the system SHARE shortcut, fetched over GoldHEN FTP.
+- Screenshots through the system SHARE shortcut. The local owner build fetches
+  them over GoldHEN FTP; a cloud/shared session fetches only the newest image
+  under the fixed photo root over the grant-gated service.
 
 ## Build numbering
 
 Payload builds use `b000NN`, not semantic versions. `payload/BUILD` holds the
 last successful number; `payload/build.sh` increments it only after a clean
 link and writes `payload/slopvisor-b000NN.elf` (plus `payload/slopvisor.elf` for
-the installer). `b00040` is the declared baseline and `b00042` is current; the
-earlier version-labeled payloads are historical and are not counted.
+the installer). `b00040` is the declared baseline. `b00055` is the latest local
+build; the last hardware-validated owner build is `b00042`. Earlier
+version-labeled payloads are historical and are not counted.
 `payload/BUILDS.tsv`
 records every successful build with its UTC time and SHA-256, so every build
 from b00040 is a real incrementing count.
@@ -353,8 +378,9 @@ The console side is deliberately conservative:
   is intentional: there is no shared-state race between pad injection and a
   long install. Do not expect concurrent tool calls.
 - **Host-side errors are contained.** Every MCP tool catches its own exception;
-  a bad path, unreachable console, or missing FTP returns `isError` instead of
-  terminating the server.
+  a bad path or an unreachable console returns `isError` instead of
+  terminating the server. Local owner file tools still need FTP; a cloud
+  session has no FTP client and uses the service screenshot pair instead.
 - **Destructive tools are explicit.** Delete is file-only and rmdir is
   empty-directory-only; both need `confirm: true`. The ACNH tree is denied in
   the shared path guard used by upload, install, list, download, mkdir, move,
@@ -364,19 +390,29 @@ No software can guarantee that an arbitrary homebrew title will not crash the
 console; that is outside this layer's control. The goal here is that slopvisor
 itself does not add a new freeze path.
 
+## Credits
+
+- `ps4-kit` by [IHaiDeeZ](https://github.com/IHaiDeeZ) for the SDK and runtime
+  objects this payload builds against.
+- `slopvisor` by [shitastical](https://github.com/shitastical) for the original
+  payload implementation and service protocol.
+
 ## Limitations
 
-- Input and screenshots target firmware 13.52. The payload is **b00042**
-  (`slopvisor-b00042`); the host MCP package reports the same build. Build
-  numbers are the only payload identifiers. b00040 was the declared baseline;
-  b00042 starts libSceBgft through the sysmodule manager and adds the `BGFT`
-  readiness probe. The 0.2.8 descriptor handoff was live-tested
+- Input and screenshots target firmware 13.52. The latest locally built
+  payload is **b00055**; the last hardware-validated owner build is **b00042**
+  (`slopvisor-b00042`). The MCP package reports the payload build it reaches,
+  not a package version. Build numbers are the only payload identifiers.
+  b00040 was the declared baseline; b00042 starts libSceBgft through the
+  sysmodule manager and adds the `BGFT` readiness probe. The 0.2.8 descriptor
+  handoff was live-tested
   (`0.2.8 -> 0.2.9-test -> 0.2.8`, same pid and descriptor, `doctor` 6/6). The
-  transactional reload is locally built and unit-tested. The b00042 BGFT probe
-  and install path are built and unit-tested; their first live use is the ACNH
-  install. 0.4.0 and b00041 both crashed inside BGFT init, so neither can act
-  as a reload source: b00042 needs one 9090 send or one manual payload-menu
-  start. A reboot is also the only full credential restore after a hot reload.
+  transactional reload is locally built and unit-tested. The b00055 owner
+  payload and the b00055 shared build are locally built and unit-tested. The
+  grant gate and cloud screenshot path are not hardware-validated. The b00042 BGFT probe and install path are built and
+  unit-tested; their first live use is the ACNH install. 0.4.0 and b00041 both
+  crashed inside BGFT init, so neither can act as a reload source: b00042 needs
+  one 9090 send or one manual payload-menu start. A reboot is also the only full credential restore after a hot reload.
 - Automatic fallback is deliberately limited. A candidate that never claims
   the listener is replaced by verified last-good. A candidate that claims but
   hangs is not overwritten; the host reports manual recovery. Failures after

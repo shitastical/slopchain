@@ -39,12 +39,14 @@ payloads are historical and are not counted.
 
 ## What is in here
 
-- `main.c` — the service, virtual-pad and screenshot code.
-- `start.S` — entry trampoline and the in-image stack; `build.sh` assembles it.
-- `build.sh` — links the editable source with the bundled objects.
-- `prebuilt/` — SDK/runtime objects: `mini-lnc.o`, `sha256-lnc.o`, `dlfcn.o`,
-  plus `kernel-lnc.o` and `nid-lnc.o` for the credential/authid path.
-- `slopvisor.elf` — copy of the newest `slopvisor-b000NN.elf`, installed by
+- `main.c`: the service, virtual-pad and screenshot code.
+- `grant.c`, `grant.h`, `tweetnacl.c`, `tweetnacl.h`: Ed25519 grant verifier
+  for the shared build only.
+- `start.S`: entry trampoline and the in-image stack; `build.sh` assembles it.
+- `build.sh`: links the editable source with the bundled objects.
+- `prebuilt/`: SDK/runtime objects: `mini-lnc.o`, `sha256-lnc.o`, `dlfcn.o`,
+  plus `kernel-lnc.o` (full build only) and `nid-lnc.o` for the authid path.
+- `slopvisor.elf`: copy of the newest `slopvisor-b000NN.elf`, installed by
   `tools/install.py`.
 
 The prebuilt objects are built from
@@ -58,6 +60,23 @@ The prebuilt objects are built from
 export PS4_PAYLOAD_SDK=/path/to/ps4-payload-sdk
 SLOPVISOR_PORT=9103 ./build.sh
 ```
+
+For the shareable build, set the public key printed by
+`python3 -m cloud.admin init`:
+
+```bash
+SLOPVISOR_PROFILE=shared \
+SLOPVISOR_GRANT_PUBKEY=<64 hex characters> \
+OUT=/tmp/slopvisor-shared.elf ./build.sh
+```
+
+The shared build refuses to run without `SLOPVISOR_GRANT_PUBKEY`, refuses to
+overwrite `payload/slopvisor.elf`, and adds the Ed25519 verifier from
+`grant.c` and `tweetnacl.c`. It recompiles the SDK's `crt/kernel.c` with
+function sections, data sections, and hidden visibility for the credential
+raise, then drops the unused helpers with `--gc-sections`. The build fails if
+`kernel-lnc.o` is used for the shared profile or an unused credential helper
+survives. See `../docs/SECURITY_AUDIT.md`.
 
 `clang-18`, `ld.lld` and `readelf` are required. The payload SDK is looked up
 in `${XDG_CACHE_HOME:-~/.cache}/slopvisor/ps4-payload-sdk` and cloned there on
@@ -162,6 +181,8 @@ restore the saved credentials; `RELOAD` keeps them raised for the replacement
 ELF, so a reboot is the only full restore after a hot reload. A replacement
 that adopts an inherited listener skips the credential primitive entirely but
 retries once if `accept()` returns `EPERM`/`EACCES`. This is the same
-authid/caps pair Control4Free/SplashDown use. `kernel-lnc.o` and `nid-lnc.o`
-provide the SDK's kernel helpers; `__kernel_init()` is called before any
-credential write.
+authid/caps pair Control4Free/SplashDown use. The full build links
+`kernel-lnc.o`; the shared build rebuilds the same SDK source with function
+sections and hidden visibility so unused helpers are dropped. `nid-lnc.o`
+provides the authid resolver. `__kernel_init()` is called before any credential
+write.

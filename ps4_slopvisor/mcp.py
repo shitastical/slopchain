@@ -47,7 +47,7 @@ def _schema(properties: dict, required: list[str] | None = None) -> dict:
 TOOLS: list[dict[str, Any]] = [
     {
         "name": "slopvisor_console_info",
-        "description": "Ping the console service and report its build, uptime, PID and capabilities. Also reports whether the live build matches the local payload, so a stale in-memory build is obvious. Use this first.",
+        "description": "Check that the console service is reachable and report its profile. A shared session reports reachability and profile only; owner diagnostics stay local. Use this first.",
         "inputSchema": _schema({}),
     },
     {
@@ -298,8 +298,17 @@ def _text(payload: Any, is_error: bool = False) -> dict:
     return {"content": [{"type": "text", "text": text}], "isError": is_error}
 
 
-def _shot_result(shot) -> dict:
-    meta = {"path": shot.path, "bytes": len(shot.data), "mime": shot.mime}
+MAX_IMAGE_BYTES = 8 << 20
+MAX_SEQUENCE_IMAGES = 8
+
+
+def _shot_result(shot, include_path: bool = True) -> dict:
+    if len(shot.data) > MAX_IMAGE_BYTES:
+        raise SlopvisorError(
+            f"screenshot is larger than the {MAX_IMAGE_BYTES}-byte response limit")
+    meta = {"bytes": len(shot.data), "mime": shot.mime}
+    if include_path:
+        meta["path"] = shot.path
     return {"content": [
         {"type": "text", "text": json.dumps(meta, sort_keys=True)},
         {"type": "image", "data": base64.b64encode(shot.data).decode("ascii"),
@@ -315,14 +324,107 @@ def _state_args(args: dict) -> dict:
 
 TOOL_NAMES = {tool["name"] for tool in TOOLS}
 
+# Tools backed by commands that the shared payload does not compile in. They are
+# hidden from tools/list and refused at call time so a shared console cannot
+# advertise an installer or a payload loader it will never be able to run.
+PRIVATE_TOOL_NAMES = {
+    "slopvisor_bgft_probe",
+    "slopvisor_package_install",
+    "slopvisor_package_uninstall",
+    "slopvisor_payload_boot",
+    "slopvisor_payload_reload",
+    "slopvisor_file_upload",
+    "slopvisor_file_download",
+    "slopvisor_file_list",
+    "slopvisor_file_move",
+    "slopvisor_file_delete",
+    "slopvisor_directory_create",
+    "slopvisor_directory_remove",
+    "slopvisor_service_log",
+    "slopvisor_kernel_log",
+}
+
+# A cloud session executes tools in the control-plane process. Any tool that
+# reads or writes a path on that host is a path-traversal and file-exfiltration
+# primitive for the developer on the other end of the session.
+CLOUD_HIDDEN_TOOL_NAMES = {
+    "slopvisor_file_upload",
+    "slopvisor_file_download",
+    "slopvisor_file_list",
+    "slopvisor_file_move",
+    "slopvisor_file_delete",
+    "slopvisor_directory_create",
+    "slopvisor_directory_remove",
+    "slopvisor_service_log",
+    "slopvisor_kernel_log",
+}
+
+_KNOWN_PROFILE: str | None = None
+if (os.environ.get("SLOPVISOR_PROFILE") or "").strip().lower() in ("full", "shared", "cloud"):
+    _KNOWN_PROFILE = (os.environ.get("SLOPVISOR_PROFILE") or "").strip().lower()
+
+
+def _profile(console: Console | None = None) -> str | None:
+    """Return the connected payload's profile, or None when it is unknown.
+
+    The payload is authoritative. The environment override exists for a cloud
+    session that already knows which build it issued, so tools/list does not
+    have to reach the console before the first request.
+    """
+    global _KNOWN_PROFILE
+    override = getattr(console, "profile_override", None)
+    if override in ("full", "shared", "cloud"):
+        return override
+    if _KNOWN_PROFILE in ("full", "shared", "cloud"):
+        return _KNOWN_PROFILE
+    if console is None:
+        try:
+            console = get_console()
+        except Exception:
+            return None
+    try:
+        value = str(console.info().get("profile") or "").strip().lower()
+    except Exception:
+        return None
+    if value in ("full", "shared", "cloud"):
+        _KNOWN_PROFILE = value
+        return value
+    return None
+
+
+def visible_tools(console: Console | None = None) -> list[dict]:
+    """The tool surface for the connected build and session type."""
+    hidden = set()
+    cloud = bool(getattr(console, "cloud_session", False))
+    # A cloud caller is never the owner at the console, whatever profile the
+    # developer row has. Keep install, reload, BGFT, file and log tools off the
+    # remote surface even for a mistakenly provisioned full-profile session.
+    if _profile(console) == "shared" or cloud:
+        hidden |= PRIVATE_TOOL_NAMES
+    if cloud:
+        hidden |= CLOUD_HIDDEN_TOOL_NAMES
+    if hidden:
+        return [tool for tool in TOOLS if tool["name"] not in hidden]
+    return TOOLS
+
 
 def execute_tool(console: Console, name: str, arguments: dict | None = None) -> dict:
     """Execute one tool and always return an MCP content result, never an exception."""
     args = arguments or {}
     if not isinstance(args, dict):
         return _text("arguments must be an object", True)
-    if name not in TOOL_NAMES:
+    if not isinstance(name, str) or name not in TOOL_NAMES:
         return _text(f"unknown tool: {name}", True)
+    if getattr(console, "cloud_session", False):
+        if name in CLOUD_HIDDEN_TOOL_NAMES:
+            return _text(f"{name} is not available in a cloud session", True)
+        if name in ("slopvisor_file_download", "slopvisor_screenshot") and \
+                args.get("save_to"):
+            return _text("save_to is not available in a cloud session; "
+                         "the result is returned inline", True)
+    if name in PRIVATE_TOOL_NAMES and (
+            getattr(console, "cloud_session", False) or _profile(console) == "shared"):
+        return _text(f"{name} is not available on the shared build", True)
     try:
         if name == "slopvisor_console_info":
             return _text(console.info())
@@ -334,6 +436,11 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
             title = args.get("title_id")
             if app_id is None and not title:
                 raise SlopvisorError("slopvisor_app_kill needs title_id or app_id")
+            if app_id is not None and (
+                    getattr(console, "cloud_session", False) or
+                    _profile(console) == "shared"):
+                return _text("killing by app_id is not available on the shared build; "
+                             "pass title_id instead", True)
             return _text(console.kill(title, int(app_id) if app_id is not None else None))
         if name == "slopvisor_app_status":
             return _text(console.status(str(args["title_id"])))
@@ -441,7 +548,9 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
                 return _text({"error": str(exc), "result": exc.result}, True)
             return _text(result)
         if name == "slopvisor_screenshot":
-            save_to = args.get("save_to") or os.environ.get("PS4_SCREENSHOT_SAVE_DIR")
+            save_to = args.get("save_to")
+            if not getattr(console, "cloud_session", False) and not save_to:
+                save_to = os.environ.get("PS4_SCREENSHOT_SAVE_DIR")
             save_dir = None
             if save_to:
                 candidate = Path(str(save_to)).expanduser()
@@ -459,7 +568,8 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
                     {"path": shot.path, "bytes": len(shot.data), "mime": shot.mime,
                      "saved_to": str(target.resolve())}, sort_keys=True)
                 return result
-            return _shot_result(shot)
+            return _shot_result(
+                shot, include_path=not getattr(console, "cloud_session", False))
         if name == "slopvisor_sequence":
             return _run_sequence(console, args)
         raise SlopvisorError(f"tool is listed but has no handler: {name}")
@@ -468,7 +578,13 @@ def execute_tool(console: Console, name: str, arguments: dict | None = None) -> 
     except Exception as exc:  # a tool error must never kill the MCP loop
         if os.environ.get("SLOPVISOR_MCP_DEBUG"):
             traceback.print_exc(file=sys.stderr)
-        return _text(f"{type(exc).__name__}: {exc}", True)
+        return _text(_tool_error_text(console, exc), True)
+
+
+def _tool_error_text(console: Console, exc: Exception) -> str:
+    if getattr(console, "cloud_session", False):
+        return f"{type(exc).__name__}: console operation failed"
+    return f"{type(exc).__name__}: {exc}"
 
 
 def _run_sequence(console: Console, args: dict) -> dict:
@@ -479,6 +595,7 @@ def _run_sequence(console: Console, args: dict) -> dict:
         raise SlopvisorError("a sequence may contain at most 50 steps")
     summary = []
     images = []
+    image_bytes = 0
     for index, step in enumerate(steps):
         if not isinstance(step, dict):
             raise SlopvisorError(f"step {index} is not an object")
@@ -490,8 +607,14 @@ def _run_sequence(console: Console, args: dict) -> dict:
                      if item.get("type") == "text"), "")
         summary.append({"index": index, "tool": tool, "isError": bool(result.get("isError")),
                         "text": text[:1000]})
-        images.extend(item for item in result.get("content", [])
-                      if item.get("type") == "image")
+        for item in result.get("content", []):
+            if item.get("type") != "image":
+                continue
+            encoded = str(item.get("data") or "")
+            image_bytes += len(encoded) * 3 // 4
+            if len(images) >= MAX_SEQUENCE_IMAGES or image_bytes > MAX_IMAGE_BYTES:
+                raise SlopvisorError("sequence image budget exceeded")
+            images.append(item)
         if result.get("isError") and step.get("stop_on_error", True):
             summary.append({"stopped": True, "index": index})
             break
@@ -516,7 +639,7 @@ def get_console() -> Console:
     return _CONSOLE
 
 
-def handle_message(message: Any) -> dict | None:
+def handle_message(message: Any, console: Console | None = None) -> dict | None:
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         return {"jsonrpc": "2.0", "id": None,
                 "error": {"code": -32600, "message": "invalid JSON-RPC request"}}
@@ -536,37 +659,47 @@ def handle_message(message: Any) -> dict | None:
 
     if method == "initialize":
         requested = params.get("protocolVersion") if isinstance(params, dict) else None
+        cloud = bool(getattr(console, "cloud_session", False))
+        instructions = (
+            "Control a shared PS4 session. Start with slopvisor_console_info. "
+            "Use the public launch, status, pad, screenshot, and sequence tools. "
+            "Console address, build tag, pids, internal paths, logs, and the "
+            "private tool surface are not reported."
+            if cloud else
+            "Control a PS4 on the local network. Start with slopvisor_console_info. "
+            "Use slopvisor_service_log for the service log, slopvisor_kernel_log for the kernel/system "
+            "log, and slopvisor_file_download for app log files. If slopvisor_console_info reports "
+            "build_matches_local=false, run slopvisor_payload_reload without allow_9090 for a "
+            "read-only preflight; only set allow_9090=true after explicit user "
+            "approval. If the live build has no reload capability, use GoldHEN's "
+            "payload menu or reboot before trusting pad or screenshot results. File mutations "
+            "(slopvisor_directory_create, slopvisor_file_move, slopvisor_file_delete, slopvisor_directory_remove) are for the console's FTP "
+            "filesystem; /data/acnh is protected. Use slopvisor_sequence for fast "
+            "chains. Screenshots are returned as images."
+        )
         return ok({
             "protocolVersion": requested or LATEST_PROTOCOL,
             "capabilities": {"tools": {"listChanged": False},
                              "resources": {"subscribe": False, "listChanged": False}},
-            "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
-            "instructions": "Control a PS4 on the local network. Start with slopvisor_console_info. "
-                            "Use slopvisor_service_log for the service log, slopvisor_kernel_log for the kernel/system "
-                            "log, and slopvisor_file_download for app log files. If slopvisor_console_info reports "
-                            "build_matches_local=false, run slopvisor_payload_reload without allow_9090 for a "
-                            "read-only preflight; only set allow_9090=true after explicit user "
-                            "approval. If the live build has no reload capability, use GoldHEN's "
-                            "payload menu or reboot before trusting pad or screenshot results. File mutations "
-                            "(slopvisor_directory_create, slopvisor_file_move, slopvisor_file_delete, slopvisor_directory_remove) are for the console's FTP "
-                            "filesystem; /data/acnh is protected. Use slopvisor_sequence for fast "
-                            "chains. Screenshots are returned as images.",
+            "serverInfo": {"name": SERVER_NAME,
+                          "version": "shared" if cloud else SERVER_VERSION},
+            "instructions": instructions,
         })
     if method == "ping":
         return ok({})
     if method == "tools/list":
-        return ok({"tools": TOOLS})
+        return ok({"tools": visible_tools(console)})
     if method == "tools/call":
         if not isinstance(params, dict):
             return err(-32602, "params must be an object")
         name = params.get("name")
-        if name not in TOOL_NAMES:
+        if not isinstance(name, str) or name not in TOOL_NAMES:
             return err(-32602, f"unknown tool: {name}")
         try:
-            console = get_console()
+            active = console or get_console()
         except Exception as exc:
-            return ok(_text(f"{type(exc).__name__}: {exc}", True))
-        return ok(execute_tool(console, str(name), params.get("arguments") or {}))
+            return ok(_text(_tool_error_text(console, exc), True))
+        return ok(execute_tool(active, str(name), params.get("arguments") or {}))
     if method == "resources/list":
         return ok({"resources": [{
             "uri": "ps4://screen",
@@ -579,9 +712,12 @@ def handle_message(message: Any) -> dict | None:
         if uri != "ps4://screen":
             return err(-32602, f"unknown resource: {uri}")
         try:
-            shot = get_console().screenshot()
+            shot = (console or get_console()).screenshot()
+            if len(shot.data) > MAX_IMAGE_BYTES:
+                raise SlopvisorError(
+                    f"screenshot is larger than the {MAX_IMAGE_BYTES}-byte response limit")
         except Exception as exc:
-            return err(-32603, f"{type(exc).__name__}: {exc}")
+            return err(-32603, _tool_error_text(console, exc))
         return ok({"contents": [{
             "uri": "ps4://screen",
             "mimeType": shot.mime,

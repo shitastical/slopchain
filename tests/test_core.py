@@ -18,7 +18,8 @@ from ps4_slopvisor.cli import cmd_doctor
 from ps4_slopvisor.client import (ConsoleFTP, RemoteFile, ScreenshotError,
                                  ServerError, ServiceClient, Unreachable)
 from ps4_slopvisor.console import (Config, Console, button_mask, buttons_text,
-                                   local_payload_build)
+                                   checked_remote, checked_title, local_payload_build)
+from ps4_slopvisor.client import SlopvisorError
 from ps4_slopvisor.discovery import probe_host
 
 
@@ -51,6 +52,12 @@ class FakeService(socketserver.StreamRequestHandler):
             self.wfile.write(b"OK " + hashlib.sha256(data).hexdigest().encode() + b"\n")
         elif line.startswith("LOGS"):
             self.wfile.write(b"OK 2\none\ntwo\n.\n")
+        elif line == "SHOTINFO CUSA12345":
+            self.wfile.write(b"OK SHOT 4 1700000000 "
+                             b"/user/av_contents/photo/NPXS20001/CUSA12345/x.png\n")
+        elif line.startswith("SHOTGET "):
+            data = b"\x89PNG"
+            self.wfile.write(b"OK SHOT 4 image/png\n" + data)
         else:
             self.wfile.write(b"ERR UNKNOWN_COMMAND 0x1\n")
 
@@ -88,6 +95,45 @@ class TestServiceClient(unittest.TestCase):
             path.write_bytes(b"hello")
             self.assertEqual(client.put("/data/x", path),
                              hashlib.sha256(b"hello").hexdigest())
+
+    def test_shot_info_and_get(self):
+        client = ServiceClient("127.0.0.1", self.port, timeout=5)
+        info = client.shot_info("CUSA12345")
+        self.assertEqual(info["size"], 4)
+        self.assertEqual(info["mtime"], 1700000000)
+        self.assertTrue(info["path"].endswith("/x.png"))
+        data, mime = client.shot_get(info["path"])
+        self.assertEqual(data, b"\x89PNG")
+        self.assertEqual(mime, "image/png")
+
+    def test_command_line_breaks_are_rejected_before_connect(self):
+        client = ServiceClient("127.0.0.1", 1, timeout=1)
+        for line in ("PING\nLOGS", "PING\rLOGS", "PING\x00"):
+            with self.assertRaises(SlopvisorError):
+                client.exchange(line)
+        with self.assertRaises(SlopvisorError):
+            client.shot_get("/user/av_contents/photo/x\nRETR")
+
+
+class TestPathPolicy(unittest.TestCase):
+    def test_parent_segments_cannot_reach_protected_tree(self):
+        for path in ("/data/foo/../../data/acnh/game",
+                     "/data/./x/../acnh",
+                     "/user/data/../../data/acnh"):
+            with self.assertRaises(SlopvisorError, msg=path):
+                checked_remote(path)
+        self.assertEqual(checked_remote("/data/tmp/../game"), "/data/game")
+
+    def test_control_characters_and_relative_paths_are_rejected(self):
+        for path in ("data/x", "/data/x\nRETR y", "/data/" + "a" * 600):
+            with self.assertRaises(SlopvisorError, msg=path[:30]):
+                checked_remote(path)
+
+    def test_title_ids_cannot_inject_protocol_arguments(self):
+        self.assertEqual(checked_title("CUSA12345"), "CUSA12345")
+        for title in ("CUSA12345\nLOGS", "cusa12345", "CUSA1234", " CUSA12345"):
+            with self.assertRaises(SlopvisorError, msg=title):
+                checked_title(title)
 
 
 class StubClient:
@@ -229,6 +275,33 @@ class TestConsole(unittest.TestCase):
     def test_pad_rejects_unknown(self):
         with self.assertRaises(ValueError):
             self.console().pad_tap("banana")
+
+    def test_console_actions_reject_bad_title_before_any_command(self):
+        client = StubClient()
+        console = self.console(client)
+        for action in (lambda: console.launch("CUSA12345\nLOGS"),
+                       lambda: console.status("CUSA12345 extra"),
+                       lambda: console.kill("CUSA12345\n")):
+            with self.assertRaises(SlopvisorError):
+                action()
+        self.assertEqual(client.commands, [])
+
+    def test_cloud_session_refuses_owner_operations_at_the_console_layer(self):
+        client = StubClient()
+        console = Console(Config(host="127.0.0.1", port=9103), client=client,
+                          cloud_session=True,
+                          ftp_factory=lambda *args: FakeFTP())
+        for action in (lambda: console.kill(app_id=1),
+                       lambda: console.logs(),
+                       lambda: console.bgft(),
+                       lambda: console.listdir("/data"),
+                       lambda: console.install("game.pkg"),
+                       lambda: console.uninstall("CUSA00001"),
+                       lambda: console.upload("payload.elf"),
+                       lambda: console.screenshot(save_to="shot.png")):
+            with self.assertRaises(SlopvisorError):
+                action()
+        self.assertEqual(client.commands, [])
 
 
 class TestDiscovery(unittest.TestCase):

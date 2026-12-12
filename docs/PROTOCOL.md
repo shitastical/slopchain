@@ -1,8 +1,11 @@
 # Service protocol
 
 One TCP connection carries one newline-terminated command. The reply starts
-with `OK` or `ERR`; `LOGS` is the only multi-line reply and ends with a dot.
-There is no authentication and no TLS: bind this to a trusted LAN only.
+with `OK` or `ERR`; `LOGS` is the only line-oriented reply that ends with a
+dot, and `SHOTGET` is the only binary reply.
+The full owner build has no authentication and no TLS, so bind it to a trusted
+LAN only. The shared build requires a fresh Ed25519 grant for every command
+except `GRANT`; it still has no TLS, so do not expose it to the internet.
 
 Default port: **9103**. The listener is created once and never falls back to a
 second port. If 9103 is occupied, the payload logs the bind failure and parks.
@@ -12,14 +15,17 @@ second port. If 9103 is occupied, the payload logs the bind failure and parks.
 - Commands and single-line replies are UTF-8, `\n` terminated, max 1024 bytes.
 - `PUT` is followed by exactly the announced number of raw bytes.
 - `LOGS` sends `OK <n>`, then `n` lines, then a line containing only `.`.
+- `SHOTGET` sends one `OK` line, then exactly the announced image bytes, up to
+  8 MiB.
 - Socket timeout on the payload side is 60 seconds per client connection.
 
 ## Core
 
 | Command | Reply | Notes |
 |---|---|---|
-| `PING` | `OK <build> <uptime_ms> <pid>` | Build is `slopvisor-b000NN` (current b00042) |
-| `CAPS` | `OK core,pad,shot,install,launch,wait,logs,put[,bgft],reload[,state,commit,promote,abort]` | Older payloads return `ERR UNKNOWN_COMMAND`; `bgft` appears on 0.4.0+ and is current in b00042 |
+| `PING` | `OK <build> <uptime_ms> <pid>` | Build is `slopvisor-b000NN` in the owner build; a shared build replies only `OK` |
+| `CAPS` | `OK core,pad,shot,install,launch,wait,logs,put[,bgft],reload[,state,commit,promote,abort]` | Older payloads return `ERR UNKNOWN_COMMAND`; a shared build replies only `OK profile=shared` |
+| `GRANT <expires> <session> <sig>` | `OK` | Shared build only. Verifies the signature before storing a grant; rejects an exact repeat with `ERR CLOUD_GRANT_REPLAY` |
 | `LOGS [n]` | `OK n` + lines + `.` | `n` is clamped to 1..256; default 100 |
 | `PUT <path> <bytes>` | `OK <sha256>` | Followed by raw bytes; rejects short uploads |
 | `QUIT` | `OK` | Closes listener, removes pad, restores creds, parks |
@@ -201,18 +207,31 @@ depth 4 and fetches the newest new file. It deliberately does not call
 take down the host process. The MCP screenshot tool taps the pad directly
 (`PAD TAP`) so it also works on payloads that still carry the old `SHOT`.
 
+A cloud session never uses FTP for screenshots. It uses two shared commands:
+
+| Command | Reply | Notes |
+|---|---|---|
+| `SHOTINFO [title]` | `OK SHOT <size> <mtime> <path>` | Newest PNG/JPEG under `/user/av_contents/photo`; optional 9-character title filter; `ERR SHOT_EMPTY` when none |
+| `SHOTGET <path>` | `OK SHOT <size> <mime>` then exactly `<size>` bytes | Only a regular non-symlink file below the photo root; 8 MiB cap; `image/png` or `image/jpeg` |
+
+`SHOTGET` walks every path component with `O_NOFOLLOW` and rejects `..`, so it
+is not a general file reader. It is still grant-gated in the shared build.
+
 ## Errors
 
-Replies are `ERR <NAME> <hex>`; the hex code is the raw system return where one
-exists. Common names:
+Replies are `ERR <NAME>` or `ERR <NAME> <hex>`; the hex code is the raw system
+return where one exists. Common names:
 
 - `BAD_REQUEST`, `BAD_ARGUMENT`, `BAD_TITLE`, `BAD_PATH`, `BAD_APPID`
-- `PAD_UNAVAILABLE` — libScePad/libSceMbus or the klog handle was unavailable
+- `PAD_UNAVAILABLE`: libScePad/libSceMbus or the klog handle was unavailable
 - `UNKNOWN_COMMAND`
 - `INSTALL_UNAVAILABLE`, `UNINSTALL_UNAVAILABLE`, `LAUNCH_UNAVAILABLE`
 - `LAUNCH_FAILED`, `KILL_FAILED`, `INSTALL_FAILED`, `UNINSTALL_FAILED`
 - `WAIT_UNAVAILABLE`
 - `NO_PACKAGE`, `SHORT_UPLOAD`, `WRITE_FAILED`, `RENAME_FAILED`
+- `CLOUD_GRANT_REQUIRED`, `CLOUD_GRANT_INVALID`, `CLOUD_GRANT_REPLAY`,
+  `CLOUD_GRANT_WRITE`
+- `SHOT_EMPTY`, `SHOT_PATH`, `SHOT_OPEN`, `SHOT_SIZE`
 
 If the service has an older build, every command except the core set returns
 `ERR UNKNOWN_COMMAND 0x1`.

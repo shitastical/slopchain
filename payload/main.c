@@ -13,6 +13,7 @@
 
 #include <arpa/inet.h>
 #include <ctype.h>
+#include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -25,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -43,6 +45,9 @@
  * exactly the symptom we were chasing. Let socket() report its own errno instead. */
 
 #include "sha256.h"
+#if SLOPVISOR_CLOUD
+#include "grant.h"
+#endif
 
 /* Host-absolute paths, not /data/...
  *
@@ -67,6 +72,9 @@
 #endif
 
 #define DATA_DIR SLOPVISOR_DATA
+#define SHOT_ROOT "/user/av_contents/photo"
+#define SHOT_MAX_BYTES (8 * 1024 * 1024)
+#define SHOT_MAX_DEPTH 8
 #define LOG_PATH DATA_DIR "/service.log"
 #define HEARTBEAT_PATH DATA_DIR "/heartbeat"
 #define RELOAD_STATE_PATH DATA_DIR "/reload-state"
@@ -74,10 +82,36 @@
 #define RECOVERY_PATH DATA_DIR "/handoff.recovery"
 #define CLAIM_PATH DATA_DIR "/claim"
 #define LAST_GOOD_PATH DATA_DIR "/last-good"
+#define ACTION_SEQ_PATH DATA_DIR "/action-seq"
 #ifndef SLOPVISOR_BUILD_STR
 #define SLOPVISOR_BUILD_STR "slopvisor-b00000"
 #endif
+#ifndef SLOPVISOR_PROFILE_NAME
+#define SLOPVISOR_PROFILE_NAME "full"
+#endif
+#ifndef SLOPVISOR_GRANT_PUBKEY
+#define SLOPVISOR_GRANT_PUBKEY ""
+#endif
 #define BUILD SLOPVISOR_BUILD_STR
+
+/* Two release shapes from one tree. The private build (0) keeps every command
+ * and is the default, so the owner's workflow is byte-for-byte the same as
+ * before this switch existed. The shared build (1) must never be able to
+ * install, uninstall, use BGFT, kill by app id, or hot-reload itself; the
+ * dispatch guards are compile-time, so the handlers are unreferenced and drop
+ * out of the ELF rather than sitting behind a check that can be patched. */
+#ifndef SLOPVISOR_CLOUD
+#define SLOPVISOR_CLOUD 0
+#endif
+#ifndef SLOPVISOR_SEALED
+#define SLOPVISOR_SEALED 0
+#endif
+#if SLOPVISOR_SEALED && !SLOPVISOR_CLOUD
+#error "SLOPVISOR_SEALED requires SLOPVISOR_CLOUD"
+#endif
+#if SLOPVISOR_SEALED
+#include "action.h"
+#endif
 
 /* The listening socket is carried across a hot reload on the descriptor the old
  * thread already owns. A descriptor belongs to the process, not to the payload
@@ -130,11 +164,15 @@ static uint64_t now_ms(void) {
     return (uint64_t)tv.tv_sec * 1000u + (uint64_t)tv.tv_usec / 1000u;
 }
 
+#if !SLOPVISOR_CLOUD
 /* Written before anything that can hang or crash, so the host can tell a loader
  * failure from a startup failure. GoldHEN's LaunchPad runs the ELF inside
  * ScePartyDaemon, where /data is the writable mount and /user/data may not be;
  * elfldr runs it inside NPXS21016, where /user/data is the real mount. Write
- * both so either host leaves evidence. */
+ * both so either host leaves evidence. The shared build does not write this
+ * file: it would expose the process id and startup stage to anyone with FTP
+ * access, which is exactly the developer-facing surface the shared build keeps
+ * minimal. */
 static void boot_marker(const char *stage) {
     char buf[128];
     int n = snprintf(buf, sizeof(buf), "%s pid=%d errno=%d\n", stage, (int)getpid(), errno);
@@ -147,6 +185,9 @@ static void boot_marker(const char *stage) {
         }
     }
 }
+#else
+#define boot_marker(stage) ((void)0)
+#endif
 
 static int write_atomic(const char *path, const char *data, size_t len);
 
@@ -262,6 +303,7 @@ static int raise_credentials(void) { return 0; }
 static int reapply_credentials(void) { return 0; }
 #endif
 
+#if !SLOPVISOR_CLOUD
 static void slog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void slog(const char *fmt, ...) {
     char text[LOG_CHARS];
@@ -284,6 +326,12 @@ static void slog(const char *fmt, ...) {
     }
     pthread_mutex_unlock(&g_log_mu);
 }
+#else
+/* The shared build has no log reader and does not write a local service log.
+ * Keeping the logging strings out of the ELF also keeps pid, port and build
+ * details off the console filesystem. */
+#define slog(...) ((void)0)
+#endif
 
 long slopvisor_last_syscall_raw(void);
 int slopvisor_last_syscall_cf(void);
@@ -337,7 +385,11 @@ static int write_atomic(const char *path, const char *data, size_t len) {
     int n = snprintf(tmp, sizeof(tmp), "%s.tmp.%d", path, (int)getpid());
     if (n <= 0 || (size_t)n >= sizeof(tmp)) return -1;
     (void)mkdir_parent(path);
-    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+    if (fd < 0 && errno == EEXIST) {
+        (void)unlink(tmp);
+        fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+    }
     if (fd < 0) return -1;
     size_t off = 0;
     while (off < len) {
@@ -390,12 +442,14 @@ static uint64_t file_stamp(const char *path) {
 
 static int safe_path(const char *path) {
     if (path[0] != '/') return 0;
+    if (strlen(path) > 511) return 0;
     if (strncmp(path, "/data/", 6) != 0 && strncmp(path, "/user/data/", 11) != 0 &&
         strncmp(path, "/tmp/", 5) != 0)
         return 0;
     if (strstr(path, "..") != NULL) return 0;
     for (const char *p = path; *p; p++) {
-        if (*p == '\n' || *p == '\r') return 0;
+        unsigned char c = (unsigned char)*p;
+        if (c < 0x20 || c == 0x7f) return 0;
     }
     return 1;
 }
@@ -612,6 +666,8 @@ typedef struct {
     void *h;
     int (*initialize)(bgft_init_params *);
     int (*register_storage)(bgft_download_param_ex *, int *);
+    int (*register_task)(bgft_download_param *, int *);
+    int (*register_debug)(bgft_download_param *, int *);
     int (*start)(int);
     int (*progress)(int, bgft_progress *);
 } bgft_api;
@@ -928,6 +984,14 @@ static int probe_bgft_heap(void) {
     tries[count++] = (struct probe){"SlopvisorC", g_bgft_heap, heap_size, 1, 0};
     if (mapped != NULL)
         tries[count++] = (struct probe){"SlopvisorD", mapped, heap_size, 0, 1};
+    /* A fresh process can take any address; after an in-place reload the
+     * returned mapping may not sit on the arena alignment mspace wants. Hand
+     * it an aligned interior of a larger mapping as a final candidate. */
+    void *mapped2 = map_anon(heap_size + 0x20000);
+    if (mapped2 != NULL) {
+        uintptr_t aligned = ((uintptr_t)mapped2 + 0x1ffffULL) & ~(uintptr_t)0x1ffffULL;
+        tries[count++] = (struct probe){"SlopvisorE", (void *)aligned, heap_size, 1, 0};
+    }
 
     void *winner = NULL;
     size_t winner_size = 0;
@@ -1053,6 +1117,16 @@ static void load_bgft(void) {
     if (g_bgft.register_storage == NULL)
         load_fn(g_bgft.h, "nd+0DEOC68A", &g_bgft.register_storage,
                 sizeof(g_bgft.register_storage));
+    load_fn(g_bgft.h, "sceBgftServiceIntDownloadRegisterTask", &g_bgft.register_task,
+            sizeof(g_bgft.register_task));
+    if (g_bgft.register_task == NULL)
+        load_fn(g_bgft.h, "sceBgftServiceDownloadRegisterTask", &g_bgft.register_task,
+                sizeof(g_bgft.register_task));
+    load_fn(g_bgft.h, "sceBgftServiceIntDebugDownloadRegisterPkg", &g_bgft.register_debug,
+            sizeof(g_bgft.register_debug));
+    if (g_bgft.register_debug == NULL)
+        load_fn(g_bgft.h, "sceBgftServiceDownloadRegisterTaskDebug", &g_bgft.register_debug,
+                sizeof(g_bgft.register_debug));
     load_fn(g_bgft.h, "sceBgftServiceDownloadStartTask", &g_bgft.start, sizeof(g_bgft.start));
     if (g_bgft.start == NULL)
         load_fn(g_bgft.h, "sceBgftServiceIntDownloadStartTask", &g_bgft.start,
@@ -1190,7 +1264,13 @@ typedef struct {
 } lnc_param;
 
 static void cmd_ping(int fd) {
+#if SLOPVISOR_CLOUD
+    /* The shared build is not a diagnostic endpoint for its own build tag,
+     * uptime or pid. The cloud session already knows that it is reachable. */
+    reply(fd, "OK");
+#else
     reply(fd, "OK %s %llu %d", BUILD, (unsigned long long)(now_ms() - g_start_ms), (int)getpid());
+#endif
 }
 
 static void cmd_put(int fd, reader_t *r, const char *path, unsigned long long size) {
@@ -1554,6 +1634,47 @@ static int app_metadata_ready(const char *title) {
     return file_size(path) > 0;
 }
 
+static int write_blob(const char *path, const void *data, size_t len);
+static int sha256_of_file(const char *path, char hex[65]);
+
+/* BGFT installs only write the title's own app.json; appinst writes app.xml.
+ * Neither happens for our packages, so lay both down ourselves as soon as
+ * app.pkg exists. app.json must describe the installed package because that is
+ * what the system reads back when launching. */
+static int write_app_metadata(const char *title) {
+    char appdir[128];
+    snprintf(appdir, sizeof(appdir), "/user/app/%s", title);
+    mkdir(appdir, 0777);
+    static const char APP_XML[] =
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+        "<psproject fmt=\"playgo-status\" version=\"1000\"><chunk_status chunk_count=\"1\">"
+        "<chunks language_mask=\"4611686018427387904\"><chunk id=\"0\" locus=\"3\" req_locus=\"3\"/>"
+        "</chunks><scenarios><scenario>0</scenario></scenarios></chunk_status></psproject>";
+    char p[256];
+    snprintf(p, sizeof(p), "%s/app.xml", appdir);
+    int xrc = write_blob(p, APP_XML, sizeof(APP_XML) - 1);
+    snprintf(p, sizeof(p), "%s/app.pkg", appdir);
+    long long pkg_size = file_size(p);
+    char hex[65] = {0};
+    int hrc = sha256_of_file(p, hex);
+    char json[512];
+    int jn = 0;
+    if (hrc == 0 && pkg_size > 0) {
+        for (int i = 0; hex[i]; i++)
+            if (hex[i] >= 'a' && hex[i] <= 'f') hex[i] -= 32;
+        jn = snprintf(json, sizeof(json),
+                      "{\"numberOfSplitFiles\":1,\"packageDigest\":\"%s\",\"pieces\":[{\"fileOffset\":0,\"fileSize\":%lld,\"url\":\"%s/app.pkg\"}]}",
+                      hex, pkg_size, appdir);
+    }
+    int jrc = -1;
+    if (jn > 0) {
+        snprintf(p, sizeof(p), "%s/app.json", appdir);
+        jrc = write_blob(p, json, (size_t)jn);
+    }
+    slog("metadata: %s xml=%d json=%d pkg=%lld", title, xrc, jrc, pkg_size);
+    return app_metadata_ready(title);
+}
+
 static int bgft_install_from_storage(const char *ipath, const char *title, int is_app,
                                      int *out_rc, char *err, size_t err_cap) {
     ensure_bgft();
@@ -1566,6 +1687,16 @@ static int bgft_install_from_storage(const char *ipath, const char *title, int i
     ensure_user();
     int32_t user_id = resolve_user();
 
+    /* Storage registration copies the package that is already on the console
+     * and writes playgo metadata itself, which is what leaves the BGFT task
+     * ShellCore later looks for. It takes the .pkg path directly. */
+    long long src_size = file_size(ipath);
+    if (src_size <= 0) {
+        snprintf(err, err_cap, "pkg stat failed");
+        *out_rc = -1;
+        return -1;
+    }
+
     bgft_download_param_ex params;
     memset(&params, 0, sizeof(params));
     params.param.user_id = user_id;
@@ -1575,13 +1706,11 @@ static int bgft_install_from_storage(const char *ipath, const char *title, int i
     params.param.content_name = title;
     params.param.icon_path = "";
     params.param.playgo_scenario_id = "0";
-    /* Storage registration reads the package metadata itself; SSPI leaves the
-     * type/subtype empty and declares only the file length. Do not invent a
-     * PS4GD label here, or BGFT rejects the declaration. */
-    params.param.package_type = "";
+    params.param.package_type = "PS4GD";
     params.param.package_sub_type = "";
-    params.param.package_size = (unsigned long)file_size(ipath);
-    params.param.option = 0x10000; /* BGFT_TASK_OPTION_DISABLE_CDN_QUERY_PARAM */
+    params.param.package_size = (unsigned long)src_size;
+    /* FORCE_UPDATE so an existing copy is replaced instead of rejected. */
+    params.param.option = 0x10008;
     params.slot = 0;
     if (g_app.get_slot != NULL) {
         unsigned int slot = 0;
@@ -1617,7 +1746,7 @@ static int bgft_install_from_storage(const char *ipath, const char *title, int i
     }
 
     int last_pct = -1;
-    for (int i = 0; i < 720; i++) { /* 180 s at 250 ms */
+    for (int i = 0; i < 3600; i++) { /* 900 s at 250 ms */
         usleep(250000);
         bgft_progress p;
         memset(&p, 0, sizeof(p));
@@ -1641,31 +1770,13 @@ static int bgft_install_from_storage(const char *ipath, const char *title, int i
                  p.transferred_total, p.length_total);
             last_pct = p.local_copy_percent;
         }
-        if (p.local_copy_percent >= 100 ||
-            (p.length_total > 0 && p.transferred_total >= p.length_total &&
-             p.local_copy_percent > 0)) {
-            if (app_metadata_ready(title)) {
-                slog("bgft: %s complete copy=%d%%", title, p.local_copy_percent);
-                *out_rc = 0;
-                return 0;
-            }
-            /* BGFT writes app.xml after the copy completes, so the first
-             * 100% reading is routinely a few hundred ms early. Give the
-             * metadata 10 s before calling a successful install a failure. */
-            for (int wait = 0; wait < 40; wait++) {
-                if (app_metadata_ready(title)) {
-                    slog("bgft: %s complete copy=%d%% metadata after %d ms",
-                         title, p.local_copy_percent, wait * 250);
-                    *out_rc = 0;
-                    return 0;
-                }
-                usleep(250000);
-            }
-            slog("bgft: %s reached copy=%d%% but app.xml is missing", title,
+        /* The progress fields are unreliable on this firmware (they can read
+         * 100%% before any copy), so completion is BGFT's own app.xml. */
+        if (app_metadata_ready(title)) {
+            slog("bgft: %s complete task=%d copy=%d%%", title, task,
                  p.local_copy_percent);
-            snprintf(err, err_cap, "metadata missing");
-            *out_rc = -1;
-            return -1;
+            *out_rc = 0;
+            return 0;
         }
     }
 
@@ -1780,6 +1891,216 @@ static void cmd_install(int fd, const char *path) {
 
     slog("install: bgft failed (%s)", bgft_err);
     err_reply(fd, "INSTALL_BGFT_FAILED", brc);
+}
+
+static int write_blob(const char *path, const void *data, size_t len) {
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd < 0) return -1;
+    const char *p = data;
+    size_t off = 0;
+    while (off < len) {
+        ssize_t n = write(fd, p + off, len - off);
+        if (n <= 0) { close(fd); return -1; }
+        off += (size_t)n;
+    }
+    close(fd);
+    return 0;
+}
+
+static int sha256_of_file(const char *path, char hex[65]) {
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) return -1;
+    sha256_ctx ctx;
+    sha256_init(&ctx);
+    unsigned char buf[65536];
+    ssize_t n;
+    while ((n = read(fd, buf, sizeof(buf))) > 0) sha256_update(&ctx, buf, (size_t)n);
+    close(fd);
+    if (n < 0) return -1;
+    unsigned char digest[32];
+    sha256_final(&ctx, digest);
+    sha256_hex(digest, hex);
+    return 0;
+}
+
+/* Direct package install. The BGFT storage path is a download task and never
+ * runs appinst, so fake packages stop after the header (524288 bytes) and no
+ * app.xml appears. sceAppInstUtilAppInstallPkg does install the title, but on
+ * this firmware it leaves the playgo metadata behind, so write app.xml and
+ * app.json after a successful install before reporting OK. */
+static void cmd_installd(int fd, const char *path) {
+    if (!safe_path(path)) {
+        reply(fd, "ERR BAD_PATH");
+        return;
+    }
+    char ipath[512];
+    install_path(path, ipath, sizeof(ipath));
+    if (file_size(ipath) <= 0) {
+        reply(fd, "ERR NO_PACKAGE");
+        return;
+    }
+    ensure_appinst();
+    if (g_app.get_title == NULL || g_app.install == NULL) {
+        reply(fd, "ERR INSTALL_UNAVAILABLE");
+        return;
+    }
+    if (g_app.initialize != NULL) {
+        int irc = g_app.initialize();
+        slog("installd: appinst init rc=0x%08x", (unsigned)irc);
+    }
+    char title[16];
+    memset(title, 0, sizeof(title));
+    int32_t is_app = 0;
+    int rc = g_app.get_title(ipath, title, &is_app);
+    if (rc != 0) {
+        char alt[512];
+        snprintf(alt, sizeof(alt), "%s", path);
+        rc = g_app.get_title(alt, title, &is_app);
+        if (rc == 0) snprintf(ipath, sizeof(ipath), "%s", alt);
+    }
+    if (rc != 0 || !title_ok(title)) {
+        slog("installd: bad pkg %s rc=0x%08x title=%s", path, (unsigned)rc, title);
+        err_reply(fd, "INSTALL_BAD_PKG", rc);
+        return;
+    }
+    if (g_app.uninstall != NULL) {
+        int urc = g_app.uninstall(title);
+        slog("installd: uninstall %s rc=0x%08x", title, (unsigned)urc);
+    }
+    if (g_app.prepare != NULL) {
+        int prc = g_app.prepare(ipath);
+        slog("installd: prepare %s rc=0x%08x", ipath, (unsigned)prc);
+    }
+    rc = g_app.install(ipath, NULL);
+    slog("installd: install %s title=%s rc=0x%08x", ipath, title, (unsigned)rc);
+    if (rc != 0) {
+        err_reply(fd, "INSTALLD_FAILED", rc);
+        return;
+    }
+    if (write_app_metadata(title)) {
+        reply(fd, "OK %s", title);
+    } else {
+        err_reply(fd, "INSTALLD_INCOMPLETE", 0);
+    }
+}
+
+/* Full BGFT download install from an HTTP URL. This is the path Direct Package
+ * Installer and GoldHEN's own package installer use: package_type PS4GD, the
+ * URL as content_url, and BGFT performs download, promote and metadata write.
+ * Unlike sceAppInstUtilAppInstallPkg it leaves a task behind, which is what
+ * ShellCore's sceBgftNotifyGameWillStart needs before it will launch the app. */
+static void cmd_installu(int fd, const char *line) {
+    char url[512] = {0};
+    char title[16] = {0};
+    char cid[64] = {0};
+    long long size = 0;
+    if (sscanf(line, "INSTALLU %511s %15s %63s %lld", url, title, cid, &size) != 4 ||
+        size <= 0) {
+        reply(fd, "ERR BAD_REQUEST");
+        return;
+    }
+    if (strncmp(url, "http://", 7) != 0 && strncmp(url, "https://", 8) != 0) {
+        reply(fd, "ERR BAD_URL");
+        return;
+    }
+    if (!title_ok(title)) {
+        reply(fd, "ERR BAD_TITLE");
+        return;
+    }
+    if (ensure_bgft() == 0 || g_bgft.register_storage == NULL || g_bgft.start == NULL) {
+        reply(fd, "ERR INSTALLU_BGFT_UNAVAILABLE");
+        return;
+    }
+    ensure_user();
+    int32_t user_id = resolve_user();
+
+    ensure_appinst();
+    if (g_app.uninstall != NULL) {
+        int urc = g_app.uninstall(title);
+        slog("installu: uninstall %s rc=0x%08x", title, (unsigned)urc);
+    }
+
+    bgft_download_param_ex params;
+    memset(&params, 0, sizeof(params));
+    params.param.user_id = user_id;
+    params.param.entitlement_type = 5;
+    params.param.id = cid;
+    params.param.content_url = url;
+    params.param.content_name = title;
+    params.param.icon_path = "";
+    params.param.playgo_scenario_id = "0";
+    params.param.package_type = "PS4GD";
+    params.param.package_sub_type = "";
+    params.param.package_size = (unsigned long)size;
+    params.param.option = 0x10000; /* BGFT_TASK_OPTION_DISABLE_CDN_QUERY_PARAM */
+    params.slot = 0;
+
+    /* The HTTP download path uses the regular register call; ByStorageEx is
+     * only for local storage URLs and rejects http:// with an argument error. */
+    int task = -1;
+    int rc = -1;
+    if (g_bgft.register_task != NULL) {
+        rc = g_bgft.register_task(&params.param, &task);
+        slog("installu: register %s title=%s size=%lld user=%d task=%d rc=0x%08x",
+             url, title, size, (int)user_id, task, (unsigned)rc);
+    }
+    if ((rc != 0 || task < 0) && g_bgft.register_debug != NULL) {
+        if (rc == 0x80990088) {
+            reply(fd, "ERR INSTALLU_ALREADY_INSTALLED");
+            return;
+        }
+        task = -1;
+        rc = g_bgft.register_debug(&params.param, &task);
+        slog("installu: debug register task=%d rc=0x%08x", task, (unsigned)rc);
+    }
+    if (rc != 0 || task < 0) {
+        err_reply(fd, "INSTALLU_REGISTER_FAILED", rc);
+        return;
+    }
+    rc = g_bgft.start(task);
+    slog("installu: start task=%d rc=0x%08x", task, (unsigned)rc);
+    if (rc != 0) {
+        err_reply(fd, "INSTALLU_START_FAILED", rc);
+        return;
+    }
+    if (g_bgft.progress == NULL) {
+        reply(fd, "ERR INSTALLU_PROGRESS_UNAVAILABLE");
+        return;
+    }
+
+    int last_pct = -1;
+    for (int i = 0; i < 2400; i++) { /* 600 s at 250 ms */
+        usleep(250000);
+        bgft_progress p;
+        memset(&p, 0, sizeof(p));
+        int prc = g_bgft.progress(task, &p);
+        if (prc != 0) {
+            slog("installu: progress task=%d rc=0x%08x", task, (unsigned)prc);
+            err_reply(fd, "INSTALLU_PROGRESS_FAILED", prc);
+            return;
+        }
+        if (p.error_result != 0) {
+            slog("installu: task=%d error=0x%08x %lu/%lu copy=%d", task,
+                 (unsigned)p.error_result, p.transferred_total, p.length_total,
+                 p.local_copy_percent);
+            err_reply(fd, "INSTALLU_TASK_FAILED", p.error_result);
+            return;
+        }
+        if (p.local_copy_percent != last_pct && (p.local_copy_percent % 10) == 0) {
+            slog("installu: task=%d copy=%d%% %lu/%lu", task, p.local_copy_percent,
+                 p.transferred_total, p.length_total);
+            last_pct = p.local_copy_percent;
+        }
+        /* Progress values from this service are not trustworthy across
+         * firmware builds, so completion is decided by BGFT's own metadata. */
+        if (app_metadata_ready(title)) {
+            slog("installu: %s complete", title);
+            reply(fd, "OK %s", title);
+            return;
+        }
+    }
+    slog("installu: %s timed out task=%d", title, task);
+    err_reply(fd, "INSTALLU_TIMEOUT", 0);
 }
 
 static void cmd_status(int fd, const char *title) {
@@ -2392,6 +2713,218 @@ static void cmd_pad(int fd, const char *line) {
     reply(fd, "ERR UNKNOWN_COMMAND 0x1");
 }
 
+typedef struct {
+    char path[512];
+    long long size;
+    long long mtime;
+} shot_best_t;
+
+/* The flat payload links a tiny libc with open/read/stat but no opendir,
+ * realpath or fstat. Use the FreeBSD getdirentries syscall directly and keep
+ * every path component check in this file. */
+#define SHOT_SYS_GETDIRENTRIES 196
+
+static int shot_name_ok(const char *name) {
+    if (name == NULL || name[0] == '\0' || strlen(name) > 255) return 0;
+    for (const char *p = name; *p; p++) {
+        unsigned char c = (unsigned char)*p;
+        if (c < 0x21 || c > 0x7e || c == '/' || c == '\\') return 0;
+    }
+    return 1;
+}
+
+static int shot_ext_is(const char *name, const char *ext) {
+    size_t nlen = strlen(name);
+    size_t elen = strlen(ext);
+    if (nlen < elen) return 0;
+    const char *p = name + nlen - elen;
+    for (size_t i = 0; i < elen; i++) {
+        unsigned char a = (unsigned char)p[i];
+        unsigned char b = (unsigned char)ext[i];
+        if (a >= 'A' && a <= 'Z') a = (unsigned char)(a + ('a' - 'A'));
+        if (b >= 'A' && b <= 'Z') b = (unsigned char)(b + ('a' - 'A'));
+        if (a != b) return 0;
+    }
+    return 1;
+}
+
+static int shot_image_name(const char *name) {
+    return shot_ext_is(name, ".png") || shot_ext_is(name, ".jpg") ||
+           shot_ext_is(name, ".jpeg");
+}
+
+static const char *shot_mime(const char *path) {
+    return shot_ext_is(path, ".png") ? "image/png" : "image/jpeg";
+}
+
+/* Open a path only if every component below SHOT_ROOT is a real directory
+ * (never a symlink) and the final component is a regular non-symlink file.
+ * Returning an open descriptor closes the race between the checks and use. */
+static int shot_open_checked(const char *path, int final_flags) {
+    const size_t root_len = strlen(SHOT_ROOT);
+    if (path == NULL || strlen(path) >= 512 ||
+        strncmp(path, SHOT_ROOT "/", root_len + 1) != 0 ||
+        strstr(path, "..") != NULL) return -1;
+
+    char walk[512];
+    snprintf(walk, sizeof(walk), "%s", SHOT_ROOT);
+    int dir = open(walk, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    if (dir < 0) return -1;
+
+    const char *part = path + root_len + 1;
+    while (*part) {
+        const char *slash = strchr(part, '/');
+        size_t len = slash ? (size_t)(slash - part) : strlen(part);
+        if (len == 0 || len > 255) {
+            close(dir);
+            return -1;
+        }
+        char name[256];
+        memcpy(name, part, len);
+        name[len] = '\0';
+        if (!shot_name_ok(name)) {
+            close(dir);
+            return -1;
+        }
+        size_t used = strlen(walk);
+        if (used + 1 + len >= sizeof(walk)) {
+            close(dir);
+            return -1;
+        }
+        walk[used] = '/';
+        memcpy(walk + used + 1, name, len + 1);
+        if (slash == NULL) {
+            int file = open(walk, final_flags);
+            close(dir);
+            return file;
+        }
+        int next = open(walk, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+        close(dir);
+        if (next < 0) return -1;
+        dir = next;
+        part = slash + 1;
+    }
+    close(dir);
+    return -1;
+}
+
+static void shot_scan(const char *dir, const char *title, int depth,
+                      shot_best_t *best) {
+    if (depth > SHOT_MAX_DEPTH) return;
+    int handle = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    if (handle < 0) return;
+    char buffer[8192];
+    long base = 0;
+    for (;;) {
+        int got = (int)syscall(SHOT_SYS_GETDIRENTRIES, handle, buffer,
+                               (int)sizeof(buffer), &base);
+        if (got <= 0) break;
+        int offset = 0;
+        while (offset + 8 <= got) {
+            struct dirent *entry = (struct dirent *)(void *)(buffer + offset);
+            if (entry->d_reclen < 8 || offset + entry->d_reclen > got) break;
+            if (entry->d_namlen > 0 &&
+                (int)entry->d_namlen + 8 <= entry->d_reclen &&
+                shot_name_ok(entry->d_name) &&
+                strcmp(entry->d_name, ".") != 0 &&
+                strcmp(entry->d_name, "..") != 0) {
+                char path[512];
+                int n = snprintf(path, sizeof(path), "%s/%s", dir, entry->d_name);
+                if (n > 0 && (size_t)n < sizeof(path)) {
+                    /* No lstat in the flat libc. Probe with O_NOFOLLOW first so
+                     * a symlink is never offered to SHOTGET, then use stat only
+                     * for metadata; the bytes are always read from an opened,
+                     * checked descriptor. */
+                    int probe = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+                    if (probe < 0) {
+                        offset += entry->d_reclen;
+                        continue;
+                    }
+                    close(probe);
+                    struct stat st;
+                    if (stat(path, &st) == 0) {
+                        if (S_ISDIR(st.st_mode)) {
+                            shot_scan(path, title, depth + 1, best);
+                        } else if (S_ISREG(st.st_mode) &&
+                                   shot_image_name(entry->d_name) &&
+                                   st.st_size > 0 && st.st_size <= SHOT_MAX_BYTES &&
+                                   (title == NULL || title[0] == '\0' ||
+                                    strstr(path, title) != NULL)) {
+                            long long mtime = (long long)st.st_mtime;
+                            if (best->path[0] == '\0' || mtime > best->mtime ||
+                                (mtime == best->mtime && strcmp(path, best->path) > 0)) {
+                                snprintf(best->path, sizeof(best->path), "%s", path);
+                                best->size = (long long)st.st_size;
+                                best->mtime = mtime;
+                            }
+                        }
+                    }
+                }
+            }
+            offset += entry->d_reclen;
+        }
+    }
+    close(handle);
+}
+
+/* Return metadata only. The cloud uses this to detect the fresh capture after
+ * a SHARE tap, then asks SHOTGET for the bytes. No FTP connection is needed. */
+static void cmd_shotinfo(int fd, const char *line) {
+    char title[16] = {0};
+    if (sscanf(line, "SHOTINFO %15s", title) == 1 && !title_ok(title)) {
+        reply(fd, "ERR BAD_REQUEST");
+        return;
+    }
+    shot_best_t best;
+    memset(&best, 0, sizeof(best));
+    shot_scan(SHOT_ROOT, title, 0, &best);
+    if (best.path[0] == '\0') {
+        reply(fd, "ERR SHOT_EMPTY");
+        return;
+    }
+    reply(fd, "OK SHOT %lld %lld %s", best.size, best.mtime, best.path);
+}
+
+/* Send one image. shot_open_checked walks every component below the photo
+ * root without following symlinks, so the service cannot be used as a generic
+ * file reader even though it runs with the payload's credentials. */
+static void cmd_shotget(int fd, const char *line) {
+    char path[512] = {0};
+    if (sscanf(line, "SHOTGET %511s", path) != 1) {
+        reply(fd, "ERR SHOT_PATH");
+        return;
+    }
+    int file = shot_open_checked(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (file < 0) {
+        reply(fd, "ERR SHOT_OPEN");
+        return;
+    }
+    off_t size = lseek(file, 0, SEEK_END);
+    if (size <= 0 || size > SHOT_MAX_BYTES ||
+        lseek(file, 0, SEEK_SET) < 0) {
+        close(file);
+        reply(fd, "ERR SHOT_SIZE");
+        return;
+    }
+    char header[128];
+    int n = snprintf(header, sizeof(header), "OK SHOT %lld %s\n",
+                     (long long)size, shot_mime(path));
+    if (n <= 0 || (size_t)n >= sizeof(header) || send_all(fd, header, (size_t)n) != 0) {
+        close(file);
+        return;
+    }
+    char chunk[16384];
+    long long left = (long long)size;
+    while (left > 0) {
+        size_t want = left > (long long)sizeof(chunk) ? sizeof(chunk) : (size_t)left;
+        ssize_t got = read(file, chunk, want);
+        if (got <= 0) break;
+        if (send_all(fd, chunk, (size_t)got) != 0) break;
+        left -= (long long)got;
+    }
+    close(file);
+}
+
 static void cmd_shot(int fd) {
     if (pad_ensure() != 0) {
         reply(fd, "ERR PAD_UNAVAILABLE");
@@ -2543,6 +3076,302 @@ static void cmd_abort(int fd, const char *line) {
 
 /* ---- client ---------------------------------------------------------------------------- */
 
+#if SLOPVISOR_CLOUD
+/* The link delivers a short-lived Ed25519 grant over the SSH-tunnelled
+ * service port. This command only publishes a grant whose signature already
+ * verifies; it cannot mint authority. */
+/* A captured GRANT line is useless after the legitimate link has delivered
+ * it: the payload remembers the last accepted signature and rejects an exact
+ * replay. The check also reads the installed grant file, so a payload restart
+ * does not reopen the replay window. This does not stop a race before the
+ * first delivery, which is why the grant is short-lived and delivered over
+ * the session's SSH forward. */
+static char g_last_grant_signature[160];
+
+static int grant_file_signature_matches(const char *signature) {
+    char text[512];
+    int fd = open(DATA_DIR "/grant", O_RDONLY | O_NOFOLLOW);
+    if (fd < 0) return 0;
+    ssize_t n = read(fd, text, sizeof(text) - 1);
+    close(fd);
+    if (n <= 0) return 0;
+    text[n] = '\0';
+
+    const char *p = strstr(text, "\nsig=");
+    if (p != NULL) p += 5;
+    else if (strncmp(text, "sig=", 4) == 0) p = text + 4;
+    else return 0;
+
+    size_t len = 0;
+    while (p[len] != '\0' && p[len] != '\n' && p[len] != '\r') len++;
+    size_t expected = strlen(signature);
+    return len == expected && memcmp(p, signature, len) == 0;
+}
+
+static void cmd_grant(int fd, const char *line) {
+    char expires[24] = {0};
+    char session[80] = {0};
+    char signature[160] = {0};
+    struct timeval tv;
+    char text[512];
+    int n;
+
+    if (sscanf(line, "GRANT %23s %79s %159s", expires, session, signature) != 3) {
+        reply(fd, "ERR BAD_REQUEST");
+        return;
+    }
+    if (gettimeofday(&tv, NULL) != 0 ||
+        !grant_verify_parts(expires, session, signature,
+                            SLOPVISOR_GRANT_PUBKEY, (long long)tv.tv_sec)) {
+        reply(fd, "ERR CLOUD_GRANT_INVALID");
+        return;
+    }
+    if ((g_last_grant_signature[0] != '\0' &&
+         strcmp(g_last_grant_signature, signature) == 0) ||
+        grant_file_signature_matches(signature)) {
+        reply(fd, "ERR CLOUD_GRANT_REPLAY");
+        return;
+    }
+    n = snprintf(text, sizeof(text),
+                 "SLOPVISOR-GRANT-V1\nexpires=%s\nsession=%s\nsig=%s\n",
+                 expires, session, signature);
+    if (n <= 0 || (size_t)n >= sizeof(text) ||
+        write_atomic(DATA_DIR "/grant", text, (size_t)n) != 0) {
+        reply(fd, "ERR CLOUD_GRANT_WRITE");
+        return;
+    }
+    snprintf(g_last_grant_signature, sizeof(g_last_grant_signature), "%s", signature);
+    reply(fd, "OK");
+}
+
+static const char *grant_text_field(const char *text, const char *key) {
+    size_t key_len = strlen(key);
+    const char *p = text;
+    while ((p = strstr(p, key)) != NULL) {
+        if ((p == text || p[-1] == '\n') &&
+            (p[key_len] == '=' || p[key_len] == ':')) {
+            return p + key_len + 1;
+        }
+        p += key_len;
+    }
+    return NULL;
+}
+
+static int parse_u64_text(const char *text, unsigned long long *out) {
+    char *end = NULL;
+    if (text == NULL || *text < '0' || *text > '9') return -1;
+    errno = 0;
+    unsigned long long value = strtoull(text, &end, 10);
+    if (errno != 0 || end == text) return -1;
+    *out = value;
+    return 0;
+}
+
+/* Read the installed grant once, verify it, and return its session and
+ * expiry. Every action uses this so a swapped grant file cannot redirect an
+ * action to a different session. */
+static int grant_current(char *session_out, size_t session_cap,
+                         long long *expires_out) {
+    char text[512];
+    struct timeval tv;
+    const char *session;
+    const char *expires;
+    unsigned long long expires_value;
+    size_t len = 0;
+    int fd = open(DATA_DIR "/grant", O_RDONLY | O_NOFOLLOW);
+    if (fd < 0) return 0;
+    ssize_t n = read(fd, text, sizeof(text) - 1);
+    close(fd);
+    if (n <= 0) return 0;
+    text[n] = '\0';
+    if (gettimeofday(&tv, NULL) != 0 ||
+        !grant_verify_hex(text, SLOPVISOR_GRANT_PUBKEY, (long long)tv.tv_sec))
+        return 0;
+    session = grant_text_field(text, "session");
+    expires = grant_text_field(text, "expires");
+    if (session == NULL || expires == NULL) return 0;
+    while (session[len] != '\0' && session[len] != '\n' &&
+           session[len] != '\r' && len < 64) len++;
+    if (len == 0 || len >= 64) return 0;
+    if (parse_u64_text(expires, &expires_value) != 0) return 0;
+    if (session_out != NULL && session_cap > len) {
+        memcpy(session_out, session, len);
+        session_out[len] = '\0';
+    }
+    if (expires_out != NULL) *expires_out = (long long)expires_value;
+    return 1;
+}
+
+/* A local process can read the grant for its short lifetime; it cannot forge
+ * another one. Direct LAN clients cannot mint one without the signing key. */
+static int grant_ok(void) {
+    return grant_current(NULL, 0, NULL);
+}
+
+#if SLOPVISOR_SEALED
+/* The cloud build has no readable command dispatch. It accepts a signed
+ * action envelope and executes it at most once. The sequence file is separate
+ * from the grant so a payload restart does not reopen an old action. */
+static unsigned long long g_action_seq;
+static char g_action_session[65];
+static int g_action_state_loaded;
+
+static void action_state_load(void) {
+    char text[160];
+    char *space;
+    char *end = NULL;
+    int fd;
+    ssize_t n;
+    if (g_action_state_loaded) return;
+    g_action_state_loaded = 1;
+    fd = open(ACTION_SEQ_PATH, O_RDONLY | O_NOFOLLOW);
+    if (fd < 0) return;
+    n = read(fd, text, sizeof(text) - 1);
+    close(fd);
+    if (n <= 0) return;
+    text[n] = '\0';
+    space = strchr(text, ' ');
+    if (space == NULL) return;
+    *space++ = '\0';
+    if (strlen(text) == 0 || strlen(text) >= sizeof(g_action_session)) return;
+    errno = 0;
+    unsigned long long seq = strtoull(space, &end, 10);
+    if (errno != 0 || end == space) return;
+    snprintf(g_action_session, sizeof(g_action_session), "%s", text);
+    g_action_seq = seq;
+}
+
+static int action_state_accept(const char *session, unsigned long long seq) {
+    action_state_load();
+    if (seq == 0) return 0;
+    if (strcmp(g_action_session, session) == 0) return seq > g_action_seq;
+    return 1;
+}
+
+static int action_state_store(const char *session, unsigned long long seq) {
+    char text[128];
+    int n = snprintf(text, sizeof(text), "%s %llu\n", session, seq);
+    if (n <= 0 || (size_t)n >= sizeof(text)) return -1;
+    if (write_atomic(ACTION_SEQ_PATH, text, (size_t)n) != 0) return -1;
+    snprintf(g_action_session, sizeof(g_action_session), "%s", session);
+    g_action_seq = seq;
+    return 0;
+}
+
+/* Opcodes are intentionally numeric. The cloud codec maps public tools to
+ * these values; the console never exposes a readable command name for them. */
+#define ACT_PING 0x11
+#define ACT_CAPS 0x12
+#define ACT_PAD 0x21
+#define ACT_SHOTINFO 0x31
+#define ACT_SHOTGET 0x32
+#define ACT_LAUNCH 0x41
+#define ACT_KILL 0x42
+#define ACT_STATUS 0x43
+#define ACT_WAIT 0x44
+
+static void cmd_action(int fd, const char *line) {
+    static unsigned char storage[ACTION_HEADER_BYTES + ACTION_MAX_SESSION +
+                                  ACTION_MAX_ARGS + ACTION_SIGNATURE_BYTES];
+    char session[65];
+    char args[ACTION_MAX_ARGS + 1];
+    char built[ACTION_MAX_ARGS + 32];
+    char command[16];
+    struct timeval tv;
+    action_frame frame;
+    long long grant_expires = 0;
+    const char *encoded = line + 2;
+
+    if (line[0] != 'A' || line[1] != ' ') {
+        reply(fd, "ERR BAD_ACTION");
+        return;
+    }
+    if (gettimeofday(&tv, NULL) != 0) {
+        reply(fd, "ERR CLOCK");
+        return;
+    }
+    if (action_unseal(encoded, SLOPVISOR_GRANT_PUBKEY, (long long)tv.tv_sec,
+                      &frame, storage, sizeof(storage)) != 0) {
+        reply(fd, "ERR BAD_ACTION");
+        return;
+    }
+    if (frame.expires > (unsigned long long)tv.tv_sec + 300) {
+        reply(fd, "ERR BAD_ACTION");
+        return;
+    }
+    if (!grant_current(session, sizeof(session), &grant_expires) ||
+        frame.expires > (unsigned long long)grant_expires ||
+        frame.session_len != strlen(session) ||
+        memcmp(frame.session, session, frame.session_len) != 0) {
+        reply(fd, "ERR CLOUD_GRANT_REQUIRED");
+        return;
+    }
+    (void)grant_expires;
+    if (frame.args_len != 0) {
+        memcpy(args, frame.args, frame.args_len);
+    }
+    args[frame.args_len] = '\0';
+    if (!action_state_accept(session, frame.sequence)) {
+        reply(fd, "ERR ACTION_REPLAY");
+        return;
+    }
+    if (action_state_store(session, frame.sequence) != 0) {
+        reply(fd, "ERR ACTION_STATE");
+        return;
+    }
+
+    switch (frame.opcode) {
+    case ACT_PING:
+        cmd_ping(fd);
+        return;
+    case ACT_CAPS:
+        reply(fd, "OK profile=" SLOPVISOR_PROFILE_NAME);
+        return;
+    case ACT_PAD:
+        snprintf(built, sizeof(built), "PAD %s", args);
+        cmd_pad(fd, built);
+        return;
+    case ACT_SHOTINFO:
+        snprintf(built, sizeof(built), "SHOTINFO %s", args);
+        cmd_shotinfo(fd, built);
+        return;
+    case ACT_SHOTGET:
+        snprintf(built, sizeof(built), "SHOTGET %s", args);
+        cmd_shotget(fd, built);
+        return;
+    default:
+        break;
+    }
+
+    /* The remaining actions carry one title id and, for WAIT, a timeout. */
+    if (sscanf(args, "%15s", command) != 1) {
+        reply(fd, "ERR BAD_ACTION");
+        return;
+    }
+    switch (frame.opcode) {
+    case ACT_LAUNCH:
+        cmd_launch(fd, command);
+        break;
+    case ACT_KILL:
+        cmd_kill(fd, command);
+        break;
+    case ACT_STATUS:
+        cmd_status(fd, command);
+        break;
+    case ACT_WAIT: {
+        int timeout_ms = 60000;
+        (void)sscanf(args, "%*15s %d", &timeout_ms);
+        cmd_wait(fd, command, timeout_ms);
+        break;
+    }
+    default:
+        reply(fd, "ERR UNKNOWN_ACTION");
+        break;
+    }
+}
+#endif
+#endif
+
 static void *client_thread(void *arg) {
     const int fd = (int)(intptr_t)arg;
     set_socket_timeout(fd, 60);
@@ -2551,7 +3380,11 @@ static void *client_thread(void *arg) {
     memset(&reader, 0, sizeof(reader));
     reader.fd = fd;
 
+#if SLOPVISOR_SEALED
+    char line[ACTION_MAX_WIRE];
+#else
     char line[1024];
+#endif
     int got = read_line(&reader, line, sizeof(line));
     if (got != 0) {
         reply(fd, "ERR BAD_REQUEST");
@@ -2567,16 +3400,62 @@ static void *client_thread(void *arg) {
         return NULL;
     }
 
+#if SLOPVISOR_CLOUD
+    /* GRANT verifies and stores a new signed grant. It is the only command
+     * allowed before grant_ok; every other shared command, including PING and
+     * CAPS, needs the grant it just installed. */
+    if (strcmp(cmd, "GRANT") == 0) {
+        cmd_grant(fd, line);
+        close(fd);
+        return NULL;
+    }
+#if SLOPVISOR_SEALED
+    /* The cloud build has one service verb. A readable command such as PING
+     * is not accepted even after a valid grant; the caller must present a
+     * signed action frame. */
+    if (strcmp(cmd, "A") == 0) {
+        cmd_action(fd, line);
+    } else {
+        reply(fd, "ERR BAD_ACTION");
+    }
+    close(fd);
+    return NULL;
+#else
+    if (!grant_ok()) {
+        reply(fd, "ERR CLOUD_GRANT_REQUIRED");
+        close(fd);
+        return NULL;
+    }
+#endif
+#endif
+
+#if !SLOPVISOR_SEALED
     if (strcmp(cmd, "PING") == 0) {
         cmd_ping(fd);
     } else if (strcmp(cmd, "CAPS") == 0) {
-        reply(fd, "OK core,pad,shot,install,launch,wait,logs,put,bgft,reload,state,commit,promote,abort");
-    } else if (strcmp(cmd, "BGFT") == 0) {
+#if SLOPVISOR_CLOUD
+        /* The shared build publishes its profile and nothing else. The cloud
+         * session already knows which public tools it issued, and a direct LAN
+         * client has no reason to receive the full command inventory. */
+        reply(fd, "OK profile=" SLOPVISOR_PROFILE_NAME);
+#else
+        reply(fd, "OK core,pad,shot,install,installd,installu,launch,wait,logs,put,bgft,reload,state,commit,promote,abort,profile=" SLOPVISOR_PROFILE_NAME);
+#endif
+    }
+#if !SLOPVISOR_CLOUD
+    else if (strcmp(cmd, "BGFT") == 0) {
         cmd_bgft(fd);
-    } else if (strcmp(cmd, "PAD") == 0) {
+
+    }
+#endif
+    else if (strcmp(cmd, "PAD") == 0) {
         cmd_pad(fd, line);
     } else if (strcmp(cmd, "SHOT") == 0) {
         cmd_shot(fd);
+    } else if (strcmp(cmd, "SHOTINFO") == 0) {
+        cmd_shotinfo(fd, line);
+    } else if (strcmp(cmd, "SHOTGET") == 0) {
+        cmd_shotget(fd, line);
     } else if (strcmp(cmd, "QUIT") == 0) {
         /* Stop only this listener. The service runs inside GoldHEN's injected
          * ScePartyDaemon; exit() or returning from main kills that host and
@@ -2584,7 +3463,9 @@ static void *client_thread(void *arg) {
          * parks instead. */
         g_quit = 1;
         reply(fd, "OK");
-    } else if (strcmp(cmd, "RELOAD") == 0) {
+    }
+#if !SLOPVISOR_CLOUD
+    else if (strcmp(cmd, "RELOAD") == 0) {
         /* Unlike QUIT, this asks the payload thread to end after handing the
          * listening socket to the replacement. Credentials stay raised for the
          * replacement ELF, because the next payload cannot re-run the kernel
@@ -2605,11 +3486,16 @@ static void *client_thread(void *arg) {
         cmd_promote(fd, line);
     } else if (strcmp(cmd, "ABORT") == 0) {
         cmd_abort(fd, line);
-    } else if (strcmp(cmd, "LOGS") == 0) {
+
+    }
+#endif
+#if !SLOPVISOR_CLOUD
+    else if (strcmp(cmd, "LOGS") == 0) {
         int count = 100;
         (void)sscanf(line, "LOGS %d", &count);
         cmd_logs(fd, count);
-    } else if (strcmp(cmd, "PUT") == 0) {
+    }
+    else if (strcmp(cmd, "PUT") == 0) {
         char path[512];
         unsigned long long size = 0;
         if (sscanf(line, "PUT %511s %llu", path, &size) != 2) {
@@ -2617,13 +3503,18 @@ static void *client_thread(void *arg) {
         } else {
             cmd_put(fd, &reader, path, size);
         }
-    } else if (strcmp(cmd, "KILL") == 0) {
+
+    }
+#endif
+    else if (strcmp(cmd, "KILL") == 0) {
         char title[16] = {0};
         if (sscanf(line, "KILL %15s", title) != 1)
             reply(fd, "ERR BAD_REQUEST");
         else
             cmd_kill(fd, title);
-    } else if (strcmp(cmd, "KILLID") == 0) {
+    }
+#if !SLOPVISOR_CLOUD
+    else if (strcmp(cmd, "KILLID") == 0) {
         char arg[32] = {0};
         int appid = 0;
         if (sscanf(line, "KILLID %31s", arg) != 1 || parse_appid_arg(arg, &appid) != 0)
@@ -2642,13 +3533,26 @@ static void *client_thread(void *arg) {
             reply(fd, "ERR BAD_REQUEST");
         else
             cmd_install(fd, path);
-    } else if (strcmp(cmd, "LAUNCH") == 0) {
+    } else if (strcmp(cmd, "INSTALLD") == 0) {
+        char path[512] = {0};
+        if (sscanf(line, "INSTALLD %511s", path) != 1)
+            reply(fd, "ERR BAD_REQUEST");
+        else
+            cmd_installd(fd, path);
+    } else if (strcmp(cmd, "INSTALLU") == 0) {
+        cmd_installu(fd, line);
+
+    }
+#endif
+    else if (strcmp(cmd, "LAUNCH") == 0) {
         char title[16] = {0};
         if (sscanf(line, "LAUNCH %15s", title) != 1)
             reply(fd, "ERR BAD_REQUEST");
         else
             cmd_launch(fd, title);
-    } else if (strcmp(cmd, "LAUNCHT") == 0) {
+    }
+#if !SLOPVISOR_CLOUD
+    else if (strcmp(cmd, "LAUNCHT") == 0) {
         char title[16] = {0};
         char mode[8] = {0};
         unsigned check_flag = 0;
@@ -2660,7 +3564,10 @@ static void *client_thread(void *arg) {
                 slog("launcht %s: legacy thread token ignored", title);
             cmd_launcht(fd, title, check_flag);
         }
-    } else if (strcmp(cmd, "STATUS") == 0) {
+
+    }
+#endif
+    else if (strcmp(cmd, "STATUS") == 0) {
         char title[16] = {0};
         if (sscanf(line, "STATUS %15s", title) != 1)
             reply(fd, "ERR BAD_REQUEST");
@@ -2676,6 +3583,7 @@ static void *client_thread(void *arg) {
     } else {
         reply(fd, "ERR UNKNOWN_COMMAND 0x1");
     }
+#endif /* !SLOPVISOR_SEALED */
 
     close(fd);
     return NULL;
@@ -2719,6 +3627,7 @@ static int bind_one(int fd, int port) {
     return rc;
 }
 
+#if !SLOPVISOR_CLOUD
 /* Record the handoff before the thread exits. The marker is the authorization
  * for adopting the descriptor it names: a payload loaded by hand while this
  * service is still accepting must not inherit the same socket and accept
@@ -2827,6 +3736,8 @@ static int inherited_listener(int *bound_port) {
     return try_inherited_marker(RECOVERY_PATH, bound_port);
 }
 
+#endif /* !SLOPVISOR_CLOUD */
+
 static int open_listener(int *bound_port) {
     const int port = SLOPVISOR_PORT;
     int fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -2846,6 +3757,7 @@ static int open_listener(int *bound_port) {
     return -1;
 }
 
+#if !SLOPVISOR_CLOUD
 /* Publish the listener and end only this payload thread. Returns 1 when the
  * handoff could not be prepared, so main() can clear the reload flags and keep
  * serving. Returns 2 only if SYS_thr_exit unexpectedly returned; the listener
@@ -2912,6 +3824,7 @@ static int reload_exit(int server, int port) {
     boot_marker("reload-thread-exit-failed");
     return 2;
 }
+#endif /* !SLOPVISOR_CLOUD */
 
 int main(void) {
     if (__sync_lock_test_and_set(&g_main_started, 1)) {
@@ -2922,26 +3835,50 @@ int main(void) {
     boot_marker("entry");
     signal(SIGPIPE, SIG_IGN);
     boot_marker("main");
+#if !SLOPVISOR_CLOUD
     klog_printf("slopvisor: main pid=%d\n", (int)getpid());
+#endif
 
-    if (mkdir_p(DATA_DIR) != 0) {
-        klog_perror("slopvisor: mkdir");
-        boot_marker("mkdir-failed");
-    } else {
-        (void)chmod(DATA_DIR, 0777);
+    int data_ok = 0;
+    if (mkdir_p(DATA_DIR) == 0) {
+        /* O_NOFOLLOW makes a final-component symlink fail instead of letting
+         * the local user redirect grant, log, and reload writes. */
+        int dirfd = open(DATA_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+        if (dirfd >= 0) {
+            close(dirfd);
+            if (chmod(DATA_DIR, 0700) == 0) data_ok = 1;
+        }
     }
-    g_log_fd = open(LOG_PATH, O_WRONLY | O_CREAT | O_APPEND, 0666);
-    (void)chmod(LOG_PATH, 0666);
+    if (!data_ok) {
+#if !SLOPVISOR_CLOUD
+        klog_perror("slopvisor: data directory is not a real directory");
+#endif
+        boot_marker("data-dir-failed");
+        park_forever();
+    }
+#if !SLOPVISOR_CLOUD
+    g_log_fd = open(LOG_PATH, O_WRONLY | O_CREAT | O_APPEND, 0600);
+    (void)chmod(LOG_PATH, 0600);
     klog_printf("slopvisor: log fd=%d dir=%s\n", g_log_fd, DATA_DIR);
-    boot_marker("dir");
     slog("%s starting pid=%d port=%d", BUILD, (int)getpid(), SLOPVISOR_PORT);
     slog("sha256 selftest: %s", sha_selftest() ? "ok" : "FAILED");
+#else
+    (void)sha_selftest();
+#endif
+    boot_marker("dir");
 
+    int bound_port = 0;
+#if SLOPVISOR_CLOUD
+    /* The shared build has no reload path and never adopts a handed-off
+     * listener. It always creates its own listener. */
+    int server = -1;
+    const int inherited = 0;
+#else
     /* A hot reload leaves its listening socket open for this generation; adopt
      * it before touching credentials, because bind() is what fails EPERM here. */
-    int bound_port = 0;
     int server = inherited_listener(&bound_port);
     const int inherited = server >= 0;
+#endif
 
     /* AutoRun/elfldr starts us in a VSH process whose original authid may not
      * be allowed to accept() on the listener. Raise the service credentials
@@ -2950,6 +3887,15 @@ int main(void) {
      * credential restore after a hot reload. An inherited listener already
      * carries the credentials of the generation that created it, so do not run
      * the kernel primitive again just to accept on it. */
+#if SLOPVISOR_CLOUD
+    if (raise_credentials() != 0) {
+        boot_marker("service-creds-failed");
+        slog("service: credentials unavailable; accept may fail");
+    } else {
+        boot_marker("service-creds-raised");
+        slog("service: credentials raised");
+    }
+#else
     if (inherited) {
         boot_marker("service-creds-inherited");
         slog("service: inherited listener; credentials left as-is");
@@ -2960,6 +3906,7 @@ int main(void) {
         boot_marker("service-creds-raised");
         slog("service: credentials raised");
     }
+#endif
 
     /* The system SPRXs are loaded on first use, after the socket is listening.
      * A missing or hanging service library must not take PING/LOGS/PUT down. */
@@ -2967,8 +3914,10 @@ int main(void) {
     if (!inherited) {
         server = open_listener(&bound_port);
         if (server < 0) {
+#if !SLOPVISOR_CLOUD
             klog_perror("slopvisor: listener");
             slog("listener: no port available (%d, %d, %d)", SLOPVISOR_PORT, 9100, 9101);
+#endif
             boot_marker("bind-failed");
             (void)restore_credentials();
             park_forever();
@@ -2976,18 +3925,24 @@ int main(void) {
     }
     g_listener_fd = server;
     g_listener_port = bound_port;
+#if !SLOPVISOR_CLOUD
     klog_printf("slopvisor: socket=%d port=%d\n", server, bound_port);
+#endif
     boot_marker(inherited ? "bind-inherited" : "bind");
     int one = 1;
     if (!inherited && listen(server, 16) != 0) {
+#if !SLOPVISOR_CLOUD
         klog_perror("slopvisor: listen");
         slog("listen: %s", strerror(errno));
+#endif
         boot_marker("listen-failed");
         close(server);
         (void)restore_credentials();
         park_forever();
     }
+#if !SLOPVISOR_CLOUD
     klog_printf("slopvisor: listening on 0.0.0.0:%d\n", bound_port);
+#endif
     boot_marker("listening");
     slog("listening on 0.0.0.0:%d role=%s", bound_port, session_role());
     slog("accept waiting");
@@ -3048,6 +4003,9 @@ int main(void) {
         (void)setsockopt(fd, SOL_SOCKET, 0x1022 /* SO_NOSIGPIPE */, &one, sizeof(one));
         (void)client_thread((void *)(intptr_t)fd);
         if (!g_quit) continue;
+#if SLOPVISOR_CLOUD
+        break;
+#else
         if (!g_reload) break;
 
         int reload_rc = reload_exit(server, bound_port);
@@ -3059,14 +4017,17 @@ int main(void) {
         g_quit = 0;
         g_reload_mode = 0;
         slog("reload aborted; listener still serving fd=%d", server);
+#endif
     }
 
     /* QUIT: close the listener so a later payload-menu start can bind normally,
      * remove the pad, restore credentials when this generation saved them, and
      * park. Never call exit() in GoldHEN's host process. */
+#if !SLOPVISOR_CLOUD
     (void)unlink(HANDOFF_PATH);
     (void)unlink(RECOVERY_PATH);
     (void)unlink(CLAIM_PATH);
+#endif
     close(server);
     slog("listener stopped");
     boot_marker("stopped");

@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import socketserver
 import subprocess
 import sys
 import threading
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -82,6 +84,36 @@ class TestMCP(unittest.TestCase):
         ])
         self.assertTrue(responses[0]["result"]["isError"])
         self.assertGreaterEqual(len(responses[1]["result"]["tools"]), 15)
+
+    def test_malformed_jsonrpc_never_crashes(self):
+        from ps4_slopvisor import mcp
+
+        console = SimpleNamespace(profile_override="shared", cloud_session=True)
+        values = [None, True, False, 0, 1.5, "", "x", [], {}, [1], {"a": 1}]
+        rng = random.Random(7)
+        for _ in range(1000):
+            message = {
+                "jsonrpc": rng.choice(["2.0", "1.0", None, 2]),
+                "id": rng.choice(values),
+                "method": rng.choice(["initialize", "ping", "tools/list",
+                                      "tools/call", "resources/list",
+                                      "resources/read", None, [], {}]),
+                "params": rng.choice(values),
+            }
+            response = mcp.handle_message(message, console=console)
+            self.assertTrue(response is None or isinstance(response, dict))
+
+        for params in ({"name": []}, {"name": {}}, {"name": None},
+                       {"name": "slopvisor_console_info", "arguments": []},
+                       {"name": "slopvisor_sequence", "arguments": {"steps": [1]}}):
+            response = mcp.handle_message(
+                {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                 "params": params}, console=console)
+            self.assertTrue(isinstance(response, dict))
+
+        for name in ([], {}, None, 1):
+            result = mcp.execute_tool(console, name, {})
+            self.assertTrue(result["isError"])
 
     def test_missing_host_is_actionable(self):
         env = dict(os.environ)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import posixpath
 import re
 import time
 from dataclasses import dataclass, field
@@ -47,6 +48,7 @@ BUTTON_ALIASES = {
 
 
 PROTECTED_PATHS = ("/data/acnh", "/user/data/acnh")
+_TITLE_RE = re.compile(r"[A-Z0-9]{9}\Z")
 AUTORUN_PAYLOAD = "/user/data/payloads/slopvisor.elf"
 PAYLOAD_COPIES = ("/data/payloads/slopvisor.elf", AUTORUN_PAYLOAD)
 RELOAD_STATE_PATHS = ("/user/data/slopvisor/reload-state",
@@ -99,15 +101,35 @@ def local_payload_build() -> str | None:
 
 
 def checked_remote(path: str) -> str:
-    """Normalize an absolute console path and reject the protected ACNH tree."""
-    text = str(PurePosixPath(str(path)))
-    if not text.startswith("/"):
+    """Normalize an absolute console path and reject the protected ACNH tree.
+
+    Normalization happens before the protected-prefix check. Without that, a
+    path such as ``/data/tmp/../../data/acnh/game`` reached the FTP server even
+    though its literal prefix was not protected. Control characters are also
+    rejected so a path cannot inject another FTP or service command.
+    """
+    raw = str(path)
+    if any(ord(char) < 0x20 or ord(char) == 0x7F for char in raw):
+        raise SlopvisorError("console path contains a control character")
+    if len(raw) > 512:
+        raise SlopvisorError("console path is longer than 512 characters")
+    if not raw.startswith("/"):
         raise SlopvisorError(f"console path must be absolute: {path}")
-    text = "/" + text.lstrip("/")
-    lowered = text.lower()
+    normalized = posixpath.normpath(raw)
+    text = "/" + normalized.lstrip("/")
+    lowered = text.casefold()
     for prefix in PROTECTED_PATHS:
         if lowered == prefix or lowered.startswith(prefix + "/"):
             raise SlopvisorError(f"refusing protected console path: {path}")
+    return text
+
+
+def checked_title(title: str) -> str:
+    """Return a PS4 title id after enforcing the payload's title syntax."""
+    text = str(title)
+    if not _TITLE_RE.fullmatch(text):
+        raise SlopvisorError(
+            "title_id must be 9 uppercase letters or digits, for example CUSA12345")
     return text
 
 
@@ -257,6 +279,11 @@ class Console:
     config: Config
     client: ServiceClient | None = None
     ftp_factory: Callable[..., ConsoleFTP] = ConsoleFTP
+    # Cloud sessions already know which build they issued. Setting this avoids
+    # a CAPS round trip just to decide which tools are visible.
+    profile_override: str | None = None
+    # A cloud session must never read or write paths on the control-plane host.
+    cloud_session: bool = False
     _ftp: ConsoleFTP | None = field(default=None, init=False, repr=False)
     _service: ServiceClient | None = field(default=None, init=False, repr=False)
     _last_discovery: float = field(default=0.0, init=False, repr=False)
@@ -266,7 +293,9 @@ class Console:
             self._service = ServiceClient(self.config.host, self.config.port,
                                           self.config.timeout)
             self.client = _ReconnectingService(self)
-        if self._ftp is None:
+        # A cloud session never gets an FTP client: the link forwards only the
+        # grant-gated service, and screenshots use SHOTINFO/SHOTGET instead.
+        if not self.cloud_session and self._ftp is None:
             self._ftp = self.ftp_factory(self.config.host, self.config.ftp_port,
                                          self.config.ftp_user, self.config.ftp_password)
         self._last_discovery = time.monotonic()
@@ -288,8 +317,9 @@ class Console:
                                       self.config.timeout)
         if not isinstance(self.client, _ReconnectingService):
             self.client = self._service
-        self._ftp = self.ftp_factory(self.config.host, self.config.ftp_port,
-                                     self.config.ftp_user, self.config.ftp_password)
+        if not self.cloud_session:
+            self._ftp = self.ftp_factory(self.config.host, self.config.ftp_port,
+                                         self.config.ftp_user, self.config.ftp_password)
         return True
 
     def refresh_host(self, interval: float = 60.0) -> bool:
@@ -301,22 +331,47 @@ class Console:
         return self.rediscover()
 
     # -- basics -------------------------------------------------------------------------
+    def _owner_only(self, operation: str) -> None:
+        if self.cloud_session:
+            raise SlopvisorError(f"{operation} is not available in a cloud session")
+
     def info(self) -> dict:
+        if self.cloud_session:
+            # A cloud caller never receives the owner's console address, ports,
+            # build tag, pid, uptime or command inventory. Reachability is the
+            # only operational fact the shared session needs.
+            try:
+                self.client.ping()
+            except SlopvisorError:
+                return {"reachable": False}
+            return {"reachable": True,
+                    "profile": self.profile_override or "cloud"}
         data = self.client.ping()
-        data["host"] = self.config.host
-        data["port"] = self.config.port
         try:
-            data["capabilities"] = sorted(self.client.capabilities())
+            caps = self.client.capabilities()
+            profile = next((part.split("=", 1)[1] for part in caps
+                            if part.startswith("profile=")), None)
+            if profile:
+                data["profile"] = profile
+                if profile == "shared":
+                    # A shared agent never reports the owner's address, ports,
+                    # build tag, pid, or command inventory, even to a caller on
+                    # the same LAN.
+                    return {"reachable": True, "profile": "shared"}
+            data["capabilities"] = sorted(part for part in caps if "=" not in part)
         except SlopvisorError as exc:
             data["capabilities_error"] = str(exc)
-        local = local_payload_build()
-        if local:
-            data["local_payload_build"] = local
-            data["build_matches_local"] = data.get("build") == local
-            if not data["build_matches_local"]:
-                data["build_warning"] = (
-                    f"live build {data.get('build')} differs from the local payload "
-                    f"{local}; reboot or reload the console to activate it")
+        data["host"] = self.config.host
+        data["port"] = self.config.port
+        if os.environ.get("SLOPVISOR_REMOTE_CONSOLE") != "1":
+            local = local_payload_build()
+            if local:
+                data["local_payload_build"] = local
+                data["build_matches_local"] = data.get("build") == local
+                if not data["build_matches_local"]:
+                    data["build_warning"] = (
+                        f"live build {data.get('build')} differs from the local payload "
+                        f"{local}; reboot or reload the console to activate it")
         return data
 
     def bgft(self) -> dict:
@@ -325,6 +380,7 @@ class Console:
         The payload only starts BGFT; it registers no task here, so a failed
         init costs a reply instead of an installed app.
         """
+        self._owner_only("BGFT")
         reply = self.client.exchange("BGFT", timeout=30).strip()
         fields: dict = {}
         for token in reply.replace(",", " ").split():
@@ -340,10 +396,12 @@ class Console:
         return {"reply": reply, "ready": reply.startswith("OK"), **fields}
 
     def logs(self, lines: int = 200) -> list[str]:
+        self._owner_only("service log")
         return self.client.logs(lines)
 
     def klog(self, max_bytes: int = 65536, timeout: float | None = None,
              duration: float | None = None) -> dict:
+        self._owner_only("kernel log")
         reader = KlogClient(self.config.host, self.config.klog_port,
                             self.config.klog_timeout if timeout is None else timeout)
         text = reader.read(max_bytes, duration=duration)
@@ -351,6 +409,7 @@ class Console:
                 "text": text, "duration_seconds": duration or 0}
 
     def listdir(self, remote: str = "/data", limit: int = 500) -> dict:
+        self._owner_only("file listing")
         remote = checked_remote(remote)
         entries = sorted(self._ftp.listdir(remote), key=lambda entry: entry.name.lower())
         shown = entries[:max(1, limit)]
@@ -360,6 +419,7 @@ class Console:
 
     def download(self, remote: str, save_to: str | Path | None = None,
                  max_bytes: int | None = None) -> dict:
+        self._owner_only("file download")
         remote = checked_remote(remote)
         # A file bound for disk is not truncated in the reply, so allow the
         # protocol maximum; inline text is still cut to 64 KiB below.
@@ -397,27 +457,32 @@ class Console:
         return result
 
     def mkdir(self, remote: str) -> dict:
+        self._owner_only("directory creation")
         remote = checked_remote(remote)
         self._ftp.ensure_dir(remote)
         return {"remote": remote, "created": True}
 
     def delete(self, remote: str) -> dict:
+        self._owner_only("file deletion")
         remote = checked_remote(remote)
         self._ftp.delete_file(remote)
         return {"remote": remote, "deleted": True}
 
     def rmdir(self, remote: str) -> dict:
+        self._owner_only("directory removal")
         remote = checked_remote(remote)
         self._ftp.rmdir(remote)
         return {"remote": remote, "removed": True}
 
     def move(self, source: str, destination: str) -> dict:
+        self._owner_only("file move")
         source = checked_remote(source)
         destination = checked_remote(destination)
         self._ftp.rename(source, destination)
         return {"source": source, "destination": destination, "moved": True}
 
     def upload(self, local: str | Path, remote: str | None = None) -> dict:
+        self._owner_only("file upload")
         path = Path(local).expanduser()
         remote = checked_remote(remote or str(PurePosixPath("/data/pkg") / path.name))
         if not path.is_file():
@@ -444,13 +509,15 @@ class Console:
     def install(self, local: str | Path, remote: str | None = None,
                 launch: str | bool | None = None, wait_seconds: float = 0,
                 skip_upload: bool = False) -> dict:
+        self._owner_only("package install")
         path = Path(local).expanduser()
         remote = checked_remote(remote or str(PurePosixPath("/data/pkg") / path.name))
         result: dict = {"package": str(path), "remote": remote}
         if not skip_upload:
             result["upload"] = self.upload(path, remote)
-        title = self.client.command(f"INSTALL {remote}",
-                                    timeout=self.config.transfer_timeout).strip()
+        title = checked_title(
+            self.client.command(f"INSTALL {remote}",
+                                timeout=self.config.transfer_timeout).strip())
         result["title_id"] = title
         result["installed"] = True
         launch_title = title if launch is True else (launch if isinstance(launch, str) else None)
@@ -462,24 +529,33 @@ class Console:
         return result
 
     def uninstall(self, title: str) -> dict:
+        self._owner_only("package uninstall")
+        title = checked_title(title)
         self.client.command(f"UNINSTALL {title}")
         return {"title_id": title, "uninstalled": True}
 
     def launch(self, title: str) -> int:
+        title = checked_title(title)
         # Always direct: the payload links a single-threaded libc and the 0.3.0
         # LAUNCHT thread path crashed the GoldHEN host at rip=0.
         return int(self.client.command(f"LAUNCH {title}", timeout=60))
 
     def kill(self, title: str | None = None, app_id: int | None = None) -> dict:
         if app_id is not None:
+            self._owner_only("kill by app_id")
+            app_id = int(app_id)
+            if app_id < 1 or app_id > 0x7FFFFFFF:
+                raise SlopvisorError("app_id must be between 1 and 0x7fffffff")
             reply = self.client.command(f"KILLID {app_id}", timeout=60)
             return {"app_id": int(reply)}
         if not title:
             raise SlopvisorError("kill needs title_id or app_id")
+        title = checked_title(title)
         reply = self.client.command(f"KILL {title}", timeout=60)
         return {"title_id": title, "app_id": int(reply)}
 
     def status(self, title: str) -> dict:
+        title = checked_title(title)
         reply = self.client.command(f"STATUS {title}", timeout=30).split()
         if not reply or reply[0] == "STOPPED":
             return {"title_id": title, "running": False}
@@ -497,6 +573,7 @@ class Console:
         make screenshots and pad input impossible for 5 minutes, so each
         protocol call is capped at 10 seconds and the loop continues on the host.
         """
+        title = checked_title(title)
         timeout_seconds = max(1.0, min(300.0, float(timeout_seconds)))
         deadline = time.monotonic() + timeout_seconds
         seen_running = False
@@ -1161,6 +1238,7 @@ class Console:
         """
         root = self.config.screenshot_root
         if title_id:
+            title_id = checked_title(title_id)
             # A capture can be filed under the app's title or under the shell's
             # own folder when the app has no capturable surface, so watch both.
             # List the parent once first: listing a title folder that does not
@@ -1179,9 +1257,70 @@ class Console:
             return found
         return self._ftp.list_images(root, depth=6)
 
+    def _screenshot_service(self, save_to: str | Path | None,
+                            title_id: str | None, hold: int) -> Screenshot:
+        """Cloud/shared screenshot path: service metadata plus service bytes.
+
+        A cloud session has no FTP forward by design. The shared payload exposes
+        only the newest image under its fixed photo root and refuses symlinks or
+        paths outside that root, so the control plane never sees the console's
+        FTP credentials or its whole filesystem.
+        """
+        try:
+            before = self.client.shot_info(title_id)
+        except ServerError as exc:
+            if exc.name == "SHOT_EMPTY":
+                before = None
+            else:
+                raise
+        before_key = (before["path"], before["size"], before["mtime"]) if before else None
+        try:
+            self.pad_tap("share", hold)
+        except ServerError as exc:
+            if exc.name == "PAD_UNAVAILABLE":
+                raise ScreenshotError(
+                    "the virtual pad is not attached or not assigned; run "
+                    "slopvisor_controller_connect and accept the console's 'Who's "
+                    "using this controller?' prompt, then check "
+                    "slopvisor_service_log for the klog handle") from exc
+            raise
+        deadline = time.monotonic() + self.config.screenshot_timeout
+        newest: dict | None = None
+        while time.monotonic() < deadline:
+            try:
+                current = self.client.shot_info(title_id)
+            except ServerError as exc:
+                if exc.name == "SHOT_EMPTY":
+                    current = None
+                else:
+                    raise
+            if current:
+                key = (current["path"], current["size"], current["mtime"])
+                if before_key is None or key != before_key:
+                    newest = current
+                    break
+            time.sleep(0.3)
+        if newest is None:
+            where = (f"{self.config.screenshot_root}/NPXS20001/{title_id}"
+                     if title_id else self.config.screenshot_root)
+            raise ScreenshotError(
+                f"SHARE was tapped for {hold} ms but no capture appeared under "
+                f"{where}; check that screenshots are enabled on the console and "
+                "that the virtual pad is assigned")
+        data, mime = self.client.shot_get(newest["path"])
+        if data.startswith(b"\x89PNG"):
+            mime = "image/png"
+        elif data.startswith(b"\xff\xd8"):
+            mime = "image/jpeg"
+        else:
+            mime = "application/octet-stream"
+        shot = Screenshot(newest["path"], data, mime)
+        if save_to:
+            shot.save(Path(save_to).expanduser())
+        return shot
+
     def screenshot(self, save_to: str | Path | None = None,
-                   title_id: str | None = None,
-                   hold_ms: int | None = None) -> Screenshot:
+                   title_id: str | None = None, hold_ms: int | None = None) -> Screenshot:
         """Tap SHARE on the virtual pad and return the capture the system wrote.
 
         The system's screenshot shortcut is a short SHARE press; a long hold
@@ -1189,7 +1328,13 @@ class Console:
         DS4 (0x80000 is R1), so the tap goes through PAD TAP rather than the
         payload's legacy SHOT command, which held the wrong bit for 1.3 s.
         """
+        if save_to:
+            self._owner_only("screenshot file output")
+        if title_id:
+            title_id = checked_title(title_id)
         hold = max(20, min(2000, int(hold_ms or self.config.screenshot_hold_ms)))
+        if self.cloud_session:
+            return self._screenshot_service(save_to, title_id, hold)
         before = {(entry.path, entry.size, entry.mtime)
                   for entry in self._images(title_id)}
         try:

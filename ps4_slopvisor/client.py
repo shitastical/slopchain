@@ -96,6 +96,13 @@ class ServiceClient:
     def exchange(self, line: str, payload: Path | None = None,
                  timeout: float | None = None) -> str:
         timeout = self.timeout if timeout is None else timeout
+        # Every command is one newline-terminated line. Reject embedded line
+        # breaks here as a last line of defence, even if a caller forgot to
+        # validate an argument before interpolating it.
+        if not isinstance(line, str) or not line or len(line) > 8192:
+            raise SlopvisorError("console command must be 1-8192 characters")
+        if any(char in line for char in "\r\n\x00"):
+            raise SlopvisorError("console command contains a line break or NUL")
         try:
             sock = socket.create_connection((self.host, self.port), timeout)
         except OSError as exc:
@@ -147,6 +154,81 @@ class ServiceClient:
             raise
         return {part for part in reply.replace(",", " ").split() if part}
 
+    def shot_info(self, title: str | None = None,
+                  timeout: float | None = None) -> dict:
+        """Return the newest screenshot under the payload's photo root.
+
+        The shared/cloud build exposes metadata and image bytes through the
+        grant-gated service, so a cloud link never needs GoldHEN's FTP port.
+        """
+        line = "SHOTINFO"
+        if title:
+            if not isinstance(title, str) or len(title) != 9 or "\n" in title or "\r" in title:
+                raise SlopvisorError("screenshot title must be a 9-character title id")
+            line += f" {title.strip().upper()}"
+        reply = self.command(line, timeout=timeout)
+        parts = reply.split(" ", 3)
+        if len(parts) != 4 or parts[0] != "SHOT":
+            raise ProtocolError(f"SHOTINFO: unexpected reply {reply!r}")
+        try:
+            size = int(parts[1])
+            mtime = int(parts[2])
+        except ValueError as exc:
+            raise ProtocolError(f"SHOTINFO: bad metadata {reply!r}") from exc
+        if size <= 0 or size > 8 * 1024 * 1024:
+            raise ProtocolError("SHOTINFO: screenshot size is outside the allowed range")
+        return {"size": size, "mtime": mtime, "path": parts[3]}
+
+    def shot_get(self, remote: str, timeout: float | None = None) -> tuple[bytes, str]:
+        """Fetch one screenshot after SHOTINFO. Never returns more than 8 MiB."""
+        if not isinstance(remote, str) or not remote or len(remote) > 511:
+            raise SlopvisorError("screenshot path must be 1-511 characters")
+        if any(char in remote for char in "\r\n\x00"):
+            raise SlopvisorError("screenshot path contains a line break or NUL")
+        timeout = self.timeout if timeout is None else timeout
+        try:
+            sock = socket.create_connection((self.host, self.port), timeout)
+        except OSError as exc:
+            raise Unreachable(f"{self.host}:{self.port}: {exc}") from exc
+        try:
+            sock.settimeout(timeout)
+            sock.sendall(f"SHOTGET {remote}\n".encode())
+            fh = sock.makefile("rb")
+            try:
+                header = fh.readline(256).decode("utf-8", "replace").strip()
+                if header.startswith("ERR "):
+                    raise parse_error(header)
+                if not header.startswith("OK "):
+                    raise ProtocolError(f"SHOTGET: unexpected reply {header!r}")
+                fields = header.split(" ", 3)
+                if len(fields) != 4 or fields[1] != "SHOT":
+                    raise ProtocolError(f"SHOTGET: unexpected reply {header!r}")
+                try:
+                    size = int(fields[2])
+                except ValueError as exc:
+                    raise ProtocolError(f"SHOTGET: bad size {header!r}") from exc
+                if size <= 0 or size > 8 * 1024 * 1024:
+                    raise ProtocolError("SHOTGET: screenshot size is outside the allowed range")
+                data = bytearray()
+                while len(data) < size:
+                    chunk = fh.read(size - len(data))
+                    if not chunk:
+                        break
+                    data.extend(chunk)
+                if len(data) != size:
+                    raise ProtocolError("SHOTGET: truncated screenshot")
+                return bytes(data), fields[3]
+            finally:
+                fh.close()
+        except TimeoutError as exc:
+            raise NoReply("SHOTGET: no reply before the socket timeout") from exc
+        except (NoReply, Unreachable):
+            raise
+        except OSError as exc:
+            raise Unreachable(str(exc)) from exc
+        finally:
+            sock.close()
+
     def put(self, remote: str, path: Path, timeout: float | None = None) -> str:
         size = path.stat().st_size
         reply = self.exchange(f"PUT {remote} {size}", payload=path, timeout=timeout)
@@ -165,6 +247,7 @@ class ServiceClient:
 
     def logs(self, count: int = 200, timeout: float | None = None) -> list[str]:
         timeout = self.timeout if timeout is None else timeout
+        count = max(1, min(256, int(count)))
         try:
             sock = socket.create_connection((self.host, self.port), timeout)
         except OSError as exc:
